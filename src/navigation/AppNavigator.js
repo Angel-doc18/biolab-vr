@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { createNavigationContainerRef, NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { onReminderTap } from '../lib/reminders';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TeacherClasses } from '../screens/tabs/TeacherHome';
@@ -165,6 +166,24 @@ export default function AppNavigator() {
     }
   }, [locked, role]);
   useEffect(enforce, [enforce]);
+
+  // A tapped reminder (lib/reminders) opens its tab once the app is ready.
+  useEffect(
+    () =>
+      onReminderTap((to) => {
+        const go = (tries = 0) => {
+          if (navRef.isReady() && navRef.getCurrentRoute()?.name !== 'Splash' && auth.status === 'authed') {
+            try {
+              navRef.navigate('Main', { screen: to });
+            } catch {
+              // that tab is not in this account's app
+            }
+          } else if (tries < 20) setTimeout(() => go(tries + 1), 500);
+        };
+        go();
+      }),
+    [auth.status]
+  );
 
   // If the session ends: after signing out, back to the welcome page; if it
   // was revoked or expired, straight to sign in.

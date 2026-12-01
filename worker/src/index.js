@@ -182,6 +182,7 @@ const routes = [
   ['PUT', '/v1/admin/system/email', keys.putEmailSettings],
   ['POST', '/v1/admin/system/email/test', keys.testEmail],
   ['PUT', '/v1/admin/system/email/gmail', keys.putGmailSettings],
+  ['GET', '/v1/app/dates', remindersAdmin.appDates],
   ['GET', '/v1/admin/system/reminders', remindersAdmin.getReminders],
   ['PUT', '/v1/admin/system/reminders', remindersAdmin.putReminders],
   ['POST', '/v1/admin/system/reminders/run', remindersAdmin.runNow],

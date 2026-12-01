@@ -8,6 +8,7 @@ import { units, unitsShown } from '../data/units';
 import { lessonIdsFor } from '../data/lessons';
 import { OPEN_IDS, chosenSubjects } from '../data/subjects';
 import { setVoice } from '../lib/voice';
+import { armReminders, askOnce, cancelAllReminders } from '../lib/reminders';
 
 const PREFS = 'bs:prefs';
 const USER = 'bs:user';
@@ -176,6 +177,7 @@ export function AppProvider({ children }) {
     }
     await setSession(null);
     await AsyncStorage.multiRemove([USER, AVATAR]).catch(() => {});
+    cancelAllReminders().catch(() => {});
     setAuth({ status: 'guest', user: null, pro: false, reason: 'logout' });
     setAvatarUri(null);
     setQuota(null);
@@ -271,6 +273,24 @@ export function AppProvider({ children }) {
       lastActive: progress.days.length ? Date.now() : null,
     };
   }, [progress, subjects, subject, user?.className]);
+
+  // The phone's own reminders (lib/reminders): planned once setup is done
+  // (asking once for permission), and again each time the app is left, so
+  // they follow what was done today. Nothing on the web.
+  const plan = useRef(null);
+  plan.current = user ? { user, days: progress.days, streak: stats.streak, lang: prefs.lang, dailyReminder: prefs.reminder !== false } : null;
+  const onboarded = Boolean(user?.onboarded);
+  useEffect(() => {
+    if (!authed || !onboarded) return undefined;
+    const t = setTimeout(() => {
+      askOnce().then(() => plan.current && armReminders(plan.current));
+    }, 4000);
+    const sub = AppState.addEventListener('change', (s) => s === 'background' && plan.current && armReminders(plan.current));
+    return () => {
+      clearTimeout(t);
+      sub.remove();
+    };
+  }, [authed, onboarded, user?.id, user?.reminderTime, user?.examYear]);
 
   useEffect(() => {
     if (!user || loadedFor.current !== user.id) return;

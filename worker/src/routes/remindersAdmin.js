@@ -67,3 +67,13 @@ export async function runNow(request, env) {
   await securityEvent(env, 'reminders_run', request, `${admin.name}: ${result.app} in the app, ${result.emails} emails`);
   return ok({ result, reminders: await view(env) });
 }
+
+// GET /v1/app/dates  (public) the GCE start date the phone's own countdown
+// reminders use: { gce: { date: 'YYYY-MM-DD', exact } }.
+export async function appDates() {
+  const g = gceInfo();
+  return new Response(JSON.stringify({ gce: { date: g.date, exact: g.exact } }), {
+    status: 200,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+  });
+}
