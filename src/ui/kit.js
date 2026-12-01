@@ -27,8 +27,10 @@ export function s(c) {
 }
 
 // Maps (family, weight) to the static font files that are actually loaded.
+const JAKARTA = { 400: 'PlusJakartaSans_500Medium', 500: 'PlusJakartaSans_500Medium', 600: 'PlusJakartaSans_600SemiBold', 700: 'PlusJakartaSans_700Bold', 800: 'PlusJakartaSans_800ExtraBold' };
 const FONTS = {
-  Manrope: { 400: 'Manrope_500Medium', 500: 'Manrope_500Medium', 600: 'Manrope_600SemiBold', 700: 'Manrope_700Bold', 800: 'Manrope_800ExtraBold' },
+  Jakarta: JAKARTA,
+  Manrope: JAKARTA, // older styles that still name Manrope get the heading face
   Inter: { 400: 'Inter_400Regular', 500: 'Inter_500Medium', 600: 'Inter_600SemiBold', 700: 'Inter_700Bold', 800: 'Inter_700Bold' },
 };
 const WEIGHT = { normal: 400, bold: 700 };
@@ -42,7 +44,9 @@ function resolveFont(style) {
   return out;
 }
 
-const BASE_TEXT = { fontFamily: 'Inter', fontSize: 14, lineHeight: 20, color: C['on-surface'] };
+// includeFontPadding off: Android otherwise adds space above and below text,
+// so labels sit off-centre in buttons and chips.
+const BASE_TEXT = { fontFamily: 'Inter', fontSize: 15, lineHeight: 22, color: C['on-surface'], includeFontPadding: false };
 
 // Text styles are worked out once per class list (most text has no extra
 // style), so long screens do not redo it for every line on every render.
