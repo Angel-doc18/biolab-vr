@@ -8,7 +8,7 @@
 // Using a paper: the list of papers a person can see, and the whole paper as
 // one pack the phone keeps for offline use.
 import { HttpError, created, now, ok, readJson } from '../lib/http.js';
-import { requireAccess, requireUser } from '../lib/auth.js';
+import { requireUser } from '../lib/auth.js';
 import { requireAdmin } from '../lib/adminAuth.js';
 import { uuid } from '../lib/crypto.js';
 import { int, oneOf, str } from '../lib/validate.js';
@@ -346,10 +346,10 @@ export async function listPapers(request, env) {
   return ok({ papers: papers.map((p) => paperOut(p, { questions: counts.get(p.id)?.n || 0, mcq: counts.get(p.id)?.mcq || 0 })) });
 }
 
-// GET /v1/past/:id/pack   the whole paper, for offline use
+// GET /v1/past/:id/pack   the whole paper, for offline use. Free for
+// everyone: no platform charges are needed for past papers.
 export async function paperPack(request, env, id) {
   const user = await requireUser(request, env);
-  if (user.role === 'student') requireAccess(user, env);
   const papers = await visiblePapers(env, user);
   const p = papers.find((x) => x.id === id);
   if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');

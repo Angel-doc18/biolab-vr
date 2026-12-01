@@ -125,6 +125,24 @@ function WhoFor({ L, kids, selfOn, setSelfOn, picked, toggle }) {
 // The Google Play version sells nothing in the app and never talks about
 // paying (Play's payments policy): this screen takes the place of the plans.
 // It shows the account's access and opens it with a school voucher.
+// GCE past papers are free for everyone, paid or not.
+function FreePapers({ navigation, L }) {
+  return (
+    <P c="flex-row items-center gap-space-sm p-space-md rounded-2xl bg-surface-container-lowest border border-surface-container" onPress={() => navigation.navigate('PastPapers')} accessibilityRole="button">
+      <V c="w-11 h-11 rounded-xl bg-surface-container-low items-center justify-center">
+        <Ic n="history_edu" s={24} c="primary-container" />
+      </V>
+      <V c="flex-1 gap-0.5">
+        <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
+          {L('GCE past papers: free', 'Annales du GCE : gratuites')}
+        </T>
+        <T c="font-body-sm text-body-sm text-on-surface-variant">{L('Open them any time, with every answer worked out.', 'Ouvrez-les quand vous voulez, avec chaque réponse résolue.')}</T>
+      </V>
+      <Ic n="chevron_right" s={22} c="outline" />
+    </P>
+  );
+}
+
 function StoreAccess({ navigation, gate, start }) {
   const { user, pro, logout } = useApp();
   const L = useL();
@@ -171,6 +189,7 @@ function StoreAccess({ navigation, gate, start }) {
             {intro}
           </T>
         </V>
+        <FreePapers navigation={navigation} L={L} />
         {gate && (
           <V c="flex-row gap-space-md">
             <P c="py-space-xs" onPress={() => navigation.navigate('Settings')} hitSlop={8}>
@@ -321,6 +340,8 @@ function PlansScreen({ navigation, route }) {
               {intro}
             </T>
           </V>
+
+          {!noCharges && gate && <FreePapers navigation={navigation} L={L} />}
 
           {!noCharges && parent && kids.length > 0 && <WhoFor L={L} kids={kids} selfOn={selfOn} setSelfOn={setSelfOn} picked={picked} toggle={toggle} />}
 

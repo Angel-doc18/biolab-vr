@@ -146,7 +146,7 @@ const PUBLIC = ['Splash', 'Welcome', 'Language', 'Register', 'Login', 'Otp', 'Fo
 // What a student whose free month has ended (and who has not paid) can still
 // open: signing in and out, setting up the account, the platform charges and
 // settings. Anything else leads to the platform charges.
-const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'Offline', 'Invite', 'PartnerKind'];
+const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit'];
 
 // Parents and teachers whose time has ended keep their own tools: a parent's
 // children, reports and payments for them, a teacher's classes. The lessons,
