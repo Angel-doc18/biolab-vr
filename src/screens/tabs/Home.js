@@ -41,7 +41,7 @@ export function Shortcut({ icon, label, onPress }) {
       <V c="w-14 h-14 rounded-2xl bg-surface-container-low items-center justify-center">
         <Ic n={icon} s={26} c="primary-container" />
       </V>
-      <T c="font-label-md text-label-md text-on-surface text-center" numberOfLines={1}>
+      <T c="font-label-md text-label-md text-on-surface text-center" numberOfLines={2} style={{ lineHeight: 16 }}>
         {label}
       </T>
     </P>
@@ -137,7 +137,7 @@ function StudentHome({ navigation }) {
 
         <V c="flex-row">
           <Shortcut icon="experiment" label={L('Practicals', 'TP')} onPress={() => navigation.navigate('Lab')} />
-          <Shortcut icon="view_in_ar" label={L('3D models', 'Modèles 3D')} onPress={() => navigation.navigate('Models', { subject })} />
+          <Shortcut icon="history_edu" label={L('Past papers', 'Annales')} onPress={() => navigation.navigate('PastPapers')} />
           <Shortcut icon="timer" label={L('Papers', 'Épreuves')} onPress={() => navigation.navigate('ExamMenu', { subject })} />
           <Shortcut icon="forum" label={L('Tutor', 'Tuteur')} onPress={() => navigation.navigate('Tutor', { unitId: focus.id, subject })} />
         </V>

@@ -379,7 +379,7 @@ export default function TeacherHome({ navigation }) {
             <Shortcut icon="menu_book" label={L('Notes', 'Notes')} onPress={() => prepare('lesson_notes')} />
             <Shortcut icon="event_note" label={L('Lesson plan', 'Fiche')} onPress={() => prepare('lesson_plan')} />
             <Shortcut icon="quiz" label={L('A test', 'Un devoir')} onPress={() => prepare('quiz')} />
-            <Shortcut icon="task_alt" label={L('Past paper', 'Épreuve')} onPress={() => prepare('solve')} />
+            <Shortcut icon="history_edu" label={L('Past papers', 'Annales')} onPress={() => navigation.navigate('PastPapers')} />
           </V>
         </Section>
 

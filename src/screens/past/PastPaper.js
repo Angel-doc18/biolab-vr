@@ -4,24 +4,39 @@
 // The paper is kept on the phone the first time it opens, so all of this
 // works without internet.
 import { useEffect, useState } from 'react';
+import { ActivityIndicator } from 'react-native';
 import { Ic, P, T, V } from '../../ui/kit';
-import { ErrorNote, Screen, StackHeader, useToast } from '../../ui/chrome';
+import { Cta, ErrorNote, Screen, StackHeader, useToast } from '../../ui/chrome';
+import { SubjectIcon } from '../../ui/hub';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
-import { forgetPack, openPaper } from '../../lib/pastPapers';
+import { forgetPack, openPaper, pdfArgs } from '../../lib/pastPapers';
 import { shareStudyPdf } from '../../lib/studyPdf';
-import { pdfArgs } from '../../lib/pastPapers';
+import { subjectName } from '../../data/subjects';
+import { duration } from './PastPapers';
 
-function Action({ icon, title, sub, onPress, busy, tint = '#02287b' }) {
+function Fact({ icon, text }) {
   return (
-    <P c="bg-surface-container-lowest rounded-xl p-space-sm gap-1 border border-surface-container shadow-sm" style={{ width: '48.5%' }} onPress={onPress} disabled={busy} scale={0.98} accessibilityRole="button" accessibilityLabel={title}>
-      <V c="w-10 h-10 rounded-lg items-center justify-center" style={{ backgroundColor: `${tint}1a` }}>
-        <Ic n={busy ? 'hourglass_top' : icon} s={22} c="primary-container" />
+    <V c="flex-row items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low">
+      <Ic n={icon} s={15} c="primary-container" />
+      <T c="font-label-sm text-label-sm text-on-surface">{text}</T>
+    </V>
+  );
+}
+
+function DownloadRow({ icon, title, sub, busy, onPress, first }) {
+  return (
+    <P c={`flex-row items-center gap-space-sm px-space-md py-space-sm ${first ? '' : 'border-t border-surface-container'}`} onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={title}>
+      <V c="w-10 h-10 rounded-xl bg-surface-container-low items-center justify-center">
+        <Ic n={icon} s={22} c="primary-container" />
       </V>
-      <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
-        {title}
-      </T>
-      {!!sub && <T c="font-body-sm text-body-sm text-on-surface-variant">{sub}</T>}
+      <V c="flex-1 gap-0.5">
+        <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '600' }}>
+          {title}
+        </T>
+        <T c="font-body-sm text-body-sm text-on-surface-variant">{sub}</T>
+      </V>
+      {busy ? <ActivityIndicator /> : <Ic n="download" s={22} c="primary-container" />}
     </P>
   );
 }
@@ -54,7 +69,7 @@ export default function PastPaper({ navigation, route }) {
     try {
       await shareStudyPdf(pdfArgs(pack, variant, lang));
     } catch (e) {
-      showToast(e?.message || L('The PDF could not be made.', 'Le PDF n’a pas pu être créé.'));
+      showToast(e?.message || L('The PDF could not be made.', 'Le PDF n’a pas pu être créé.'), 'error');
     } finally {
       setPdf(null);
     }
@@ -62,59 +77,81 @@ export default function PastPaper({ navigation, route }) {
 
   const mcq = pack ? pack.questions.filter((q) => q.kind === 'mcq').length : 0;
   const structured = pack ? pack.questions.length - mcq : 0;
+  const openQ = (i, mode) => navigation.navigate('PastQuestion', { id: pack.id, version: pack.version, index: i, mode });
   return (
     <V c="flex-1">
-      <Screen header={<StackHeader title={pack?.title || title || L('Past paper', 'Épreuve')} avatar={false} />}>
-        <V c="gap-space-md pt-space-md pb-space-xl">
+      <Screen header={<StackHeader title={pack ? `${subjectName(pack.subject, lang)} ${L('Paper', 'Épreuve')} ${pack.paper}` : title || L('Past paper', 'Épreuve')} avatar={false} />}>
+        <V c="gap-space-lg pt-space-md pb-space-xl">
           <ErrorNote error={error} />
-          {!pack && !error && <T c="font-body-md text-body-md text-on-surface-variant">{L('Opening the paper...', 'Ouverture de l’épreuve...')}</T>}
+          {!pack && !error && (
+            <V c="items-center gap-space-sm py-space-xl">
+              <ActivityIndicator />
+              <T c="font-body-md text-body-md text-on-surface-variant">{L('Opening the paper...', 'Ouverture de l’épreuve...')}</T>
+            </V>
+          )}
           {pack && (
             <>
-              <V c="gap-1">
-                <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
-                  {[
-                    `${pack.questions.length} ${L('questions', 'questions')}`,
-                    mcq && structured ? `${mcq} ${L('multiple choice', 'QCM')}, ${structured} ${L('structured', 'structurées')}` : null,
-                    pack.minutes ? `${pack.minutes} min` : null,
-                    pack.teacher ? `${L('added by', 'ajoutée par')} ${pack.teacher}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}
-                </T>
-                <V c="flex-row items-center gap-1">
-                  <Ic n="offline_pin" s={16} c="secondary" />
-                  <T c="font-label-sm text-label-sm text-on-surface-variant">{L('On this phone: works without internet', 'Sur ce téléphone : marche sans internet')}</T>
+              <V c="rounded-2xl p-space-md gap-space-sm bg-surface-container-lowest border border-surface-container shadow-sm">
+                <V c="flex-row items-center gap-space-sm">
+                  <SubjectIcon id={pack.subject} size={52} />
+                  <V c="flex-1 gap-0.5">
+                    <T c="font-headline-sm text-headline-sm text-on-surface" style={{ fontWeight: '800' }}>
+                      {`${L('Paper', 'Épreuve')} ${pack.paper}, ${pack.session ? `${pack.session} ` : ''}${pack.year}`}
+                    </T>
+                    <T c="font-body-sm text-body-sm text-on-surface-variant">{`GCE ${pack.level === 'A' ? L('Advanced Level', 'Niveau avancé') : L('Ordinary Level', 'Niveau ordinaire')}, ${subjectName(pack.subject, lang)}`}</T>
+                  </V>
                 </V>
-              </V>
-
-              <V c="flex-row flex-wrap justify-between" style={{ rowGap: 8 }}>
-                {mcq > 0 && <Action icon="timer" title={L('Sit the paper', 'Composer')} sub={L('Timed, then marked with every correction', 'Chronométré, puis corrigé avec chaque correction')} onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />}
-                {structured > 0 && <Action icon="edit_note" title={L('Answer the questions', 'Répondre aux questions')} sub={L('Write your answers; Klass8 marks each one', 'Écrivez vos réponses ; Klass8 corrige chacune')} onPress={() => navigation.navigate('PastQuestion', { id: pack.id, version: pack.version, index: pack.questions.findIndex((q) => q.kind !== 'mcq'), mode: 'answer' })} />}
-                <Action icon="description" title={L('Questions (PDF)', 'Questions (PDF)')} sub={L('To print or answer on paper', 'À imprimer ou faire sur papier')} busy={pdf === 'test'} onPress={() => makePdf('test')} />
-                <Action icon="menu_book" title={L('Questions and solutions (PDF)', 'Questions et solutions (PDF)')} sub={L('Every step explained', 'Chaque étape expliquée')} busy={pdf === 'full'} onPress={() => makePdf('full')} />
-                <Action icon="fact_check" title={L('Answers and marking guide (PDF)', 'Réponses et barème (PDF)')} busy={pdf === 'guide'} onPress={() => makePdf('guide')} />
+                <V c="flex-row flex-wrap gap-1.5">
+                  <Fact icon="help" text={`${pack.questions.length} ${L('questions', 'questions')}`} />
+                  {mcq > 0 && structured > 0 && <Fact icon="list" text={`${mcq} ${L('multiple choice', 'QCM')}, ${structured} ${L('structured', 'structurées')}`} />}
+                  {!!pack.minutes && <Fact icon="schedule" text={duration(pack.minutes)} />}
+                  <Fact icon="offline_pin" text={L('Saved offline', 'Gardée hors ligne')} />
+                </V>
+                {!!pack.teacher && <T c="font-body-sm text-body-sm text-secondary">{`${L('Added by', 'Ajoutée par')} ${pack.teacher}`}</T>}
+                {mcq > 0 ? (
+                  <Cta label={L('Sit the paper', 'Composer l’épreuve')} icon="timer" onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />
+                ) : (
+                  <Cta label={L('Start answering', 'Commencer à répondre')} icon="edit_note" onPress={() => openQ(0, 'answer')} />
+                )}
+                {mcq > 0 && structured > 0 && <Cta variant="soft" icon={null} lead="edit_note" h="h-11" label={L('Answer the structured questions', 'Répondre aux questions structurées')} onPress={() => openQ(pack.questions.findIndex((q) => q.kind !== 'mcq'), 'answer')} />}
               </V>
 
               <V c="gap-space-xs">
-                <T c="font-label-sm text-label-sm text-on-surface-variant">{L('The questions', 'Les questions')}</T>
-                {pack.questions.map((q, i) => (
-                  <P key={q.id} c="bg-surface-container-lowest rounded-xl p-space-sm flex-row items-center gap-space-sm border border-surface-container" onPress={() => navigation.navigate('PastQuestion', { id: pack.id, version: pack.version, index: i })} accessibilityRole="button">
-                    <V c="w-10 h-10 rounded-lg items-center justify-center bg-surface-container">
-                      <T c="font-label-lg text-label-lg text-primary-container" style={{ fontWeight: '800' }}>
-                        {q.label}
+                <T c="font-label-lg text-label-lg text-on-surface px-1" style={{ fontWeight: '800' }}>
+                  {L('Download', 'Télécharger')}
+                </T>
+                <V c="rounded-2xl bg-surface-container-lowest border border-surface-container overflow-hidden">
+                  <DownloadRow first icon="description" title={L('Questions only', 'Questions seulement')} sub={L('To print, or to answer on paper', 'À imprimer, ou à faire sur papier')} busy={pdf === 'test'} onPress={() => makePdf('test')} />
+                  <DownloadRow icon="menu_book" title={L('Questions and full solutions', 'Questions et solutions complètes')} sub={L('Every step explained, as on the board', 'Chaque étape expliquée, comme au tableau')} busy={pdf === 'full'} onPress={() => makePdf('full')} />
+                  <DownloadRow icon="fact_check" title={L('Answers and marking guide', 'Réponses et barème')} sub={L('To check your answers quickly', 'Pour vérifier vos réponses vite')} busy={pdf === 'guide'} onPress={() => makePdf('guide')} />
+                </V>
+              </V>
+
+              <V c="gap-space-xs">
+                <T c="font-label-lg text-label-lg text-on-surface px-1" style={{ fontWeight: '800' }}>
+                  {L('Questions', 'Questions')}
+                </T>
+                <V c="rounded-2xl bg-surface-container-lowest border border-surface-container overflow-hidden">
+                  {pack.questions.map((q, i) => (
+                    <P key={q.id} c={`flex-row items-start gap-space-sm px-space-md py-space-sm ${i ? 'border-t border-surface-container' : ''}`} onPress={() => openQ(i)} accessibilityRole="button" accessibilityLabel={`${L('Question', 'Question')} ${q.label}`}>
+                      <T c="font-label-lg text-label-lg text-primary-container" style={{ fontWeight: '800', minWidth: 34, paddingTop: 1 }}>
+                        {`${q.label}.`}
                       </T>
-                    </V>
-                    <V c="flex-1 gap-0.5">
-                      <T c="font-body-md text-body-md text-on-surface" numberOfLines={2}>
-                        {firstLine(q)}
-                      </T>
-                      <T c="font-label-sm text-label-sm text-on-surface-variant">
-                        {[q.kind === 'mcq' ? L('Multiple choice', 'QCM') : `${(q.parts || []).length ? `${q.parts.length} ${L('parts', 'parties')}` : L('Structured', 'Structurée')}`, q.marks ? `${q.marks} ${L(q.marks === 1 ? 'mark' : 'marks', q.marks === 1 ? 'point' : 'points')}` : null, q.figure ? L('figure', 'figure') : null].filter(Boolean).join(', ')}
-                      </T>
-                    </V>
-                    <Ic n="chevron_right" c="outline" />
-                  </P>
-                ))}
+                      <V c="flex-1 gap-0.5">
+                        <T c="font-body-md text-body-md text-on-surface" style={{ lineHeight: 21 }} numberOfLines={2}>
+                          {firstLine(q)}
+                        </T>
+                        <V c="flex-row items-center gap-space-xs">
+                          <T c="font-label-sm text-label-sm text-on-surface-variant">
+                            {[q.kind === 'mcq' ? L('Multiple choice', 'QCM') : (q.parts || []).length ? `${q.parts.length} ${L('parts', 'parties')}` : L('Structured', 'Structurée'), q.marks ? `${q.marks} ${L(q.marks === 1 ? 'mark' : 'marks', q.marks === 1 ? 'point' : 'points')}` : null].filter(Boolean).join(', ')}
+                          </T>
+                          {q.figure && <Ic n="image" s={14} c="outline" />}
+                        </V>
+                      </V>
+                      <Ic n="chevron_right" s={22} c="outline" />
+                    </P>
+                  ))}
+                </V>
               </V>
 
               <P

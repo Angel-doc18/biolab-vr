@@ -129,7 +129,7 @@ export default function PastQuestion({ navigation, route }) {
   const [pack, setPack] = useState(null);
   const [index, setIndex] = useState(route.params?.index || 0);
   const [error, setError] = useState(null);
-  const [view, setView] = useState(route.params?.mode === 'answer' ? 'answer' : null); // 'answer' | 'solution' | 'board'
+  const [view, setView] = useState('answer'); // 'answer' | 'board' | 'solution'
   const [chosen, setChosen] = useState(null);
   const [text, setText] = useState('');
   const [marking, setMarking] = useState(false);
@@ -147,7 +147,7 @@ export default function PastQuestion({ navigation, route }) {
     setMarked(null);
     setSelfMark(false);
     setError(null);
-    setView((v) => (v === 'answer' ? 'answer' : null));
+    setView((v) => (v === 'board' ? 'answer' : v));
   }, [index]);
   useEffect(() => () => stopTalking(), []);
 
@@ -197,15 +197,39 @@ export default function PastQuestion({ navigation, route }) {
 
   const total = pack?.questions?.length || 0;
   return (
-    <Screen keyboard header={<StackHeader title={q ? `${L('Question', 'Question')} ${q.label}` : L('Question', 'Question')} subtitle={pack?.title} avatar={false} />}>
+    <Screen keyboard header={<StackHeader title={pack ? `${pack.year}, ${L('Paper', 'Épreuve')} ${pack.paper}` : L('Question', 'Question')} subtitle={pack?.title} avatar={false} />}>
       <V c="gap-space-md pt-space-md pb-space-xl">
         <ErrorNote error={error && !selfMark ? error : null} />
         {q && (
           <>
-            <V c="bg-surface-container-lowest rounded-xl p-space-md gap-space-sm border border-surface-container">
+            {/* where we are in the paper */}
+            <V c="gap-space-xs">
+              <V c="flex-row items-center gap-space-sm">
+                <P c="w-10 h-10 rounded-full items-center justify-center bg-surface-container-low" onPress={() => setIndex((i) => Math.max(0, i - 1))} disabled={index <= 0} accessibilityRole="button" accessibilityLabel={L('Previous question', 'Question précédente')}>
+                  <Ic n="chevron_left" s={24} c={index <= 0 ? 'outline' : 'primary-container'} />
+                </P>
+                <V c="flex-1 items-center">
+                  <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '800' }}>{`${L('Question', 'Question')} ${q.label}`}</T>
+                  <T c="font-label-sm text-label-sm text-on-surface-variant">{`${index + 1} ${L('of', 'sur')} ${total}`}</T>
+                </V>
+                <P c="w-10 h-10 rounded-full items-center justify-center bg-surface-container-low" onPress={() => setIndex((i) => Math.min(total - 1, i + 1))} disabled={index >= total - 1} accessibilityRole="button" accessibilityLabel={L('Next question', 'Question suivante')}>
+                  <Ic n="chevron_right" s={24} c={index >= total - 1 ? 'outline' : 'primary-container'} />
+                </P>
+              </V>
+              <V c="h-1 rounded-full bg-surface-container overflow-hidden">
+                <V c="h-1 bg-primary-container" style={{ width: `${Math.round(((index + 1) / Math.max(1, total)) * 100)}%` }} />
+              </V>
+            </V>
+
+            {/* the question, as printed */}
+            <V c="bg-surface-container-lowest rounded-2xl p-space-md gap-space-sm border border-surface-container shadow-sm">
               <V c="flex-row items-center justify-between">
-                <T c="font-label-sm text-label-sm text-on-surface-variant">{`${pack.year}, ${L('Paper', 'Épreuve')} ${pack.paper}, ${L('question', 'question')} ${q.label}`}</T>
-                {!!q.marks && <T c="font-label-sm text-label-sm text-on-surface-variant">{`${q.marks} ${L(q.marks === 1 ? 'mark' : 'marks', q.marks === 1 ? 'point' : 'points')}`}</T>}
+                <T c="font-label-sm text-label-sm text-on-surface-variant">{q.kind === 'mcq' ? L('Multiple choice', 'QCM') : (q.parts || []).length ? `${q.parts.length} ${L('parts', 'parties')}` : L('Structured question', 'Question structurée')}</T>
+                {!!q.marks && (
+                  <V c="px-2 py-0.5 rounded-full bg-surface-container-low">
+                    <T c="font-label-sm text-label-sm text-primary-container" style={{ fontWeight: '700' }}>{`${q.marks} ${L(q.marks === 1 ? 'mark' : 'marks', q.marks === 1 ? 'point' : 'points')}`}</T>
+                  </V>
+                )}
               </V>
               <Printed q={q} L={L} />
               {q.kind === 'mcq' && (
@@ -239,7 +263,6 @@ export default function PastQuestion({ navigation, route }) {
                       </P>
                     );
                   })}
-                  {!chosen && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('Tap your answer: it is marked at once.', 'Touchez votre réponse : elle est corrigée tout de suite.')}</T>}
                   {chosen && (
                     <T c="font-label-lg text-label-lg" style={{ fontWeight: '800', color: chosen === q.key ? '#0b7a56' : '#b3261e' }}>
                       {chosen === q.key ? L('Correct.', 'Juste.') : `${L('Not quite. The answer is', 'Pas tout à fait. La réponse est')} ${q.key}.`}
@@ -252,20 +275,22 @@ export default function PastQuestion({ navigation, route }) {
             {figure && <Figure source={figure} L={L} />}
             {q.page && !figure && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('This question uses a figure on the printed page (not kept on the web).', 'Cette question utilise une figure de la page imprimée (non gardée sur le web).')}</T>}
 
-            {/* the three ways */}
-            <V c="flex-row flex-wrap gap-space-xs">
-              <V c="flex-1 min-w-[140px]">
-                <Cta variant={view === 'board' ? 'dark' : 'soft'} icon={null} lead="co_present" h="h-11" label={L('Solve it on the board', 'Résoudre au tableau')} onPress={playBoard} disabled={!solution} />
-              </V>
-              <V c="flex-1 min-w-[140px]">
-                <Cta variant={view === 'solution' ? 'dark' : 'soft'} icon={null} lead="visibility" h="h-11" label={L('Show the answer', 'Voir la réponse')} onPress={() => (stopTalking(), setView(view === 'solution' ? null : 'solution'))} disabled={!solution} />
-              </V>
-              {q.kind !== 'mcq' && (
-                <V c="flex-1 min-w-[140px]">
-                  <Cta variant={view === 'answer' ? 'dark' : 'soft'} icon={null} lead="edit_note" h="h-11" label={L('Answer it', 'Y répondre')} onPress={() => (stopTalking(), setView('answer'))} />
-                </V>
-              )}
+            {/* the three ways to work on it */}
+            <V c="flex-row p-1 rounded-xl bg-surface-container-low">
+              {[
+                ['answer', 'edit_note', L('Answer', 'Répondre'), () => (stopTalking(), setView('answer'))],
+                ['board', 'co_present', L('Board', 'Tableau'), playBoard],
+                ['solution', 'menu_book', L('Solution', 'Solution'), () => (stopTalking(), setView('solution'))],
+              ].map(([k, icon, label, go]) => (
+                <P key={k} c={`flex-1 h-11 rounded-lg flex-row items-center justify-center gap-1.5 ${view === k ? 'bg-surface-container-lowest shadow-sm' : ''}`} onPress={go} disabled={k !== 'answer' && !solution} accessibilityRole="tab" accessibilityState={{ selected: view === k }}>
+                  <Ic n={icon} s={18} c={view === k ? 'primary-container' : 'on-surface-variant'} />
+                  <T c="font-label-md text-label-md" style={{ fontWeight: view === k ? '800' : '600', color: view === k ? '#02287b' : undefined }}>
+                    {label}
+                  </T>
+                </P>
+              ))}
             </V>
+            {view === 'answer' && q.kind === 'mcq' && !chosen && <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{L('Tap your answer above: it is marked at once.', 'Touchez votre réponse ci-dessus : elle est corrigée tout de suite.')}</T>}
 
             {(view === 'board' || view === 'solution') && solution && (
               <V c="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container">
@@ -323,7 +348,7 @@ export default function PastQuestion({ navigation, route }) {
               </V>
             )}
 
-            <V c="flex-row gap-space-xs pt-space-sm">
+            <V c="flex-row gap-space-xs pt-space-md">
               <V c="flex-1">
                 <Cta variant="soft" icon={null} lead="arrow_back" h="h-11" label={L('Previous', 'Précédente')} disabled={index <= 0} onPress={() => setIndex((i) => Math.max(0, i - 1))} />
               </V>
