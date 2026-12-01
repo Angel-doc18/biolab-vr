@@ -62,6 +62,7 @@ export const questionOut = (q, { solution = false } = {}) => {
     marks: b.marks ?? null,
     page: b.page ?? null,
     figure: Boolean(b.figure),
+    diagram: b.diagram || null, // one of the app's own diagrams (practice papers)
     key: q.answer_key || null,
     solved: Boolean(sol),
     ...(solution ? { solution: sol } : sol ? { answer: sol.answer } : {}),
@@ -327,6 +328,7 @@ export const paperOut = (p, extra = {}) => ({
   title: p.title,
   minutes: p.minutes || null,
   owner: p.owner_kind,
+  kind: p.kind || 'past', // 'past' (free) | 'practice' (with full access)
   status: p.status,
   version: p.version,
   updatedAt: p.updated_at,

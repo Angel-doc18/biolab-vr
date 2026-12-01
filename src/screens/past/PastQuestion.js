@@ -18,6 +18,7 @@ import { SolutionAnswer, solutionParts } from '../study/messages';
 import { explain, stopTalking } from '../../lib/talk';
 import { unlockAudio } from '../../lib/voice';
 import { pickAnswerPhoto } from '../../lib/photo';
+import { Diagram } from '../../diagrams';
 
 const BODY = 'font-body-md text-body-md text-on-surface';
 
@@ -272,6 +273,11 @@ export default function PastQuestion({ navigation, route }) {
               )}
             </V>
 
+            {!!q.diagram && (
+              <V c="rounded-2xl p-space-sm bg-surface-container-lowest border border-surface-container">
+                <Diagram id={q.diagram} />
+              </V>
+            )}
             {figure && <Figure source={figure} L={L} />}
             {q.page && !figure && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('This question uses a figure on the printed page (not kept on the web).', 'Cette question utilise une figure de la page imprimée (non gardée sur le web).')}</T>}
 

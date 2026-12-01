@@ -82,7 +82,16 @@ export default function PastPaper({ navigation, route }) {
     <V c="flex-1">
       <Screen header={<StackHeader title={pack ? `${subjectName(pack.subject, lang)} ${L('Paper', 'Épreuve')} ${pack.paper}` : title || L('Past paper', 'Épreuve')} avatar={false} />}>
         <V c="gap-space-lg pt-space-md pb-space-xl">
-          <ErrorNote error={error} />
+          {error?.status === 402 ? (
+            <V c="items-center gap-space-sm p-space-lg rounded-2xl bg-surface-container-lowest border border-surface-container">
+              <Ic n="lock" s={32} c="primary-container" />
+              <T c="font-label-lg text-label-lg text-on-surface text-center" style={{ fontWeight: '700' }}>{L('Practice papers come with full access', 'Les épreuves d’entraînement sont dans l’accès complet')}</T>
+              <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{L('GCE past papers stay free for everyone.', 'Les annales du GCE restent gratuites pour tous.')}</T>
+              <Cta label={L('See access', 'Voir l’accès')} icon="arrow_forward" onPress={() => navigation.navigate('Paywall')} />
+            </V>
+          ) : (
+            <ErrorNote error={error} />
+          )}
           {!pack && !error && (
             <V c="items-center gap-space-sm py-space-xl">
               <ActivityIndicator />
