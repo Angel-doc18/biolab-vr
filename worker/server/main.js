@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import worker from '../src/index.js';
 import { autoRenewFromEarnings, reconcilePayments } from '../src/routes/billing.js';
 import { tick } from '../src/lib/monitor.js';
+import { studioWatch } from '../src/routes/studio.js';
 import { D1 } from './d1.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -168,6 +169,8 @@ if (!DEMO) {
   setInterval(() => autoRenewFromEarnings(env).catch((e) => console.error('autorenew', e?.message)), 15 * 60_000);
   // The system watch: traffic, speed, errors, the machine and security, once a minute.
   setInterval(() => tick(env, DATA).catch((e) => console.error('monitor', e?.message)), 60_000);
+  // the Video Studio: tell the owners when a video is ready
+  setInterval(() => studioWatch(env).catch((e) => console.error('studio', e?.message)), 2 * 60_000);
 }
 
 server.listen(PORT, () => console.log(`Klass8 API${DEMO ? ' (demo)' : ''} on port ${PORT}, data in ${DATA}`));

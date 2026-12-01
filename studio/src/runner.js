@@ -27,12 +27,12 @@ function writeJob(job) {
   writeFileSync(`${f}.tmp`, JSON.stringify(job, null, 2));
   renameSync(`${f}.tmp`, f);
 }
-export const jobs = () => readdirSync(QUEUE).filter((f) => f.endsWith('.json')).map((f) => readJob(join(QUEUE, f))).sort((a, b) => a.createdAt - b.createdAt);
+export const jobs = () => readdirSync(QUEUE).filter((f) => f.endsWith('.json') && !['settings.json', 'catalogue.json'].includes(f)).map((f) => readJob(join(QUEUE, f))).sort((a, b) => a.createdAt - b.createdAt);
 function settings() {
   try {
     return JSON.parse(readFileSync(join(QUEUE, 'settings.json'), 'utf8'));
   } catch {
-    return { window: [22, 4] };
+    return { window: [22, 4], daily: true, lang: 'en' };
   }
 }
 export function inWindow(date, [from, to]) {
@@ -49,8 +49,31 @@ async function resetDemo() {
   if (!r.ok) throw new Error(`demo reset failed (${r.status})`);
 }
 
+// What the console may ask for.
+function catalogue() {
+  const list = Object.values(TOPICS).map((t) => ({ id: t.id, kind: t.kind, title: t.title, summary: t.summary }));
+  writeFileSync(join(QUEUE, 'catalogue.json'), JSON.stringify(list, null, 2));
+}
+
+// At most one automatic video a day, inside the night window: the topic never
+// made first, then the one made longest ago. Never a commercial.
+export function planDaily(all, topics, { now = Date.now(), lang = 'en' } = {}) {
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (all.some((j) => j.requestedBy === 'planner' && new Date(j.createdAt).toISOString().slice(0, 10) === today)) return null;
+  const choices = Object.values(topics).filter((t) => t.kind !== 'commercial');
+  if (!choices.length) return null;
+  const last = (id) => Math.max(0, ...all.filter((j) => j.topic === id && j.status === 'ready').map((j) => j.finishedAt || 0));
+  const pick = choices.sort((a, b) => last(a.id) - last(b.id))[0];
+  return { id: `${today}-${pick.id}-${lang}-auto`, kind: pick.kind, topic: pick.id, lang, formats: ['tiktok', 'youtube'], status: 'waiting', runNow: false, requestedBy: 'planner', createdAt: now };
+}
+
 // Keeps the newest finished commercial per language, and nothing older than 7 days.
 function tidy() {
+  for (const j of jobs().filter((x) => x.deleteFiles)) {
+    rmSync(join(OUT, j.id), { recursive: true, force: true });
+    rmSync(join(OUT, `${j.id}.log`), { force: true });
+    writeJob({ ...j, deleteFiles: false, files: {} });
+  }
   const all = jobs();
   const ready = all.filter((j) => j.status === 'ready');
   const newest = {};
@@ -73,6 +96,10 @@ async function tick() {
   for (const j of all.filter((x) => x.status === 'running')) writeJob({ ...j, status: 'failed', error: 'The Studio restarted while this video was being made.', finishedAt: Date.now() });
   const now = new Date();
   const s = settings();
+  if (s.daily !== false && inWindow(now, s.window || [22, 4])) {
+    const auto = planDaily(jobs(), TOPICS, { lang: s.lang || 'en' });
+    if (auto) writeJob(auto);
+  }
   const job = jobs().find((j) => j.status === 'waiting' && (j.runNow || inWindow(now, s.window || [22, 4])));
   if (!job) return tidy();
   if (freeGB(OUT) < 8) {
@@ -130,6 +157,7 @@ async function tick() {
 
 if (process.argv[1]?.endsWith('runner.js')) {
   console.log(`studio runner: queue ${QUEUE}, out ${OUT}, tick ${TICK / 1000} s`);
+  catalogue();
   tick();
   setInterval(tick, TICK);
 }

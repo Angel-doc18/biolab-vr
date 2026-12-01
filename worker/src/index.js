@@ -24,6 +24,7 @@ import * as adminAccount from './routes/adminAccount.js';
 import * as emailRoutes from './routes/email.js';
 import * as remindersAdmin from './routes/remindersAdmin.js';
 import * as past from './routes/past.js';
+import * as studio from './routes/studio.js';
 import { runReminders } from './lib/reminders.js';
 import * as system from './routes/system.js';
 import * as community from './routes/community.js';
@@ -187,6 +188,15 @@ const routes = [
   // GCE past papers (routes/past.js)
   ['GET', '/v1/past', past.listPapers],
   ['GET', `/v1/past/${ID}/pack`, past.paperPack],
+  ['GET', '/v1/admin/studio', studio.overview],
+  ['POST', '/v1/admin/studio/jobs', studio.requestJob],
+  ['POST', `/v1/admin/studio/jobs/${ID}/now`, studio.runNow],
+  ['POST', `/v1/admin/studio/jobs/${ID}/cancel`, studio.cancel],
+  ['DELETE', `/v1/admin/studio/jobs/${ID}`, studio.remove],
+  ['GET', `/v1/admin/studio/jobs/${ID}/link`, studio.link],
+  ['PUT', '/v1/admin/studio/settings', studio.saveStudioSettings],
+  ['PUT', '/v1/admin/studio/grants', studio.setGrant],
+  ['GET', '/v1/studio/file/([A-Za-z0-9_.-]{20,800})', studio.file],
   ['GET', '/v1/admin/past', past.admin.list],
   ['POST', '/v1/admin/past', past.admin.create],
   ['GET', `/v1/admin/past/${ID}`, past.admin.get],
