@@ -18,6 +18,8 @@ const KIND = {
   update: { icon: 'system_update', bg: 'bg-surface-container', fg: 'primary-container', group: 'account' },
   partner: { icon: 'redeem', bg: 'bg-tertiary-fixed/50', fg: 'tertiary', group: 'account' },
   account: { icon: 'manage_accounts', bg: 'bg-surface-container', fg: 'primary-container', group: 'account' },
+  exam: { icon: 'event', bg: 'bg-secondary-container/40', fg: 'secondary', group: 'academic' },
+  study: { icon: 'schedule', bg: 'bg-secondary-container/40', fg: 'secondary', group: 'academic' },
 };
 
 function ago(at, L) {
@@ -75,6 +77,7 @@ export default function Notifications({ navigation }) {
     else if (n.kind === 'payment') navigation.navigate('Main', { screen: 'Me' });
     else if (n.kind === 'report') navigation.navigate(user?.role === 'parent' ? 'Main' : 'ParentReport');
     else if (n.kind === 'class' && user?.role === 'teacher') navigation.navigate('Main', { screen: 'Home' });
+    else if (n.kind === 'exam' || n.kind === 'study' || n.kind === 'parent') navigation.navigate('Main', { screen: 'Home' });
   };
 
   const unread = (items || []).filter((n) => !n.read).length;

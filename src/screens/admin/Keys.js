@@ -148,6 +148,10 @@ export default function AdminKeys() {
   const [gmail, setGmail] = useState(null); // { address, password } being edited
   const [gmailBusy, setGmailBusy] = useState(false);
   const [gmailError, setGmailError] = useState(null);
+  const rem = useAdminLoad('/v1/admin/system/reminders');
+  const [gceEdit, setGceEdit] = useState(null); // the GCE date being edited
+  const [remBusy, setRemBusy] = useState(null); // 'save' | 'run'
+  const [remError, setRemError] = useState(null);
 
   const keys = ai.data?.keys || [];
   const m = mail.data?.email;
@@ -253,6 +257,33 @@ export default function AdminKeys() {
       setGmailError(e);
     } finally {
       setGmailBusy(false);
+    }
+  };
+  const saveGce = async (date) => {
+    setRemBusy('save');
+    setRemError(null);
+    try {
+      const r = await put('/v1/admin/system/reminders', { gceDate: date.trim() });
+      rem.setData(() => r);
+      setGceEdit(null);
+      showToast(date.trim() ? L('GCE date saved', 'Date du GCE enregistrée') : L('GCE date cleared', 'Date du GCE effacée'));
+    } catch (e) {
+      setRemError(e);
+    } finally {
+      setRemBusy(null);
+    }
+  };
+  const runReminders = async () => {
+    setRemBusy('run');
+    setRemError(null);
+    try {
+      const r = await post('/v1/admin/system/reminders/run', {});
+      rem.setData(() => ({ reminders: r.reminders }));
+      showToast(`${L('Sent', 'Envoyé')}: ${r.result.app} ${L('in the app', 'dans l’app')}, ${r.result.emails} ${L('emails', 'e-mails')}`);
+    } catch (e) {
+      setRemError(e);
+    } finally {
+      setRemBusy(null);
     }
   };
   const sendTest = async () => {
@@ -409,6 +440,64 @@ export default function AdminKeys() {
                     </V>
                   )}
                 </V>
+              )}
+            </Card>
+          </Section>
+
+          <Section title={L('Reminders', 'Rappels')}>
+            <Card>
+              {!rem.data ? (
+                <Loading />
+              ) : (
+                (() => {
+                  const r = rem.data.reminders;
+                  const last = r.lastRun;
+                  return (
+                    <V c="p-space-md gap-space-sm">
+                      <V c="flex-row items-center gap-space-sm">
+                        <T c="font-label-lg text-label-lg text-on-surface flex-1" style={{ fontWeight: '700' }}>
+                          {L('GCE start date', 'Date de début du GCE')}
+                        </T>
+                        <Pill text={r.gce.exact ? L('Set', 'Définie') : L('Estimated', 'Estimée')} tone={r.gce.exact ? 'ok' : 'muted'} />
+                      </V>
+                      <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>
+                        {r.gce.exact
+                          ? `${r.gce.date}: ${r.gce.daysLeft} ${L('days away. Exam-year students and their parents get the countdown 90, 60, 30, 14, 7, 3 and 1 days before.', 'jours. Les élèves en année d’examen et leurs parents reçoivent le compte à rebours 90, 60, 30, 14, 7, 3 et 1 jour avant.')}`
+                          : `${L('Not set. Klass8 assumes about', 'Non définie. Klass8 prévoit environ le')} ${r.gce.date} (${r.gce.daysLeft} ${L('days) and sends only the 90, 60 and 30-day reminders, worded "about". Enter the official date when the GCE Board publishes the timetable.', 'jours) et n’envoie que les rappels à 90, 60 et 30 jours, avec « environ ». Saisissez la date officielle dès que l’Office du GCE publie le calendrier.')}`}
+                      </T>
+                      {gceEdit === null ? (
+                        <V c="flex-row flex-wrap gap-space-xs">
+                          <Cta variant="soft" icon={null} lead="event" h="h-10" label={r.gceDate ? L('Change date', 'Modifier la date') : L('Set the date', 'Définir la date')} onPress={() => (setRemError(null), setGceEdit(r.gceDate || ''))} />
+                          {!!r.gceDate && <Cta variant="soft" icon={null} lead="block" h="h-10" label={L('Clear', 'Effacer')} loading={remBusy === 'save'} onPress={() => saveGce('')} />}
+                        </V>
+                      ) : (
+                        <V c="gap-space-xs">
+                          <Field label={L('First day of the written papers (YYYY-MM-DD)', 'Premier jour des épreuves écrites (AAAA-MM-JJ)')} value={gceEdit} onChangeText={setGceEdit} placeholder="2027-05-31" autoCapitalize="none" autoCorrect={false} />
+                          <V c="flex-row gap-space-xs">
+                            <V c="flex-1">
+                              <Cta variant="dark" icon={null} h="h-11" label={L('Save', 'Enregistrer')} loading={remBusy === 'save'} onPress={() => saveGce(gceEdit)} />
+                            </V>
+                            <V c="flex-1">
+                              <Cta variant="soft" icon={null} h="h-11" label={L('Cancel', 'Annuler')} onPress={() => (setGceEdit(null), setRemError(null))} />
+                            </V>
+                          </V>
+                        </V>
+                      )}
+                      <V c="h-px bg-surface-container my-1" />
+                      <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>
+                        {`${L('Every day at 18:00 (Cameroon) Klass8 sends each reminder once: work due, access ending, the GCE countdown, a child not revising (to parents), not seen for 7, 21 or 45 days, weekly summaries (parents on Friday, teachers on Monday) and a study-goal nudge on Thursday.', 'Chaque jour à 18 h (Cameroun), Klass8 envoie chaque rappel une seule fois : travail à rendre, fin d’accès, compte à rebours du GCE, enfant qui ne révise pas (aux parents), absence de 7, 21 ou 45 jours, bilans de la semaine (parents le vendredi, enseignants le lundi) et rappel d’objectif le jeudi.')}`}
+                      </T>
+                      <T c="font-body-sm text-body-sm text-on-surface" style={{ lineHeight: 20 }}>
+                        {`${L('Emails in the last 24 hours', 'E-mails ces dernières 24 heures')}: ${r.sentToday} ${L('of', 'sur')} ${r.dailyCap}${r.emailVia ? ` (${r.emailVia === 'gmail' ? 'Gmail' : 'Brevo'})` : ` (${L('no email sender set', 'pas d’expéditeur')})`}.`}
+                        {last
+                          ? ` ${L('Last run', 'Dernier envoi')} ${new Date(last.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}: ${last.app} ${L('in the app', 'dans l’app')}, ${last.emails} ${L('emails', 'e-mails')}.`
+                          : ` ${L('Not run yet.', 'Pas encore lancé.')}`}
+                      </T>
+                      <Cta variant="soft" icon={null} lead="send" h="h-11" label={L('Send today’s reminders now', 'Envoyer les rappels du jour maintenant')} loading={remBusy === 'run'} onPress={runReminders} />
+                      <ErrorNote error={remError || rem.error} />
+                    </V>
+                  );
+                })()
               )}
             </Card>
           </Section>

@@ -22,6 +22,8 @@ import * as partner from './routes/partner.js';
 import * as adminPartners from './routes/adminPartners.js';
 import * as adminAccount from './routes/adminAccount.js';
 import * as emailRoutes from './routes/email.js';
+import * as remindersAdmin from './routes/remindersAdmin.js';
+import { runReminders } from './lib/reminders.js';
 import * as system from './routes/system.js';
 import * as community from './routes/community.js';
 import * as keys from './routes/keys.js';
@@ -180,6 +182,9 @@ const routes = [
   ['PUT', '/v1/admin/system/email', keys.putEmailSettings],
   ['POST', '/v1/admin/system/email/test', keys.testEmail],
   ['PUT', '/v1/admin/system/email/gmail', keys.putGmailSettings],
+  ['GET', '/v1/admin/system/reminders', remindersAdmin.getReminders],
+  ['PUT', '/v1/admin/system/reminders', remindersAdmin.putReminders],
+  ['POST', '/v1/admin/system/reminders/run', remindersAdmin.runNow],
   ['POST', '/v1/admin/system/sign-out', system.signOutEveryone],
   ['POST', '/v1/admin/system/backup', system.backupNow],
   ['POST', '/v1/admin/updates', system.announceUpdate],
@@ -249,6 +254,8 @@ async function scheduled(env) {
   const day = 86_400_000;
   // Klass8's own server also checks open payments every few minutes (server/main.js).
   await billing.reconcilePayments(env).catch((e) => console.error('reconcile', e?.message));
+  // Reminders: in the app and by email (lib/reminders.js).
+  await runReminders(env).catch((e) => console.error('reminders', e?.message));
   // Inactivity alerts to the parent number the student gave, on day 3 and day 7 of a break.
   if (channels(env).length) {
     const { results } = await env.DB.prepare(

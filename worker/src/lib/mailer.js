@@ -346,6 +346,16 @@ export const MAIL = {
     button: open(fr, fr ? 'Voir mes classes' : 'See my classes'),
   }),
 
+  goalBehind: ({ done, goal }) => ({ fr, first }) => ({
+    subject: fr ? `${first}, gardez votre plan de révision sur les rails` : `${first}, keep your study plan on track`,
+    title: fr ? 'Votre plan de la semaine' : 'Your plan this week',
+    lines: [
+      fr ? `Cette semaine, vous avez révisé ${done} minutes. Votre plan est de ${goal} minutes par jour.` : `This week you have studied ${done} minutes. Your plan is ${goal} minutes a day.`,
+      fr ? 'Deux courtes séances d’ici dimanche vous remettent dans le rythme.' : 'Two short sessions before Sunday will put you back on track.',
+    ],
+    button: open(fr, fr ? 'Réviser maintenant' : 'Revise now'),
+  }),
+
   blocked: ({ reason }) => ({ fr }) => ({
     subject: fr ? 'Votre compte Klass8 a été bloqué' : 'Your Klass8 account was blocked',
     title: fr ? 'Compte bloqué' : 'Account blocked',
