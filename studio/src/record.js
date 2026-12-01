@@ -206,9 +206,17 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
     if (!acc) throw await failure(page, consoleErrors, `No demo account for ${op.account}.`, shotDir);
     await page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'domcontentloaded' });
     await settle(page, 1500);
+    // the opening animation plays first (longer on a slow machine): wait for
+    // the welcome screen or the sign-in form, whichever comes
     const already = page.getByText(lang === 'fr' ? 'J’ai déjà un compte' : 'I already have an account').first();
+    const input = page.locator('input').first();
+    await Promise.race([already.waitFor({ state: 'visible', timeout: 30000 }), input.waitFor({ state: 'visible', timeout: 30000 })]).catch(() => {});
     if (await already.isVisible().catch(() => false)) await already.click();
-    await page.locator('input').first().waitFor({ state: 'visible', timeout: 15000 });
+    try {
+      await input.waitFor({ state: 'visible', timeout: 20000 });
+    } catch {
+      throw await failure(page, consoleErrors, 'The sign-in form did not appear.', shotDir);
+    }
     await page.locator('input[type="email"], input').first().fill(acc.identifier);
     await page.locator('input[type="password"]').first().fill(acc.password);
     await page.getByText(lang === 'fr' ? 'Se connecter' : 'Log in', { exact: true }).last().click();
