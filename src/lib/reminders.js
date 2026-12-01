@@ -10,9 +10,10 @@
 //   GCE: 30, 14, 7, 3 and 1 days before (exam-year students; the date comes
 //        from the server, set by the CTO)
 //   weekly: parents on Friday 18:30 (the report), teachers on Monday 07:30
-// Tapping one opens the right tab. "Reminders on this phone" in Settings turns
-// them all off.
-import { Platform } from 'react-native';
+// Tapping one opens the right tab. They are always on: there is no switch to
+// turn them off. When the phone blocks notifications, the app asks again (at
+// most once a day) and Settings offers to allow them.
+import { Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { studyTimeLabel } from './studyTime';
@@ -21,8 +22,7 @@ import { iso } from '../state/progress';
 
 const ID = 'daily-revision';
 const PREFIX = 'k8-';
-const OFF = 'k8:phoneReminders'; // '0' when turned off on this phone
-const ASKED = 'k8:notif:asked';
+const ASKED = 'k8:notif:askedAt'; // when the app last asked for permission
 const native = Platform.OS !== 'web';
 
 // A reminder that arrives while the app is open shows as a banner, quietly.
@@ -44,43 +44,49 @@ async function channel(lang) {
   });
 }
 
-export async function phoneRemindersOn() {
+// Whether this phone lets Klass8 show notifications.
+export async function notificationsAllowed() {
+  if (!native) return false;
   try {
-    return (await AsyncStorage.getItem(OFF)) !== '0';
+    return (await Notifications.getPermissionsAsync()).granted;
   } catch {
-    return true;
+    return false;
   }
 }
 
-// Asks for permission to show notifications, once, when the person has
-// finished setting up (never on the first screen). True when allowed.
-export async function askOnce() {
+// Asks for permission to show notifications when the phone does not allow
+// them yet: after setup (never on the first screen), and again at most once a
+// day until it is allowed (the phone itself stops showing the question after
+// it is refused twice; Settings then opens the phone's settings). True when
+// allowed.
+export async function askIfNeeded() {
   if (!native) return false;
   try {
     const perm = await Notifications.getPermissionsAsync();
     if (perm.granted) return true;
-    if ((await AsyncStorage.getItem(ASKED)) === '1' || perm.canAskAgain === false) return false;
-    await AsyncStorage.setItem(ASKED, '1');
+    if (perm.canAskAgain === false) return false;
+    const last = Number(await AsyncStorage.getItem(ASKED)) || 0;
+    if (Date.now() - last < 22 * 3600_000) return false;
+    await AsyncStorage.setItem(ASKED, String(Date.now()));
     return (await Notifications.requestPermissionsAsync()).granted;
   } catch {
     return false;
   }
 }
 
-// Settings: turns every reminder on this phone on or off. Returns
-// 'on' | 'off' | 'blocked' (the phone's settings refuse notifications).
-export async function setPhoneReminders(on, plan) {
-  if (!native) return 'off';
-  await AsyncStorage.setItem(OFF, on ? '1' : '0').catch(() => {});
-  if (!on) {
-    await cancelAllReminders();
-    return 'off';
-  }
+// Settings, when the phone blocks notifications: asks, or opens the phone's
+// settings for Klass8 when it will not ask any more. Plans the reminders once
+// allowed. True when allowed.
+export async function allowNotifications(plan) {
+  if (!native) return false;
   let perm = await Notifications.getPermissionsAsync();
   if (!perm.granted && perm.canAskAgain !== false) perm = await Notifications.requestPermissionsAsync();
-  if (!perm.granted) return 'blocked';
+  if (!perm.granted) {
+    Linking.openSettings().catch(() => {});
+    return false;
+  }
   if (plan) await armReminders(plan);
-  return 'on';
+  return true;
 }
 
 // The daily study-time reminder (Settings > Study plan). Asks for permission
@@ -169,15 +175,11 @@ const IDLE = {
 };
 
 // Plans every reminder for this person on this phone, when notifications are
-// already allowed (it never asks: askOnce and Settings do).
-// plan: { user, days (study days, 'YYYY-MM-DD'), streak, lang, dailyReminder }
-export async function armReminders({ user, days = [], streak = 0, lang = 'en', dailyReminder = true } = {}) {
+// allowed (it never asks: askIfNeeded and Settings do).
+// plan: { user, days (study days, 'YYYY-MM-DD'), streak, lang }
+export async function armReminders({ user, days = [], streak = 0, lang = 'en' } = {}) {
   if (!native || !user) return;
   try {
-    if (!(await phoneRemindersOn())) {
-      await cancelAllReminders();
-      return;
-    }
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return;
     await channel(lang);
@@ -195,8 +197,8 @@ export async function armReminders({ user, days = [], streak = 0, lang = 'en', d
     const list = [];
     const at = (id, t, title, body, to = 'Home') => t > now + 5 * 60_000 && list.push({ id: PREFIX + id, t, title, body, to });
 
-    // study time, every day (students who chose it)
-    if (user.role === 'student' && user.reminderTime && dailyReminder) await dailyAt(user.reminderTime, user.dailyMinutes || 60, lang).catch(() => {});
+    // study time, every day (students: at the time they chose, else 18:30)
+    if (user.role === 'student') await dailyAt(user.reminderTime || '18:30', user.dailyMinutes || 60, lang).catch(() => {});
 
     // comeback: 2, 5 and 10 days from now
     const [it, ib] = (IDLE[user.role] || IDLE.student)[fr ? 1 : 0];

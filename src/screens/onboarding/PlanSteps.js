@@ -6,7 +6,7 @@ import { Toggle } from '../../ui/form';
 import { TimePicker } from '../../ui/TimePicker';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
-import { cancelDailyReminder, scheduleDailyReminder } from '../../lib/reminders';
+import { scheduleDailyReminder } from '../../lib/reminders';
 import { STUDY_TIME_ROWS, nearestStudyTime, studyTimeLabel } from '../../lib/studyTime';
 import { Choice, StepScreen, useStepNav } from './Steps';
 
@@ -99,7 +99,6 @@ export function StudyTime() {
 export function Reminder() {
   const { user, prefs, savePrefs } = useApp();
   const L = useL();
-  const [remind, setRemind] = useState(prefs.reminder !== false);
   const [time, setTime] = useState(user?.reminderTime || '18:30');
   const [reports, setReports] = useState(Boolean(user?.parentPhone) && user?.inactivityAlert !== false);
   const { flow, busy, error, run } = useSave('Reminder');
@@ -108,10 +107,8 @@ export function Reminder() {
     run(async (updateMe, advance) => {
       const changes = { reminderTime: time, parentReportFreq: 'weekly', inactivityAlert: reports && Boolean(user?.parentPhone) };
       await updateMe(changes);
-      savePrefs({ reminder: remind });
-      let scheduled = false;
-      if (remind) scheduled = await scheduleDailyReminder(time, user?.dailyMinutes || 60, prefs.lang);
-      else await cancelDailyReminder();
+      savePrefs({ reminder: true });
+      const scheduled = await scheduleDailyReminder(time, user?.dailyMinutes || 60, prefs.lang);
       advance(changes, { reminder: scheduled });
     });
 
@@ -126,11 +123,7 @@ export function Reminder() {
       error={error}
       label={flow ? null : L('Finish', 'Terminer')}
     >
-      <V c="flex-row items-center justify-between gap-space-sm p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant">
-        <T c="font-label-lg text-label-lg text-on-surface flex-1">{L('Daily reminder', 'Rappel quotidien')}</T>
-        <Toggle on={remind} onPress={() => setRemind((r) => !r)} accessibilityLabel={L('Daily reminder', 'Rappel quotidien')} />
-      </V>
-      {remind && <TimePicker value={time} onChange={setTime} />}
+      <TimePicker value={time} onChange={setTime} />
       {!!user?.parentPhone && (
         <V c="flex-row items-center justify-between gap-space-sm p-space-md rounded-xl bg-surface-container-lowest border border-outline-variant">
           <V c="flex-1 gap-0.5">

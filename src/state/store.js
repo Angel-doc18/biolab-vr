@@ -8,7 +8,7 @@ import { units, unitsShown } from '../data/units';
 import { lessonIdsFor } from '../data/lessons';
 import { OPEN_IDS, chosenSubjects } from '../data/subjects';
 import { setVoice } from '../lib/voice';
-import { armReminders, askOnce, cancelAllReminders } from '../lib/reminders';
+import { armReminders, askIfNeeded, cancelAllReminders } from '../lib/reminders';
 
 const PREFS = 'bs:prefs';
 const USER = 'bs:user';
@@ -274,18 +274,21 @@ export function AppProvider({ children }) {
     };
   }, [progress, subjects, subject, user?.className]);
 
-  // The phone's own reminders (lib/reminders): planned once setup is done
-  // (asking once for permission), and again each time the app is left, so
-  // they follow what was done today. Nothing on the web.
+  // The phone's own reminders (lib/reminders), always on: planned once setup
+  // is done, and again each time the app is left, so they follow what was
+  // done today. While the phone blocks notifications, the app asks again (at
+  // most once a day) when it is opened. Nothing on the web.
   const plan = useRef(null);
-  plan.current = user ? { user, days: progress.days, streak: stats.streak, lang: prefs.lang, dailyReminder: prefs.reminder !== false } : null;
+  plan.current = user ? { user, days: progress.days, streak: stats.streak, lang: prefs.lang } : null;
   const onboarded = Boolean(user?.onboarded);
   useEffect(() => {
     if (!authed || !onboarded) return undefined;
-    const t = setTimeout(() => {
-      askOnce().then(() => plan.current && armReminders(plan.current));
-    }, 4000);
-    const sub = AppState.addEventListener('change', (s) => s === 'background' && plan.current && armReminders(plan.current));
+    const askAndPlan = () => askIfNeeded().then(() => plan.current && armReminders(plan.current));
+    const t = setTimeout(askAndPlan, 4000);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background' && plan.current) armReminders(plan.current);
+      else if (s === 'active') askAndPlan();
+    });
     return () => {
       clearTimeout(t);
       sub.remove();

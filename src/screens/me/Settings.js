@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Platform } from 'react-native';
+import { AppState, Modal, Platform } from 'react-native';
 import { Ic, Input, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader, useToast } from '../../ui/chrome';
 import { Field, Toggle, passwordValid } from '../../ui/form';
@@ -7,7 +7,7 @@ import { del, get, post, setSession } from '../../api/client';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
 import { studyTimeLabel } from '../../lib/studyTime';
-import { phoneRemindersOn, setPhoneReminders } from '../../lib/reminders';
+import { allowNotifications, notificationsAllowed } from '../../lib/reminders';
 
 function Section({ title, children }) {
   return (
@@ -29,10 +29,14 @@ export default function Settings({ navigation }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toast, showToast] = useToast();
-  const [phoneOn, setPhoneOn] = useState(true);
-  const [phoneBlocked, setPhoneBlocked] = useState(false);
+  // Reminders on the phone are always on; this shows whether the phone lets
+  // them through (checked again when coming back from the phone's settings).
+  const [allowed, setAllowed] = useState(true);
   useEffect(() => {
-    phoneRemindersOn().then(setPhoneOn);
+    if (Platform.OS === 'web') return undefined;
+    notificationsAllowed().then(setAllowed);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && notificationsAllowed().then(setAllowed));
+    return () => sub.remove();
   }, []);
 
   const saveProfile = async () => {
@@ -111,7 +115,7 @@ export default function Settings({ navigation }) {
                 <V c="flex-1 pr-2">
                   <T c="font-label-lg text-label-lg text-on-surface">{L('Grade, time each day and reminder', 'Note, temps par jour et rappel')}</T>
                   <T c="font-body-sm text-body-sm text-on-surface-variant">
-                    {L('Grade', 'Note')} {user?.targetGrade || 'A'} · {studyTimeLabel(user?.dailyMinutes || 60)} · {prefs.reminder === false ? L('no reminder', 'sans rappel') : `${L('reminder at', 'rappel à')} ${user?.reminderTime || '18:30'}`}
+                    {L('Grade', 'Note')} {user?.targetGrade || 'A'} · {studyTimeLabel(user?.dailyMinutes || 60)} · {`${L('reminder at', 'rappel à')} ${user?.reminderTime || '18:30'}`}
                   </T>
                 </V>
                 <Ic n="chevron_right" c="outline" />
@@ -120,31 +124,29 @@ export default function Settings({ navigation }) {
           )}
           <Section title={L('Notifications', 'Notifications')}>
             {Platform.OS !== 'web' && (
-              <V c="flex-row items-center justify-between gap-space-sm">
-                <V c="flex-1">
-                  <T c="font-label-lg text-label-lg text-on-surface">{L('Reminders on this phone', 'Rappels sur ce téléphone')}</T>
-                  <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 19 }}>
-                    {phoneBlocked
-                      ? L('Your phone blocks Klass8 notifications. Tap to open its settings and allow them.', 'Votre téléphone bloque les notifications de Klass8. Touchez pour ouvrir ses réglages et les autoriser.')
-                      : user?.role === 'student'
-                        ? L('Study time, work due, the GCE countdown and a nudge when you have not revised for a few days. They work offline.', 'Heure de révision, travail à rendre, compte à rebours du GCE et un rappel après quelques jours sans révision. Ils marchent hors ligne.')
-                        : L('A weekly reminder and a nudge when you have not opened Klass8 for a few days. They work offline.', 'Un rappel chaque semaine et un autre après quelques jours sans ouvrir Klass8. Ils marchent hors ligne.')}
-                  </T>
-                </V>
-                <Toggle
-                  on={phoneOn && !phoneBlocked}
-                  accessibilityLabel={L('Reminders on this phone', 'Rappels sur ce téléphone')}
-                  onPress={async () => {
-                    if (phoneBlocked) {
-                      Linking.openSettings().catch(() => {});
-                      return;
-                    }
-                    const r = await setPhoneReminders(!phoneOn, { user, lang: prefs.lang, dailyReminder: prefs.reminder !== false });
-                    setPhoneOn(r === 'on');
-                    setPhoneBlocked(r === 'blocked');
-                    showToast(r === 'on' ? L('Reminders on', 'Rappels activés') : r === 'off' ? L('Reminders off', 'Rappels désactivés') : L('Allow notifications for Klass8 in your phone’s settings', 'Autorisez les notifications de Klass8 dans les réglages du téléphone'));
-                  }}
-                />
+              <V c="gap-space-xs">
+                <T c="font-label-lg text-label-lg text-on-surface">{L('Reminders on this phone', 'Rappels sur ce téléphone')}</T>
+                <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 19 }}>
+                  {allowed
+                    ? user?.role === 'student'
+                      ? L('On. Study time, work due, the GCE countdown and a nudge when you have not revised for a few days. They work offline.', 'Activés. Heure de révision, travail à rendre, compte à rebours du GCE et un rappel après quelques jours sans révision. Ils marchent hors ligne.')
+                      : L('On. A weekly reminder and a nudge when you have not opened Klass8 for a few days. They work offline.', 'Activés. Un rappel chaque semaine et un autre après quelques jours sans ouvrir Klass8. Ils marchent hors ligne.')
+                    : L('Your phone blocks Klass8 notifications, so you miss your reminders. Allow them:', 'Votre téléphone bloque les notifications de Klass8 : vous manquez vos rappels. Autorisez-les :')}
+                </T>
+                {!allowed && (
+                  <Cta
+                    variant="dark"
+                    icon={null}
+                    lead="notifications_active"
+                    h="h-11"
+                    label={L('Allow notifications', 'Autoriser les notifications')}
+                    onPress={async () => {
+                      const ok = await allowNotifications({ user, lang: prefs.lang });
+                      setAllowed(ok);
+                      if (ok) showToast(L('Reminders on', 'Rappels activés'));
+                    }}
+                  />
+                )}
               </V>
             )}
             <V c="flex-row items-center justify-between gap-space-sm">
