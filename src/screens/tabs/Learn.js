@@ -33,6 +33,7 @@ export default function Learn({ navigation }) {
         <Section title={L('Also in Learn', 'Aussi dans Apprendre')}>
           <TileGrid
             items={[
+              { icon: 'history_edu', title: L('GCE past papers', 'Épreuves du GCE'), sub: user?.role === 'teacher' ? L('Use them, or add your own', 'Utilisez-les ou ajoutez les vôtres') : L('Real questions, solved step by step', 'Vraies questions, résolues pas à pas'), onPress: () => navigation.navigate('PastPapers') },
               { icon: 'view_in_ar', title: L('3D models', 'Modèles 3D'), sub: L('Turn and open every model', 'Tournez et ouvrez chaque modèle'), onPress: () => navigation.navigate('Models', { subject }) },
               { icon: 'search', title: L('Search', 'Rechercher'), sub: L('Find any topic or term', 'Trouvez un thème ou un terme'), onPress: () => navigation.navigate('Search') },
               { icon: 'forum', title: L('Ask the tutor', 'Demander au tuteur'), sub: L('Questions answered and read aloud', 'Réponses lues à voix haute'), onPress: () => navigation.navigate('Tutor', { subject }) },

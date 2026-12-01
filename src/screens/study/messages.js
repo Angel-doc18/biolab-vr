@@ -163,7 +163,7 @@ function Control({ icon, label, onPress, disabled, strong }) {
   );
 }
 
-function SolutionAnswer({ id, body, L, lang, teacher, live, onFollow }) {
+export function SolutionAnswer({ id, body, L, lang, teacher, live, onFollow }) {
   const v = useTalk(id);
   const parts = solutionParts(body, lang);
   const steps = body.steps || [];

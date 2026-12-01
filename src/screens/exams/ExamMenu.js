@@ -189,6 +189,13 @@ export default function ExamMenu({ navigation, route }) {
               />
             )}
             <Choice
+              icon="history_edu"
+              tint={tint}
+              title={L('GCE past papers', 'Épreuves du GCE')}
+              sub={L('The real questions of past years, each solved step by step; works offline', 'Les vraies questions des années passées, chacune résolue pas à pas ; marche hors ligne')}
+              onPress={() => navigation.navigate('PastPapers', { subject })}
+            />
+            <Choice
               icon="quiz"
               tint={tint}
               title={L('Topic quizzes', 'Quiz par thème')}

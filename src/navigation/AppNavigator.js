@@ -42,6 +42,12 @@ import ChildDetail from '../screens/tabs/ChildDetail';
 import TestResults from '../screens/exams/TestResults';
 import Paper1 from '../screens/exams/Paper1';
 import Paper2 from '../screens/exams/Paper2';
+import PastPapers from '../screens/past/PastPapers';
+import PastPaper from '../screens/past/PastPaper';
+import PastQuestion from '../screens/past/PastQuestion';
+import PastSit from '../screens/past/PastSit';
+import PastEdit from '../screens/past/PastEdit';
+import PastEditor from '../screens/past/PastEditor';
 import Results from '../screens/exams/Results';
 import Tutor from '../screens/ai/Tutor';
 import MarkAnswer from '../screens/ai/MarkAnswer';
@@ -135,7 +141,7 @@ function MainTabs() {
 }
 
 // The admin console is here too: it follows the admin's own session, not the user's.
-const ADMIN = ['Admin', 'AdminPerson', 'AdminPrices', 'AdminMessages', 'AdminReports', 'AdminAnnounce', 'AdminTeam', 'AdminCommunity', 'AdminKeys', 'AdminProblems', 'AdminAccount', 'AdminNotices', 'AdminPartners', 'AdminPartner', 'AdminSecurity', 'AdminSchoolsPage', ...ADMIN_TABS.map((t) => t.name)];
+const ADMIN = ['Admin', 'AdminPerson', 'AdminPrices', 'AdminMessages', 'AdminReports', 'AdminAnnounce', 'AdminTeam', 'AdminCommunity', 'AdminKeys', 'AdminProblems', 'AdminAccount', 'AdminNotices', 'AdminPartners', 'AdminPartner', 'AdminSecurity', 'AdminSchoolsPage', 'PastEdit', 'PastEditor', ...ADMIN_TABS.map((t) => t.name)];
 const PUBLIC = ['Splash', 'Welcome', 'Language', 'Register', 'Login', 'Otp', 'Forgot', 'Reset', 'Legal', ...ADMIN];
 // What a student whose free month has ended (and who has not paid) can still
 // open: signing in and out, setting up the account, the platform charges and
@@ -234,6 +240,12 @@ export default function AppNavigator() {
         <Stack.Screen name="TestResults" component={TestResults} />
         <Stack.Screen name="Paper1" component={Paper1} options={{ gestureEnabled: false }} />
         <Stack.Screen name="Paper2" component={Paper2} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="PastPapers" component={PastPapers} />
+        <Stack.Screen name="PastPaper" component={PastPaper} />
+        <Stack.Screen name="PastQuestion" component={PastQuestion} />
+        <Stack.Screen name="PastSit" component={PastSit} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="PastEdit" component={PastEdit} />
+        <Stack.Screen name="PastEditor" component={PastEditor} />
         <Stack.Screen name="Results" component={Results} />
         <Stack.Screen name="Tutor" component={Tutor} />
         <Stack.Screen name="Workspace" component={Workspace} />
