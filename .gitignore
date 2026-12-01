@@ -56,6 +56,6 @@ website/dist/
 studio/out/
 studio/.cache/
 studio/voices/
-*.mp4
-*.webm
-*.wav
+studio/**/*.mp4
+studio/**/*.webm
+studio/**/*.wav
