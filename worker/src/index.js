@@ -23,6 +23,7 @@ import * as adminPartners from './routes/adminPartners.js';
 import * as adminAccount from './routes/adminAccount.js';
 import * as emailRoutes from './routes/email.js';
 import * as remindersAdmin from './routes/remindersAdmin.js';
+import * as past from './routes/past.js';
 import { runReminders } from './lib/reminders.js';
 import * as system from './routes/system.js';
 import * as community from './routes/community.js';
@@ -183,6 +184,39 @@ const routes = [
   ['POST', '/v1/admin/system/email/test', keys.testEmail],
   ['PUT', '/v1/admin/system/email/gmail', keys.putGmailSettings],
   ['GET', '/v1/app/dates', remindersAdmin.appDates],
+  // GCE past papers (routes/past.js)
+  ['GET', '/v1/past', past.listPapers],
+  ['GET', `/v1/past/${ID}/pack`, past.paperPack],
+  ['GET', '/v1/admin/past', past.admin.list],
+  ['POST', '/v1/admin/past', past.admin.create],
+  ['GET', `/v1/admin/past/${ID}`, past.admin.get],
+  ['PATCH', `/v1/admin/past/${ID}`, past.admin.update],
+  ['DELETE', `/v1/admin/past/${ID}`, past.admin.remove],
+  ['POST', `/v1/admin/past/${ID}/files`, past.admin.addFile],
+  ['GET', `/v1/admin/past/${ID}/pages/(\\d+)`, past.admin.page],
+  ['DELETE', `/v1/admin/past/${ID}/pages/(\\d+)`, past.admin.removePage],
+  ['DELETE', `/v1/admin/past/${ID}/sources/${ID}`, past.admin.removeSource],
+  ['POST', `/v1/admin/past/${ID}/extract`, past.admin.extract],
+  ['POST', `/v1/admin/past/${ID}/solve`, past.admin.solve],
+  ['POST', `/v1/admin/past/${ID}/questions`, past.admin.addQuestion],
+  ['GET', `/v1/admin/past/${ID}/questions/${ID}`, past.admin.question],
+  ['PATCH', `/v1/admin/past/${ID}/questions/${ID}`, past.admin.editQuestion],
+  ['DELETE', `/v1/admin/past/${ID}/questions/${ID}`, past.admin.deleteQuestion],
+  ['GET', '/v1/teacher/past', past.teacher.list],
+  ['POST', '/v1/teacher/past', past.teacher.create],
+  ['GET', `/v1/teacher/past/${ID}`, past.teacher.get],
+  ['PATCH', `/v1/teacher/past/${ID}`, past.teacher.update],
+  ['DELETE', `/v1/teacher/past/${ID}`, past.teacher.remove],
+  ['POST', `/v1/teacher/past/${ID}/files`, past.teacher.addFile],
+  ['GET', `/v1/teacher/past/${ID}/pages/(\\d+)`, past.teacher.page],
+  ['DELETE', `/v1/teacher/past/${ID}/pages/(\\d+)`, past.teacher.removePage],
+  ['DELETE', `/v1/teacher/past/${ID}/sources/${ID}`, past.teacher.removeSource],
+  ['POST', `/v1/teacher/past/${ID}/extract`, past.teacher.extract],
+  ['POST', `/v1/teacher/past/${ID}/solve`, past.teacher.solve],
+  ['POST', `/v1/teacher/past/${ID}/questions`, past.teacher.addQuestion],
+  ['GET', `/v1/teacher/past/${ID}/questions/${ID}`, past.teacher.question],
+  ['PATCH', `/v1/teacher/past/${ID}/questions/${ID}`, past.teacher.editQuestion],
+  ['DELETE', `/v1/teacher/past/${ID}/questions/${ID}`, past.teacher.deleteQuestion],
   ['GET', '/v1/admin/system/reminders', remindersAdmin.getReminders],
   ['PUT', '/v1/admin/system/reminders', remindersAdmin.putReminders],
   ['POST', '/v1/admin/system/reminders/run', remindersAdmin.runNow],

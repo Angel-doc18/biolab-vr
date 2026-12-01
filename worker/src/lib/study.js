@@ -30,7 +30,7 @@ function parseJson(text) {
 }
 
 // One JSON task with a shape check and one retry. images: [{ mediaType, data }]
-async function task(env, { system, prompt, images = [], schema, maxTokens = 6000, reasoning = 'medium' }) {
+export async function task(env, { system, prompt, images = [], schema, maxTokens = 6000, reasoning = 'medium' }) {
   if (!groqConfigured(env)) throw new HttpError(503, 'The AI is not available yet.', 'ai_unavailable');
   const content = images.length ? [{ type: 'text', text: prompt }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] : prompt;
   let last = null;
@@ -112,7 +112,7 @@ export async function findQuestions(env, { text, images = [], subject, className
 const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
 // ---------- 2. one question, solved step by step (checked by an examiner) ----------
-const SOLVE_SYSTEM = (mode) => `${who(mode)} You solve one question on the board and teach it completely, the way the best teacher in Cameroon does in class: not only the working, but the theory and the reasons behind every step, so that every ${mode === 'teacher' ? 'teacher can teach it and every student' : 'student, even a weak one,'} truly understands why it is done that way.
+const SOLVE_SYSTEM = (mode, guide = mode === 'teacher') => `${who(mode)} You solve one question on the board and teach it completely, the way the best teacher in Cameroon does in class: not only the working, but the theory and the reasons behind every step, so that every ${mode === 'teacher' ? 'teacher can teach it and every student' : 'student, even a weak one,'} truly understands why it is done that way.
 - "interpretation": first, in two to four simple sentences, what the question is really asking, the kind of answer it wants (a definition, a calculation, an explanation, a choice, a diagram) and the key words to notice (state, explain, calculate, describe, compare).
 - "concepts": the one to four theories, laws, principles, definitions or formulas the question rests on. For each: its exact name, and a full explanation in simple words: what it says (with the formula and the meaning and unit of each symbol), why it is true or where it comes from, and when it applies. A student who did not know it before must understand it from what you write.
 - "steps": between 3 and 10 steps in order: what we are given, which idea or law we use, each stage of the working, and the final answer.
@@ -126,9 +126,9 @@ const SOLVE_SYSTEM = (mode) => `${who(mode)} You solve one question on the board
 - "mistakes": two or three mistakes students often make on this kind of question, each with how to avoid it.
 - "realLife": one or two sentences linking the idea to everyday life in Cameroon (money in FCFA, local places, foods and jobs; never dollars or euros), or omit it if nothing natural fits.
 - "check": one sentence: how to check that the answer is right.
-- "similar": one new practice question of the same kind, with different numbers or examples. Do not answer it.${mode === 'teacher' ? '\n- "markingGuide": how marks are earned for this question, as short points with their marks (use the printed marks if shown), the way a GCE marking guide is written.' : ''}
+- "similar": one new practice question of the same kind, with different numbers or examples. Do not answer it.${guide ? '\n- "markingGuide": how marks are earned for this question, as short points with their marks (use the printed marks if shown), the way a GCE marking guide is written.' : ''}
 ${RULES}
-Reply with JSON only: {"interpretation": string, "concepts": [{"name": string, "explanation": string}], "steps": [{"board": string, "why": string, "say": string, "graph"?: object}], "answer": string, "mistakes": [string], "realLife": string, "check": string, "similar": string${mode === 'teacher' ? ', "markingGuide": [{"point": string, "marks": number}]' : ''}}`;
+Reply with JSON only: {"interpretation": string, "concepts": [{"name": string, "explanation": string}], "steps": [{"board": string, "why": string, "say": string, "graph"?: object}], "answer": string, "mistakes": [string], "realLife": string, "check": string, "similar": string${guide ? ', "markingGuide": [{"point": string, "marks": number}]' : ''}}`;
 
 const Graph = z
   .object({
@@ -163,13 +163,14 @@ const Solved = z.object({
 const times = (t) => String(t || '').replace(/(?<=[\d)²³½a-z])\s*\*\s*(?=[\d(½a-z])/gi, ' × ');
 const spoken = (t) => clean(t).replace(/\*\*|[#`$]/g, '').replace(/\s+/g, ' ').trim();
 
-export async function solveOne(env, { question, subject, className, lang, mode, images = [] }) {
+// guide: also the marking guide (always for teachers; past papers too).
+export async function solveOne(env, { question, subject, className, lang, mode, images = [], guide = mode === 'teacher' }) {
   const ctx = context({ subject, className, lang, mode });
   let note = null;
   let best = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const prompt = `${ctx}\n\nQuestion:\n"""\n${question}\n"""${note ? `\n\nA first solution was checked by an examiner and was wrong: ${note}\nSolve it again from the start and get it right.` : ''}`;
-    const r = await task(env, { system: SOLVE_SYSTEM(mode), prompt, images, schema: Solved, maxTokens: 10000, reasoning: 'high' });
+    const r = await task(env, { system: SOLVE_SYSTEM(mode, guide), prompt, images, schema: Solved, maxTokens: 10000, reasoning: 'high' });
     const sol = {
       interpretation: r.interpretation,
       concepts: r.concepts.filter((c) => c.name && c.explanation),
@@ -179,7 +180,7 @@ export async function solveOne(env, { question, subject, className, lang, mode, 
       realLife: r.realLife,
       check: r.check,
       similar: r.similar,
-      ...(mode === 'teacher' ? { markingGuide: r.markingGuide.slice(0, 15).map((p) => ({ point: p.point, marks: Math.max(0.5, Math.min(20, p.marks)) })) } : {}),
+      ...(guide ? { markingGuide: r.markingGuide.slice(0, 15).map((p) => ({ point: p.point, marks: Math.max(0.5, Math.min(20, p.marks)) })) } : {}),
     };
     best = best || sol;
     const verdict = await checkSolution(env, { subject, className, question, solution: sol });

@@ -311,6 +311,12 @@ async function tryKey(env, c, opts, signal) {
     c.st.inflight = Math.max(0, c.st.inflight - 1);
   }
 }
+// A model that refused a request as too large for its per-minute size (on
+// Groq's free tier some models take at most 1,000 output tokens a minute):
+// for half an hour, requests at least that large skip it and go straight to a
+// model that takes them, and the key is not rested for it.
+const tooLarge = new Map(); // 'provider:model' -> { maxTokens, until }
+
 async function tryKeyInner(env, { slot, key, st }, opts, signal) {
   const { messages, vision = false, json = false, maxTokens = 2000, temperature = 0.4, reasoning = null, fast = false } = opts;
   const p = PROVIDERS[slot.provider];
@@ -318,9 +324,15 @@ async function tryKeyInner(env, { slot, key, st }, opts, signal) {
   let wait = null;
   let busy = false;
   let lastError = null;
+  let tooBig = false;
   st.recent.push(Date.now());
   for (const model of models) {
     if (signal.aborted) return { ok: false, aborted: true };
+    const big = tooLarge.get(`${slot.provider}:${model}`);
+    if (big && big.until > Date.now() && maxTokens >= big.maxTokens) {
+      tooBig = true;
+      continue;
+    }
     const t0 = Date.now();
     let res;
     try {
@@ -368,6 +380,12 @@ async function tryKeyInner(env, { slot, key, st }, opts, signal) {
       rest(env, slot.id, 6 * 3_600_000, 'refused');
       return { ok: false, refused: true, error: st.lastError };
     }
+    if (res.status === 429 && /request too large/i.test(body)) {
+      const k = `${slot.provider}:${model}`;
+      tooLarge.set(k, { maxTokens: Math.min(maxTokens, tooLarge.get(k)?.maxTokens ?? Infinity), until: Date.now() + 30 * 60_000 });
+      tooBig = true;
+      continue; // this model cannot take a request this size: the next one
+    }
     if (res.status === 429) {
       // per-minute limit (try the next model, which has its own) or the day's
       // quota. Only a limit that names the day counts as used up: Groq's
@@ -388,8 +406,8 @@ async function tryKeyInner(env, { slot, key, st }, opts, signal) {
     lastError = st.lastError;
   }
   if (busy && stateOf(slot.id).restUntil <= Date.now()) rest(env, slot.id, Math.min(60_000, Math.max(2_000, wait ?? 20_000)), 'busy');
-  else if (!busy && lastError) rest(env, slot.id, 30_000, 'failing'); // a provider down: the others answer meanwhile
-  return { ok: false, busy, error: lastError };
+  else if (!busy && lastError && !tooBig) rest(env, slot.id, 30_000, 'failing'); // a provider down: the others answer meanwhile
+  return { ok: false, busy, error: lastError || (tooBig ? 'request too large for this key' : null) };
 }
 
 // One chat completion. messages: OpenAI format (images as image_url data URIs).
