@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal } from 'react-native';
 import { Ic, Input, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader, useToast } from '../../ui/chrome';
-import { Field, passwordValid } from '../../ui/form';
+import { Field, Toggle, passwordValid } from '../../ui/form';
 import { del, get, post, setSession } from '../../api/client';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
@@ -112,6 +112,32 @@ export default function Settings({ navigation }) {
               </P>
             </Section>
           )}
+          <Section title={L('Notifications', 'Notifications')}>
+            <V c="flex-row items-center justify-between gap-space-sm">
+              <V c="flex-1">
+                <T c="font-label-lg text-label-lg text-on-surface">{L('Reminder emails', 'Rappels par e-mail')}</T>
+                <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 19 }}>
+                  {user?.email
+                    ? `${L('Unfinished work, exam countdown and a weekly summary, sent to', 'Travail non rendu, compte à rebours de l’examen et bilan de la semaine, envoyés à')} ${user.email}. ${L('Emails about payments and security always come.', 'Les e-mails sur les paiements et la sécurité arrivent toujours.')}`
+                    : L('Add your email address above to get them.', 'Ajoutez votre adresse e-mail ci-dessus pour les recevoir.')}
+                </T>
+              </V>
+              <Toggle
+                on={user?.emailReminders !== false}
+                accessibilityLabel={L('Reminder emails', 'Rappels par e-mail')}
+                onPress={async () => {
+                  const next = user?.emailReminders === false;
+                  try {
+                    await updateMe({ emailReminders: next });
+                    showToast(next ? L('Reminder emails on', 'Rappels par e-mail activés') : L('Reminder emails off', 'Rappels par e-mail désactivés'));
+                  } catch (e) {
+                    setError(e);
+                  }
+                }}
+              />
+            </V>
+          </Section>
+
           <ErrorNote error={error} />
           <Cta label={L('Save changes', 'Enregistrer')} icon="check" loading={busy} onPress={saveProfile} />
 

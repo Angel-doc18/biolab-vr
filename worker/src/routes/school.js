@@ -3,6 +3,7 @@ import { accessEnd, isPro, paywallOn, requireUser } from '../lib/auth.js';
 import { randomCode, uuid } from '../lib/crypto.js';
 import { int, oneOf, str } from '../lib/validate.js';
 import { notify } from '../lib/notify.js';
+import { MAIL, emailLater } from '../lib/mailer.js';
 import { buildReport } from './me.js';
 import { cleanSubjects, isSubjectId, userSubjects } from '../lib/subjects.js';
 
@@ -182,6 +183,7 @@ export async function createAssignment(request, env, classId) {
   const { results } = await env.DB.prepare('SELECT student_id FROM class_members WHERE class_id = ?').bind(classId).all();
   for (const r of results) {
     await notify(env, r.student_id, 'assignment', `${user.name} set new work`, `${title} for ${cls.name}.`, { assignmentId: id, kind, ref, dueAt });
+    emailLater(env, r.student_id, 'new_work', MAIL.newWork({ teacher: user.name, title, cls: cls.name, dueAt }), { ref: id, reminder: true });
   }
   return created({ assignment: { id, kind, ref, title, dueAt } });
 }

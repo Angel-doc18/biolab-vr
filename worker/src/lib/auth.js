@@ -66,6 +66,7 @@ export async function requireUser(request, env, roles) {
   const after = Number(setting('user_sessions_after') || 0);
   if (after && (claims.iat || 0) * 1000 < after) throw new HttpError(401, 'Please log in again.', 'unauthorized');
   if (roles && !roles.includes(user.role)) throw new HttpError(403, 'You do not have access to this.', 'forbidden');
+  seen(env, user);
   return user;
 }
 
@@ -114,6 +115,17 @@ export const UPDATE_MESSAGE = 'This version of Klass8 is out of date. Install th
 export const outdatedApp = (request, env) => paywallOn(env) && !(Number(request.headers.get('x-klass8-client')) >= CLIENT_LEVEL);
 
 // Public shape of a user. Never includes hashes or internal flags.
+// When the account last used the app, for the "we have not seen you"
+// reminders: written at most every 30 minutes per account.
+const lastWrite = new Map();
+function seen(env, user) {
+  const t = now();
+  if (t - (lastWrite.get(user.id) || user.last_seen_at || 0) < 30 * 60_000) return;
+  lastWrite.set(user.id, t);
+  if (lastWrite.size > 50_000) lastWrite.clear();
+  env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?').bind(t, user.id).run().catch(() => {});
+}
+
 export function publicUser(u, env) {
   return {
     id: u.id,
@@ -140,6 +152,7 @@ export function publicUser(u, env) {
     parentReportFreq: u.parent_report_freq,
     parentReportLang: u.parent_report_lang,
     inactivityAlert: Boolean(u.inactivity_alert),
+    emailReminders: u.email_reminders == null ? true : Boolean(u.email_reminders),
     onboarded: Boolean(u.onboarded),
     avatarAt: u.avatar_at || null,
     subjects: userSubjects(u),

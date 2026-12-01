@@ -1,4 +1,5 @@
 import { HttpError, now, ok, readJson } from '../lib/http.js';
+import { MAIL, emailLater } from '../lib/mailer.js';
 import { publicUser, requireUser, isPro } from '../lib/auth.js';
 import { bool, email, int, oneOf, phone, str } from '../lib/validate.js';
 import { verifyPassword } from '../lib/crypto.js';
@@ -64,6 +65,7 @@ export async function patchMe(request, env) {
   if ('parentReportLang' in b) fields.parent_report_lang = oneOf(b.parentReportLang, 'Report language', ['en', 'fr']);
   if ('inactivityAlert' in b) fields.inactivity_alert = bool(b.inactivityAlert, 'Inactivity alert') ? 1 : 0;
   if ('onboarded' in b) fields.onboarded = bool(b.onboarded, 'Onboarded') ? 1 : 0;
+  if ('emailReminders' in b) fields.email_reminders = bool(b.emailReminders, 'Reminder emails') ? 1 : 0;
   if ('subjects' in b) {
     if (!Array.isArray(b.subjects) || !b.subjects.length) throw new HttpError(400, 'Choose at least one subject.', 'invalid_input');
     if (b.subjects.length > MAX_SUBJECTS) throw new HttpError(400, `Choose at most ${MAX_SUBJECTS} subjects.`, 'invalid_input');
@@ -77,6 +79,10 @@ export async function patchMe(request, env) {
       .run();
   }
   const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
+  // Emails: a welcome once setup is done (the role is known by then), and a
+  // note to a newly added address (after setup; before it, the welcome goes there).
+  if (fresh.onboarded && !user.onboarded) emailLater(env, fresh, 'welcome', MAIL.welcome(fresh.role), { ref: 'once' });
+  else if (fresh.onboarded && fields.email && fields.email !== user.email) emailLater(env, fresh, 'email_added', MAIL.emailAdded(), { ref: fields.email });
   return ok({ user: publicUser(fresh, env), pro: isPro(fresh, env) });
 }
 

@@ -8,6 +8,7 @@ import { requireUser } from '../lib/auth.js';
 import { int, str } from '../lib/validate.js';
 import { uuid } from '../lib/crypto.js';
 import { notify } from '../lib/notify.js';
+import { MAIL, emailLater } from '../lib/mailer.js';
 import { markAnswer } from '../lib/ai.js';
 
 const testId = () => `t-${uuid().replace(/-/g, '')}`;
@@ -44,6 +45,7 @@ export async function giveTest(request, env, classId) {
   const { results: members } = await env.DB.prepare('SELECT student_id FROM class_members WHERE class_id = ?').bind(classId).all();
   for (const r of members) {
     await notify(env, r.student_id, 'assignment', `${user.name} set a test`, `${title} for ${cls.name}.`, { assignmentId, kind: 'quiz', ref: id, dueAt });
+    emailLater(env, r.student_id, 'new_work', MAIL.newWork({ teacher: user.name, title, cls: cls.name, dueAt, test: true }), { ref: assignmentId, reminder: true });
   }
   return created({ assignment: { id: assignmentId, kind: 'quiz', ref: id, title, dueAt }, students: members.length });
 }

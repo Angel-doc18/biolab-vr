@@ -9,6 +9,7 @@ import { channels, messagingConfigured, sendCode } from '../lib/messaging.js';
 import { mailConfigured, sendEmail, simpleEmail } from '../lib/mail.js';
 import { adminLogin, adminSession } from '../lib/adminAuth.js';
 import { googleClientIds, verifyGoogleToken } from '../lib/google.js';
+import { MAIL, emailLater } from '../lib/mailer.js';
 
 const GENERIC_LOGIN_ERROR = 'Phone number, email or password is incorrect.';
 const OTP_TTL = 10 * 60 * 1000;
@@ -244,6 +245,7 @@ export async function resetPassword(request, env) {
     env.DB.prepare(`UPDATE users SET password_hash = ?, password_salt = ?, ${body.email ? '' : 'phone_verified = 1, '}updated_at = ? WHERE id = ?`).bind(hash, salt, now(), user.id),
     env.DB.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?').bind(user.id),
   ]);
+  emailLater(env, user.id, 'password_changed', MAIL.passwordChanged(now()));
   return ok({ reset: true });
 }
 
@@ -259,6 +261,7 @@ export async function changePassword(request, env) {
     env.DB.prepare('UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?').bind(hash, salt, now(), user.id),
     env.DB.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?').bind(user.id),
   ]);
+  emailLater(env, user, 'password_changed', MAIL.passwordChanged(now()));
   const session = await issueSession(env, user);
   return ok(session);
 }

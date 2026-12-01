@@ -72,10 +72,10 @@ async function gmailReady(env) {
   return user && value ? { user, pass: cleanAppPassword(value) } : null;
 }
 
-async function sendWithGmail(env, g, { to, toName, subject, html, text }) {
+async function sendWithGmail(env, g, { to, toName, subject, html, text, headers }) {
   const t = gmailTransport(env, g.user, g.pass);
   try {
-    await t.sendMail({ from: { name: senderName(env), address: g.user }, to: toName ? { name: toName, address: to } : to, subject, html, text });
+    await t.sendMail({ from: { name: senderName(env), address: g.user }, to: toName ? { name: toName, address: to } : to, subject, html, text, ...(headers ? { headers } : {}) });
   } finally {
     t.close();
   }
@@ -131,11 +131,11 @@ ${code ? `<div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0
   return { html, text };
 }
 
-async function sendWithBrevo(b, { to, toName, subject, html, text }) {
+async function sendWithBrevo(b, { to, toName, subject, html, text, headers }) {
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': b.key, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ sender: b.from, to: [{ email: to, ...(toName ? { name: toName } : {}) }], subject, htmlContent: html, textContent: text }),
+    body: JSON.stringify({ sender: b.from, to: [{ email: to, ...(toName ? { name: toName } : {}) }], subject, htmlContent: html, textContent: text, ...(headers ? { headers } : {}) }),
     signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {

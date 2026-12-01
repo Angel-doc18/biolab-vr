@@ -7,6 +7,7 @@ import { requireAdmin, requireAdminCan } from '../lib/adminAuth.js';
 import { currentPlans, saveSettings } from '../lib/settings.js';
 import { balance, leaderboard, programme, rateOf } from '../lib/partners.js';
 import { notify } from '../lib/notify.js';
+import { MAIL, emailLater } from '../lib/mailer.js';
 
 const fcfa = (n) => `${Math.round(n).toLocaleString('en-US')} FCFA`;
 
@@ -230,6 +231,7 @@ export async function markPaid(request, env, id) {
   const w = await openWithdrawal(env, id);
   await env.DB.prepare("UPDATE withdrawals SET status = 'paid', reference = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'requested'").bind(reference, now(), admin.id || 'operator', id).run();
   if (proof) await saveProof(env, id, proof, admin);
+  emailLater(env, w.user_id, 'withdrawal_sent', MAIL.withdrawalSent({ amount: w.amount, phone: w.phone, reference }), { ref: id });
   await env.DB.prepare("UPDATE alerts SET resolved_at = ?, resolved_by = ? WHERE key = ? AND resolved_at IS NULL").bind(now(), admin.id || 'operator', `partner:withdraw:${id}`).run();
   await notify(env, w.user_id, 'partner', 'Withdrawal sent', `Klass8 sent ${fcfa(w.amount)} to ${w.phone.replace(/^237/, '+237 ')} by mobile money. Transaction number: ${reference}. If it has not arrived within a day, contact Klass8 with this number.${proof ? ' The screenshot of the payment is in your withdrawals.' : ''}`);
   return ok({ paid: true });
@@ -244,6 +246,7 @@ export async function rejectWithdrawal(request, env, id) {
   await env.DB.prepare("UPDATE withdrawals SET status = 'rejected', reason = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'requested'").bind(reason, now(), admin.id || 'operator', id).run();
   await env.DB.prepare("UPDATE alerts SET resolved_at = ?, resolved_by = ? WHERE key = ? AND resolved_at IS NULL").bind(now(), admin.id || 'operator', `partner:withdraw:${id}`).run();
   await notify(env, w.user_id, 'partner', 'Withdrawal not sent', `Your request to withdraw ${fcfa(w.amount)} was not sent: ${reason} The amount is back in your balance.`);
+  emailLater(env, w.user_id, 'withdrawal_not_sent', MAIL.withdrawalNotSent({ amount: w.amount, reason }), { ref: id });
   return ok({ rejected: true });
 }
 

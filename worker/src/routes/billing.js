@@ -4,6 +4,7 @@ import { sha256, uuid } from '../lib/crypto.js';
 import { int, oneOf, phone, str } from '../lib/validate.js';
 import { directPay, payLink, paymentStatus, paymentsConfigured, paymentsOf, verifyFapshiWebhook } from '../lib/providers.js';
 import { notify } from '../lib/notify.js';
+import { MAIL, emailLater, firstName } from '../lib/mailer.js';
 import { currentPlans, loadSettings, setting } from '../lib/settings.js';
 import { balance, earnFromPayment } from '../lib/partners.js';
 
@@ -127,9 +128,18 @@ export async function initiatePayment(request, env) {
 }
 
 // A payment that did not go through: earnings held for it go back to the balance.
-async function failPayment(env, id, status) {
-  await env.DB.prepare('UPDATE payments SET status = ?, updated_at = ? WHERE id = ? AND applied = 0').bind(status, now(), id).run();
+// tell: the payer is told (in the app and by email), once, when the payment
+// they started fails or expires after they left the payment screen.
+async function failPayment(env, id, status, { tell = false } = {}) {
+  const r = await env.DB.prepare("UPDATE payments SET status = ?, updated_at = ? WHERE id = ? AND applied = 0 AND status NOT IN ('FAILED', 'EXPIRED')").bind(status, now(), id).run();
   await env.DB.prepare("UPDATE withdrawals SET status = 'cancelled', decided_at = ? WHERE payment_id = ? AND status = 'held'").bind(now(), id).run();
+  if (!tell || r.meta.changes !== 1) return;
+  const p = await env.DB.prepare('SELECT user_id, amount, credit, reference FROM payments WHERE id = ?').bind(id).first();
+  if (!p) return;
+  const cash = p.amount - (p.credit || 0);
+  const expired = status === 'EXPIRED';
+  await notify(env, p.user_id, 'payment', expired ? 'Payment expired' : 'Payment failed', `Your payment of ${fcfaText(cash)} was not completed${expired ? ' in time' : ''}. Nothing was charged for it.`, { reference: p.reference });
+  emailLater(env, p.user_id, 'payment_failed', MAIL.paymentFailed({ amount: cash, reference: p.reference || id, expired }), { ref: id });
 }
 
 // When a payment's time ends. A year paid while the student is still in the
@@ -146,6 +156,12 @@ function paidUntil(user, planId, months = 1) {
 }
 
 const planText = (payment) => (payment.plan === 'month' && payment.months > 1 ? `Platform charges, ${payment.months} months` : currentPlans()[payment.plan].label);
+// The plan in words, for the receipt email.
+const planWords = (payment) => (fr) => {
+  const m = Math.max(1, payment.months || 1);
+  const len = payment.plan === 'year' ? (fr ? '1 an' : '1 year') : fr ? `${m} mois` : `${m} month${m > 1 ? 's' : ''}`;
+  return fr ? `Frais de plateforme, ${len}` : `Platform charges, ${len}`;
+};
 const fcfaText = (n) => `${Math.round(n).toLocaleString('en-US')} FCFA`;
 
 // Opens every account a payment is for, once (the payment must already be
@@ -166,6 +182,7 @@ async function applyPayment(env, payment, { fromEarnings = false } = {}) {
     const until = paidUntil(user, payment.plan, months);
     await env.DB.prepare('UPDATE users SET pro_until = ?, updated_at = ? WHERE id = ?').bind(until, now(), payment.user_id).run();
     await notify(env, payment.user_id, 'payment', 'Payment received', `${planText(payment)}: ${fcfaText(payment.amount)} paid${how}. Klass8 is open until ${new Date(until).toLocaleDateString('en-GB')}.`, { reference: payment.reference });
+    emailLater(env, payment.user_id, 'receipt', MAIL.paymentReceived({ what: planWords(payment), amount: payment.amount, until, reference: payment.reference || payment.id }), { ref: payment.id });
     if (cash > 0) await earnFromPayment(env, { ...payment, amount: cash });
     return;
   }
@@ -173,6 +190,7 @@ async function applyPayment(env, payment, { fromEarnings = false } = {}) {
   const unit = Math.round(cash / targets.length);
   const payer = await env.DB.prepare('SELECT name FROM users WHERE id = ?').bind(payment.user_id).first();
   const lines = [];
+  const people = []; // for the receipt: [first name or null for the payer, until]
   for (const { user_id: uid } of targets) {
     const u = await env.DB.prepare('SELECT id, name, role, created_at, pro_until FROM users WHERE id = ? AND deleted_at IS NULL').bind(uid).first();
     if (!u) continue;
@@ -180,12 +198,19 @@ async function applyPayment(env, payment, { fromEarnings = false } = {}) {
     await env.DB.prepare('UPDATE users SET pro_until = ?, updated_at = ? WHERE id = ?').bind(until, now(), uid).run();
     const day = new Date(until).toLocaleDateString('en-GB');
     lines.push(`${uid === payment.user_id ? 'you' : u.name.split(' ')[0]} until ${day}`);
+    people.push([uid === payment.user_id ? null : firstName(u.name), until]);
     if (uid !== payment.user_id) {
       await notify(env, uid, 'payment', 'Your parent paid for Klass8', `${String(payer?.name || 'Your parent').split(' ')[0]} paid the platform charges for you: ${planText(payment)}. Everything is open until ${day}.`, { reference: payment.reference });
+      emailLater(env, uid, 'paid_for_you', MAIL.paidForYou({ payer: firstName(payer?.name) || 'Your parent', until }), { ref: payment.id });
     }
     if (unit > 0) await earnFromPayment(env, { ...payment, user_id: uid, amount: unit }, `${payment.id}:${uid}`);
   }
   await notify(env, payment.user_id, 'payment', 'Payment received', `${planText(payment)} for ${targets.length} ${targets.length === 1 ? 'account' : 'accounts'}: ${fcfaText(payment.amount)}${how}. Klass8 is open for ${lines.join(', ')}.`, { reference: payment.reference });
+  if (people.length) {
+    const latest = Math.max(...people.map(([, t]) => t));
+    const forOthers = (fr) => people.map(([who, t]) => `${who || (fr ? 'vous' : 'you')} (${fr ? 'jusqu’au' : 'until'} ${new Date(t).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })})`).join(', ');
+    emailLater(env, payment.user_id, 'receipt', MAIL.paymentReceived({ what: planWords(payment), amount: payment.amount, until: latest, reference: payment.reference || payment.id, forOthers }), { ref: payment.id });
+  }
 }
 
 // Grants access exactly once per successful payment, after the provider confirms
@@ -208,7 +233,7 @@ async function settle(env, payment, providerData) {
     return 'SUCCESSFUL';
   }
   if (status === 'FAILED' || status === 'EXPIRED') {
-    await failPayment(env, payment.id, status);
+    await failPayment(env, payment.id, status, { tell: true });
     return status;
   }
   return 'PENDING'; // CREATED (page not used yet) or PENDING (being paid)

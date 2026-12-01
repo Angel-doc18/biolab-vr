@@ -21,6 +21,7 @@ import { loadSettings, setting } from './lib/settings.js';
 import * as partner from './routes/partner.js';
 import * as adminPartners from './routes/adminPartners.js';
 import * as adminAccount from './routes/adminAccount.js';
+import * as emailRoutes from './routes/email.js';
 import * as system from './routes/system.js';
 import * as community from './routes/community.js';
 import * as keys from './routes/keys.js';
@@ -49,6 +50,8 @@ const routes = [
   ['POST', '/v1/auth/otp/send', auth.sendVerifyOtp],
   ['POST', '/v1/auth/otp/verify', auth.verifyOtp],
   ['GET', '/v1/auth/recovery', auth.recoveryOptions],
+  ['GET', '/v1/email/unsubscribe', emailRoutes.unsubscribePage],
+  ['POST', '/v1/email/unsubscribe', emailRoutes.unsubscribeOneClick],
   ['POST', '/v1/auth/password/forgot', auth.forgotPassword],
   ['POST', '/v1/auth/password/reset', auth.resetPassword],
   ['POST', '/v1/auth/password/change', auth.changePassword],

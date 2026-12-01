@@ -7,6 +7,7 @@ import { bool, int, oneOf, str } from '../lib/validate.js';
 import { PAYING_ROLES, accessEnd, freeDays, isPro, paywallOn } from '../lib/auth.js';
 import { paymentsConfigured } from '../lib/providers.js';
 import { notify } from '../lib/notify.js';
+import { MAIL, emailLater } from '../lib/mailer.js';
 import { publicAdmin, requireAdmin, requireAdminCan } from '../lib/adminAuth.js';
 import { currentPlans, saveSettings } from '../lib/settings.js';
 import { securityEvent } from '../lib/monitor.js';
@@ -270,8 +271,10 @@ export async function blockUser(request, env, id) {
   ]);
   if (blocked) {
     await notify(env, id, 'account', 'Your account was blocked', `Klass8 blocked your account: ${reason} Contact Klass8 if you think this is a mistake.`);
+    emailLater(env, id, 'blocked', MAIL.blocked({ reason }));
   } else if (u.blocked_at) {
     await notify(env, id, 'account', 'Your account is open again', 'Klass8 unblocked your account. You can sign in and use it as before.');
+    emailLater(env, id, 'unblocked', MAIL.unblocked());
   }
   await securityEvent(env, blocked ? 'user_blocked' : 'user_unblocked', request, `${admin.name}: ${u.name}${reason ? ` (${reason})` : ''}`);
   return ok({ user: userRow(await findUser(env, id), env) });
