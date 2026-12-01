@@ -29,7 +29,8 @@ export default {
       setup: [{ op: 'scroll', by: 240 }],
       ops: [
         { op: 'wait', ms: 700 },
-        { op: 'tap', target: { text: t('Start lesson', 'Commencer la leçon'), exact: true } },
+        // the home card offers the next lesson, or one to review, depending on the day
+        { op: 'tap', target: { anyText: [t('Start lesson', 'Commencer la leçon'), t('Review lesson', 'Revoir la leçon')] } },
         { op: 'wait', ms: 2200 },
         { op: 'scroll', by: 380 },
         { op: 'wait', ms: 1800 },

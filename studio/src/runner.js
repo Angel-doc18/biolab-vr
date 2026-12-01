@@ -8,7 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync, statSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { demoAccounts } from './accounts.js';
-import { makeCommercial } from './commercial.js';
+import { makeVideo } from './commercial.js';
 import { TOPICS } from '../topics/index.js';
 
 const QUEUE = process.env.STUDIO_QUEUE || '/queue';
@@ -131,7 +131,7 @@ async function tick() {
       writeJob(state);
       say(`${stage} ${Math.round(p * 100)}%${spf ? ` ${spf.toFixed(2)} s/frame` : ''}`);
     };
-    const result = await makeCommercial({
+    const result = await makeVideo({
       topic,
       lang: job.lang,
       work,

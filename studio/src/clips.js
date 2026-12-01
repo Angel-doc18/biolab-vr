@@ -29,6 +29,20 @@ async function signIn(s, key, { lang, accounts, baseUrl, shotDir }) {
   await runOp(s, { op: 'login', account: key }, { lang, fast: true, accounts, baseUrl, shotDir });
 }
 
+// Nobody signed in: the welcome screen after the opening animation.
+async function signedOut(s, { lang, baseUrl }) {
+  await s.context.clearCookies().catch(() => {});
+  await s.page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'domcontentloaded' });
+  await s.page.evaluate(() => {
+    try {
+      localStorage.clear();
+      sessionStorage.clear();
+    } catch {}
+  });
+  await s.page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'domcontentloaded' });
+  await s.page.getByText(lang === 'fr' ? 'J’ai déjà un compte' : 'I already have an account').first().waitFor({ state: 'visible', timeout: 30000 });
+}
+
 // Waits until nothing is loading: the network is quiet and no spinner shows.
 export async function untilSettled(page, { timeout = 12000 } = {}) {
   const end = Date.now() + timeout;
@@ -73,12 +87,14 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
     await s.startFrames();
     for (const [n, id] of ids.entries()) {
       const clip = topic.clips[id];
-      const key = accountFor(clip.account, lang);
-      await signIn(s, key, { lang, accounts, baseUrl, shotDir });
-      await untilSettled(s.page);
-      for (const op of clip.setup || []) {
-        await runOp(s, op, { lang, fast: true, accounts, baseUrl, shotDir });
-        await untilSettled(s.page, { timeout: 6000 });
+      if (!clip.continue) {
+        if (clip.account) await signIn(s, accountFor(clip.account, lang), { lang, accounts, baseUrl, shotDir });
+        else await signedOut(s, { lang, baseUrl });
+        await untilSettled(s.page);
+        for (const op of clip.setup || []) {
+          await runOp(s, op, { lang, fast: true, accounts, baseUrl, shotDir });
+          await untilSettled(s.page, { timeout: 6000 });
+        }
       }
       await untilSettled(s.page);
       const t0 = s.now();
@@ -87,10 +103,10 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
         const box = await runOp(s, op, { lang, fast: false, accounts, baseUrl, shotDir });
         if (box) focus.push({ t: s.now() - t0, x: box.x, y: box.y, w: box.width, h: box.height, tap: op.op === 'tap' });
       }
-      const left = MIN_CLIP - (s.now() - t0);
+      const left = (clip.min ?? (topic.kind === 'tutorial' ? 3 : MIN_CLIP)) - (s.now() - t0);
       if (left > 0) await sleep(left * 1000);
       await sleep(300);
-      const t1 = Math.min(s.now(), t0 + MAX_CLIP);
+      const t1 = Math.min(s.now(), t0 + (topic.kind === 'tutorial' ? 30 : MAX_CLIP));
       const frames = cutFrames(s.frames, t0, t1);
       if (frames.length < 3) throw Object.assign(new Error(`Clip ${id} (${lang}) has only ${frames.length} frames: the screen did not change.`), { studio: true });
       const dir = join(outDir, id);

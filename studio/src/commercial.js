@@ -8,14 +8,21 @@ import { recordClips } from './clips.js';
 import { srt } from './captions.js';
 import { duration, run } from './ff.js';
 import { loudness, mix } from './mix.js';
-import { buildPlan, FORMATS, thumbPlan } from './plan.js';
+import { buildPlan, buildTutorialPlan, thumbPlan } from './plan.js';
 import { renderStills, renderVideo, stageFile } from './render.js';
 import { speak } from './voice.js';
 
 const tr = (v, lang) => (v && typeof v === 'object' && !Array.isArray(v) ? v[lang] : v);
 
 export async function voiceFor(topic, lang, dir) {
-  const say = async (text) => ({ ...(await speak(text, lang, { kind: 'commercial', dir })), text });
+  const say = async (text) => ({ ...(await speak(text, lang, { kind: topic.kind === 'tutorial' ? 'tutorial' : 'commercial', dir })), text });
+  if (topic.kind === 'tutorial') {
+    return {
+      intro: await say(tr(topic.intro.say, lang)),
+      steps: await Promise.all(topic.steps.map((s) => say(tr(s.say, lang)))),
+      cta: await say(tr(topic.cta.say, lang)),
+    };
+  }
   return {
     hook: await Promise.all(topic.hook.map((l) => say(tr(l.text, lang)))),
     reveal: await say(tr(topic.reveal.say, lang)),
@@ -48,18 +55,19 @@ function notes({ topic, lang, plan, voice, total }) {
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const lines = [`# ${tr(topic.title, lang)}`, '', tr(topic.summary, lang), '', `Length: ${mmss(total)} (${total.toFixed(1)} s). Footage: the Klass8 app in the demo school (no real accounts).`, '', '## Scenes', ''];
   for (const s of plan.scenes) {
-    const what = s.type === 'feature' ? `${s.headline} (problem: ${s.problem}; proof: the ${s.clip} screen; points: ${s.chips.map((c) => c.text).join(', ')})` : s.type === 'hook' ? s.lines.map((l) => l.text).join(' ') : s.type === 'roles' ? s.headline : s.type === 'cta' ? `${s.headline}, ${s.url}` : 'Logo and tagline';
+    const what = s.type === 'feature' ? (s.problem ? `${s.headline} (problem: ${s.problem}; proof: the ${s.clip} screen; points: ${s.chips.map((c) => c.text).join(', ')})` : `${s.tagText}: ${s.headline}`) : s.type === 'hook' ? s.lines.map((l) => l.text).join(' ') : s.type === 'roles' ? s.headline : s.type === 'cta' ? `${s.headline}, ${s.url}` : 'Logo and tagline';
     lines.push(`- ${mmss(s.start)} ${s.type}: ${what}`);
   }
   lines.push('', '## Voice-over', '');
-  for (const v of [...voice.hook, voice.reveal, ...voice.features, voice.roles, voice.cta]) lines.push(`- ${v.text}`);
+  const said = topic.kind === 'tutorial' ? [voice.intro, ...voice.steps, voice.cta] : [...voice.hook, voice.reveal, ...voice.features, voice.roles, voice.cta];
+  for (const v of said) lines.push(`- ${v.text}`);
   lines.push('', '## To post', '', `Title: ${tr(topic.title, lang)}`, '', `Description: ${tr(topic.summary, lang)} ${lang === 'fr' ? 'Ouvrez' : 'Open'} https://klass8.com/app`, '', lang === 'fr' ? 'Mots-clés : #Klass8 #Cameroun #lycée #collège #révisions #GCE' : 'Tags: #Klass8 #Cameroon #secondaryschool #revision #GCE', '');
   lines.push(lang === 'fr' ? 'Voix : Piper, voix fr_FR siwis (CC BY 4.0). Musique et sons : faits par Klass8.' : 'Voice: Piper, en_GB cori voice. Music and sounds: made by Klass8.', '');
   return lines.join('\n');
 }
 
 // opts: { topic, lang, work, out, formats, record: {baseUrl, hosts, accounts} | null, clipsDir, onStage(name, progress) }
-export async function makeCommercial({ topic, lang, work, out, formats = ['tiktok', 'youtube'], record, clipsDir, onStage = () => {} }) {
+export async function makeVideo({ topic, lang, work, out, formats = ['tiktok', 'youtube'], record, clipsDir, onStage = () => {} }) {
   mkdirSync(work, { recursive: true });
   mkdirSync(out, { recursive: true });
   const ids = Object.keys(topic.clips);
@@ -76,7 +84,7 @@ export async function makeCommercial({ topic, lang, work, out, formats = ['tikto
   let audio = null;
   let built = null;
   for (const [fi, fmt] of formats.entries()) {
-    built = buildPlan({ topic, lang, fmt, voice, clips });
+    built = (topic.kind === 'tutorial' ? buildTutorialPlan : buildPlan)({ topic, lang, fmt, voice, clips });
     const page = stageFile(built.plan, clips, join(work, `stage-${lang}-${fmt}.html`));
     const silent = join(work, `${lang}-${fmt}-silent.mp4`);
     onStage(`render ${fmt}`, 0);
@@ -84,9 +92,9 @@ export async function makeCommercial({ topic, lang, work, out, formats = ['tikto
     result.report[`secondsPerFrame_${fmt}`] = Number(spf.toFixed(3));
     if (!audio) {
       onStage('sound', 0);
-      audio = await mix({ dir: work, total: built.total, voice: built.voiceAt, sfx: built.sfx, kind: 'commercial', out: join(work, `${lang}-audio.m4a`) });
+      audio = await mix({ dir: work, total: built.total, voice: built.voiceAt, sfx: built.sfx, kind: topic.kind === 'tutorial' ? 'tutorial' : 'commercial', out: join(work, `${lang}-audio.m4a`) });
     }
-    const final = join(out, `klass8-commercial-${lang}-${fmt}.mp4`);
+    const final = join(out, `klass8-${topic.id}-${lang}-${fmt}.mp4`);
     await run(['-i', silent, '-i', audio.file, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-shortest', '-movflags', '+faststart', final]);
     result.files[fmt] = final;
     // the thumbnail: a strong frame, the logo, the headline
@@ -94,23 +102,25 @@ export async function makeCommercial({ topic, lang, work, out, formats = ['tikto
     const tpage = stageFile(tp, clips, join(work, `thumb-${lang}-${fmt}.html`));
     const raw = join(work, `thumb-${lang}-${fmt}.jpg`);
     await renderStills(tpage, tp, [{ t: 0, out: raw }]);
-    const thumb = join(out, `klass8-commercial-${lang}-${fmt}-thumbnail.jpg`);
+    const thumb = join(out, `klass8-${topic.id}-${lang}-${fmt}-thumbnail.jpg`);
     if (fmt === 'youtube') await run(['-i', raw, '-vf', 'scale=1280:720:flags=lanczos', '-q:v', '2', thumb]);
     else copyFileSync(raw, thumb);
     result.files[`${fmt}Thumb`] = thumb;
-    const sheet = join(out, `klass8-commercial-${lang}-${fmt}-contact.jpg`);
+    const sheet = join(out, `klass8-${topic.id}-${lang}-${fmt}-contact.jpg`);
     await contactSheet(final, sheet, { every: 6, width: fmt === 'tiktok' ? 240 : 360 });
     result.files[`${fmt}Contact`] = sheet;
     onStage(`render ${fmt}`, 1, fi);
   }
-  const caps = join(out, `klass8-commercial-${lang}.srt`);
+  const caps = join(out, `klass8-${topic.id}-${lang}.srt`);
   writeFileSync(caps, srt(built.segments.sort((a, b) => a.at - b.at)));
   result.files.srt = caps;
-  const nf = join(out, `klass8-commercial-${lang}-notes.md`);
+  const nf = join(out, `klass8-${topic.id}-${lang}-notes.md`);
   writeFileSync(nf, notes({ topic, lang, plan: built.plan, voice, total: built.total }));
   result.files.notes = nf;
   result.report.seconds = built.total;
   result.report.loudness = await loudness(result.files[formats[0]]);
-  writeFileSync(join(out, `klass8-commercial-${lang}.json`), JSON.stringify(result, null, 2));
+  writeFileSync(join(out, `klass8-${topic.id}-${lang}.json`), JSON.stringify(result, null, 2));
   return result;
 }
+
+export const makeCommercial = makeVideo;

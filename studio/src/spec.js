@@ -23,7 +23,7 @@ export const LANGS = ['en', 'fr'];
 
 const isText = (v) => typeof v === 'string' && v.trim().length > 0;
 const localized = (v) => isText(v) || (v && typeof v === 'object' && LANGS.every((l) => isText(v[l])));
-const targetOk = (t) => t && typeof t === 'object' && (localized(t.text) || localized(t.label) || (isText(t.role) && localized(t.name)) || localized(t.placeholder) || isText(t.testId));
+const targetOk = (t) => t && typeof t === 'object' && (localized(t.text) || localized(t.label) || (isText(t.role) && localized(t.name)) || localized(t.placeholder) || isText(t.testId) || isText(t.css) || (Array.isArray(t.anyText) && t.anyText.every(localized)));
 
 // The steps of a topic, in order (chapters or beats).
 export const stepsOf = (topic) => (topic.kind === 'commercial' ? topic.beats || [] : topic.chapters || []).flatMap((g) => g.steps || []);

@@ -82,6 +82,11 @@ const OVERLAY = () => {
 // can match more than one node.
 export function locate(page, target, lang) {
   if (target.testId) return page.getByTestId(target.testId).first();
+  if (target.anyText) {
+    const alts = target.anyText.map((x) => inLang(x, lang).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return page.getByText(new RegExp(`^(${alts.join('|')})$`)).first();
+  }
+  if (target.css) return target.last ? page.locator(target.css).last() : page.locator(target.css).first();
   if (target.role) return page.getByRole(target.role, { name: inLang(target.name, lang) }).first();
   if (target.label) return page.locator(`[aria-label="${inLang(target.label, lang).replace(/"/g, '\\"')}"]`).first();
   if (target.placeholder) return page.getByPlaceholder(inLang(target.placeholder, lang)).first();

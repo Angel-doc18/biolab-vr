@@ -326,15 +326,15 @@ function featureScene(sc) {
   const col = el('div', '', root, { position: 'absolute', left: px(F.text.x), top: px(F.text.y), width: px(F.text.w) });
   const tag = el('div', 'tag', col, { fontSize: px(F.tagSize) });
   tag.innerHTML = `<i></i>${esc(sc.tagText)}`;
-  const pw = el('div', '', col, { marginTop: px(F.tagSize * 0.7), fontSize: px(F.problemSize), lineHeight: 1.25 });
+  const pw = el('div', '', col, { marginTop: px(F.tagSize * 0.7), fontSize: px(F.problemSize), lineHeight: 1.25, display: sc.problem ? 'block' : 'none' });
   const prob = el('span', 'problem', pw);
-  prob.textContent = sc.problem;
+  prob.textContent = sc.problem || '';
   const strikes = [];
   const hd = el('div', 'head', col, { marginTop: px(F.problemSize * 0.75), fontSize: px(F.headSize) });
   const hws = words(hd, sc.headline, null);
   fit(hd, F.headSize, F.headMaxH);
   // one strike per rendered line of the problem
-  const rects = [...prob.getClientRects()];
+  const rects = sc.problem ? [...prob.getClientRects()] : [];
   const base = pw.getBoundingClientRect();
   rects.forEach((r) => strikes.push(el('div', 'strike', pw, { left: px(r.left - base.left - 4), top: px(r.top - base.top + r.height * 0.52), width: px(r.width + 8), position: 'absolute', height: px(Math.max(4, F.problemSize * 0.09)) })));
   pw.style.position = 'relative';
@@ -368,7 +368,7 @@ function featureScene(sc) {
       prob.style.opacity = (pp * lerp(1, 0.55, smooth(prog(t, 1.0, 0.5)))).toFixed(3);
       pw.style.transform = `translateY(${((1 - pp) * 20).toFixed(1)}px)`;
       strikes.forEach((s, i) => { s.style.transform = `scaleX(${inOut(prog(t, 0.72 + i * 0.22, 0.42)).toFixed(4)})`; });
-      revealWords(hws, t, 1.02);
+      revealWords(hws, t, sc.problem ? 1.02 : 0.3);
       chips.forEach((c) => {
         const k = spring(t - c.at, 11, 0.42);
         const o = clamp((t - c.at) / 0.18);

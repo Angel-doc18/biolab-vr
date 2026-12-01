@@ -177,6 +177,70 @@ export function buildPlan({ topic, lang, fmt, voice, clips }) {
 export function thumbPlan({ topic, lang, fmt, clips }) {
   const L = LAYOUTS[fmt];
   const T = L.thumb;
-  const scene = { type: 'thumb', start: 0, end: 10, title: topic.thumb.title[lang], clip: 'board', clipAt: Number(((clips.board?.dur || 8) * 0.5).toFixed(2)), side: 'paper', sideAt: Number(((clips.paper?.dur || 8) * 0.62).toFixed(2)) };
+  const c = topic.thumb.clip || 'board';
+  const sd = topic.thumb.side || 'paper';
+  const scene = { type: 'thumb', start: 0, end: 10, title: topic.thumb.title[lang], clip: c, clipAt: Number(((clips[c]?.dur || 8) * 0.5).toFixed(2)), side: sd, sideAt: Number(((clips[sd]?.dur || 8) * 0.62).toFixed(2)) };
   return { fmt, lang, w: FORMATS[fmt].w, h: FORMATS[fmt].h, fps: FPS, total: 1, scenes: [scene], cuts: [], captions: [], layout: { ...L, thumb: T }, logo: logoParts(), clips: {} };
+}
+
+// Tutorials: the phone is the subject, so it is bigger and alone.
+const TUTORIAL_LAYOUTS = {
+  tiktok: { ...LAYOUTS.tiktok, feature: { ...LAYOUTS.tiktok.feature, front: { sw: 350, x: 540, y: 1020, ry: -6 } } },
+  youtube: { ...LAYOUTS.youtube, feature: { ...LAYOUTS.youtube.feature, back: null, front: { sw: 340, x: 1330, y: 545, z: 100, ry: -12 } } },
+};
+
+// voice: { intro, steps: [...], cta }
+export function buildTutorialPlan({ topic, lang, fmt, voice, clips }) {
+  const L = TUTORIAL_LAYOUTS[fmt];
+  const tr = (v) => (v && typeof v === 'object' && !Array.isArray(v) && 'en' in v ? v[lang] : v);
+  const scenes = [];
+  const voiceAt = [];
+  const sfx = [];
+  const capSegs = [];
+  let t = 0;
+  const first = topic.steps[0].clip;
+  const last = topic.steps[topic.steps.length - 1].clip;
+  {
+    const v = voice.intro;
+    const dur = Math.max(5.2, 1.0 + v.duration + 1.0);
+    voiceAt.push({ ...v, at: t + 1.0 });
+    capSegs.push({ at: t + 1.0, text: v.text, duration: v.duration, end: t + dur });
+    sfx.push({ kind: 'chime', at: t + 0.15 });
+    scenes.push({ type: 'reveal', start: t, end: t + dur, tagline: tr(topic.title).split(/\s+/), clip: first, side: last, sideAt: Number(((clips[last]?.dur || 6) * 0.9).toFixed(2)) });
+    t += dur;
+  }
+  topic.steps.forEach((st, i) => {
+    const v = voice.steps[i];
+    const lead = 0.6;
+    const clipDur = clips[st.clip]?.dur || 6;
+    const dur = Math.max(lead + v.duration + 0.9, 0.45 + clipDur + 0.6, 4.5);
+    voiceAt.push({ ...v, at: t + lead });
+    capSegs.push({ at: t + lead, text: v.text, duration: v.duration, end: t + dur });
+    const of = topic.steps.length;
+    scenes.push({ type: 'feature', start: t, end: t + dur, tagText: lang === 'fr' ? `Étape ${i + 1} sur ${of}` : `Step ${i + 1} of ${of}`, problem: null, headline: tr(st.title), chips: [], clip: st.clip, side: null, sideAt: 0 });
+    t += dur;
+  });
+  {
+    const v = voice.cta;
+    const lead = 0.9;
+    const dur = Math.max(5.8, lead + v.duration + 1.8);
+    voiceAt.push({ ...v, at: t + lead });
+    capSegs.push({ at: t + lead, text: v.text, duration: v.duration, end: t + dur, center: true });
+    sfx.push({ kind: 'chime', at: t + 0.1 });
+    scenes.push({ type: 'cta', start: t, end: t + dur, headline: tr(topic.cta.headline), url: topic.cta.url, line: lang === 'fr' ? 'Apprendre. S’exercer. Exceller.' : 'Learn. Practise. Excel.' });
+    t += dur;
+  }
+  const total = Number(t.toFixed(3));
+  const cuts = scenes.slice(1).map((s) => Number(s.start.toFixed(3)));
+  for (const c of cuts) sfx.push({ kind: 'whoosh', at: c - 0.32 });
+  const captions = [];
+  for (const seg of capSegs) {
+    const ws = wordTimes(seg.text, seg.duration).map((w) => ({ ...w, t0: w.t0 + seg.at, t1: w.t1 + seg.at }));
+    for (const pg of pages(ws, { perLine: L.perLine, lines: 2 })) {
+      captions.push({ start: pg[0].t0 - 0.05, end: Math.min(pg[pg.length - 1].t1 + 0.3, seg.end - 0.5), center: Boolean(seg.center), words: pg.map((w) => ({ w: w.w, t0: Number(w.t0.toFixed(3)), t1: Number(w.t1.toFixed(3)), br: Boolean(w.br) })) });
+    }
+  }
+  for (let i = 0; i < captions.length - 1; i++) captions[i].end = Math.min(captions[i].end, captions[i + 1].start);
+  const plan = { fmt, lang, w: FORMATS[fmt].w, h: FORMATS[fmt].h, fps: FPS, total, scenes, cuts, captions, layout: L, logo: logoParts(), clips: {} };
+  return { plan, voiceAt, sfx, total, segments: capSegs };
 }
