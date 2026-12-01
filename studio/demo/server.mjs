@@ -81,14 +81,26 @@ function startApi() {
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  const me = api;
+  me.on('exit', (code, signal) => {
+    if (api === me) {
+      state.ready = false;
+      console.error(`demo: the API stopped (${signal || code})`);
+    }
+  });
 }
 
 function stopApi() {
+  // the process being stopped, not whatever `api` holds later (a reset starts a new one)
+  const old = api;
   return new Promise((done) => {
-    if (!api || api.exitCode != null) return done();
-    api.once('exit', () => done());
-    api.kill('SIGTERM');
-    setTimeout(() => api?.kill('SIGKILL'), 5000);
+    if (!old || old.exitCode != null) return done();
+    const force = setTimeout(() => old.kill('SIGKILL'), 5000);
+    old.once('exit', () => {
+      clearTimeout(force);
+      done();
+    });
+    old.kill('SIGTERM');
   });
 }
 
