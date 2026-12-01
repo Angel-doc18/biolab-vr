@@ -53,7 +53,7 @@ function notes({ topic, lang, plan, voice, total }) {
   }
   lines.push('', '## Voice-over', '');
   for (const v of [...voice.hook, voice.reveal, ...voice.features, voice.roles, voice.cta]) lines.push(`- ${v.text}`);
-  lines.push('', '## To post', '', `Title: ${tr(topic.title, lang)}`, '', `Description: ${tr(topic.summary, lang)} ${lang === 'fr' ? 'Ouvrez' : 'Open'} https://klass8.com/app`, '', lang === 'fr' ? 'Mots-clés : #Klass8 #GCE #Cameroun #révisions' : 'Tags: #Klass8 #GCE #Cameroon #revision', '');
+  lines.push('', '## To post', '', `Title: ${tr(topic.title, lang)}`, '', `Description: ${tr(topic.summary, lang)} ${lang === 'fr' ? 'Ouvrez' : 'Open'} https://klass8.com/app`, '', lang === 'fr' ? 'Mots-clés : #Klass8 #Cameroun #lycée #collège #révisions #GCE' : 'Tags: #Klass8 #Cameroon #secondaryschool #revision #GCE', '');
   lines.push(lang === 'fr' ? 'Voix : Piper, voix fr_FR siwis (CC BY 4.0). Musique et sons : faits par Klass8.' : 'Voice: Piper, en_GB cori voice. Music and sounds: made by Klass8.', '');
   return lines.join('\n');
 }

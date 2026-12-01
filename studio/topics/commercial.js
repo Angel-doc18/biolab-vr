@@ -9,10 +9,10 @@ const t = (en, fr) => ({ en, fr });
 export default {
   id: 'commercial',
   kind: 'commercial',
-  title: t('Klass8: revise for the GCE, every step explained', 'Klass8 : révisez le GCE, chaque étape expliquée'),
+  title: t('Klass8: learn, practise and excel, from Form 1 to Upper Sixth', 'Klass8 : apprendre, s’exercer et exceller, de la Form 1 à l’Upper Sixth'),
   summary: t(
-    'Lessons by syllabus, practice papers in the GCE format, answers marked at once and solved on the board, with teachers and parents following progress.',
-    'Leçons selon le programme, épreuves d’entraînement au format GCE, réponses corrigées tout de suite et résolues au tableau, avec le suivi des enseignants et des parents.'
+    'Every class from Form 1 to Upper Sixth: lessons that follow the syllabus, practice papers, answers marked at once and solved on the board, with teachers and parents following progress.',
+    'Toutes les classes, de la Form 1 à l’Upper Sixth : des leçons selon le programme, des épreuves d’entraînement, des réponses corrigées tout de suite et résolues au tableau, avec le suivi des enseignants et des parents.'
   ),
 
   // Short clips of the real app (8 to 12 s each). setup runs first and is not
@@ -102,14 +102,14 @@ export default {
 
   // 1. The hook: the pain, one line at a time (each line is also what is said).
   hook: [
-    { text: t('The GCE is coming.', 'Le GCE approche.'), key: t('GCE', 'GCE') },
+    { text: t('Exams are coming.', 'Les examens approchent.'), key: t('Exams', 'examens') },
     { text: t('Your notes are everywhere.', 'Vos notes sont partout.'), key: t('everywhere.', 'partout.') },
     { text: t('And nobody marks your practice.', 'Et personne ne corrige vos exercices.'), key: t('marks', 'corrige') },
   ],
 
   // 2. The reveal.
   reveal: {
-    say: t('Meet Klass8. Your whole syllabus, in one app.', 'Voici Klass8. Tout votre programme, dans une seule application.'),
+    say: t('Meet Klass8. Every class, from Form 1 to Upper Sixth, in one app.', 'Voici Klass8. Toutes les classes, de la Form 1 à l’Upper Sixth, dans une seule application.'),
     tagline: t(['Learn.', 'Practise.', 'Excel.'], ['Apprendre.', 'S’exercer.', 'Exceller.']),
     clip: 'home',
     side: 'lesson',
@@ -209,5 +209,5 @@ export default {
     say: t('Go to klass8.com/app and start today.', 'Rendez-vous sur klass8.com/app, et commencez dès aujourd’hui.'),
   },
 
-  thumb: { title: t('Revise for the GCE, step by step', 'Révisez le GCE, étape par étape') },
+  thumb: { title: t('Every lesson, Form 1 to Upper Sixth', 'Chaque leçon, de la Form 1 à l’Upper Sixth') },
 };
