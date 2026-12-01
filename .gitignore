@@ -59,3 +59,4 @@ studio/voices/
 studio/**/*.mp4
 studio/**/*.webm
 studio/**/*.wav
+studio/demo/build/

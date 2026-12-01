@@ -1,0 +1,571 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The Klass8 motion stage. Self-contained: no network, local fonts and
+     frames only (file URLs given in the plan). window.seek(t) positions every
+     element for time t and resolves once the footage frames shown at t have
+     decoded, so the renderer can screenshot frame by frame. -->
+<style>
+@font-face { font-family: 'Inter'; font-weight: 500; src: url('__FONTS__/Inter_500Medium.ttf'); }
+@font-face { font-family: 'Inter'; font-weight: 700; src: url('__FONTS__/Inter_700Bold.ttf'); }
+@font-face { font-family: 'Inter'; font-weight: 800; src: url('__FONTS__/Inter_800ExtraBold.ttf'); }
+@font-face { font-family: 'Jakarta'; font-weight: 700; src: url('__FONTS__/PlusJakartaSans_700Bold.ttf'); }
+@font-face { font-family: 'Jakarta'; font-weight: 800; src: url('__FONTS__/PlusJakartaSans_800ExtraBold.ttf'); }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; overflow: hidden; background: #02287B; }
+#stage { position: relative; overflow: hidden; color: #fff; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.abs { position: absolute; left: 0; top: 0; }
+.fill { position: absolute; inset: 0; }
+#bg { background: radial-gradient(120% 90% at 28% 18%, #0d43b0 0%, #02287B 42%, #011a5c 78%, #010f3d 100%); }
+.blob { position: absolute; border-radius: 50%; will-change: transform; }
+#floor { position: absolute; left: -50%; width: 200%; perspective: 700px; perspective-origin: 50% 0%; overflow: hidden; }
+#plane { position: absolute; left: 0; right: 0; top: 0; height: 260%; transform-origin: 50% 0%;
+  background-image: linear-gradient(rgba(140,180,255,.13) 2px, transparent 2px), linear-gradient(90deg, rgba(140,180,255,.13) 2px, transparent 2px);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.9) 30%, #000 100%); }
+#vignette { background: radial-gradient(85% 75% at 50% 48%, rgba(0,0,0,0) 55%, rgba(0,4,24,.62) 100%); }
+.scene { position: absolute; inset: 0; display: none; transform-origin: 50% 50%; }
+.persp { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 50% 42%; transform-style: preserve-3d; }
+/* devices */
+.dev { position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform; }
+.rim { position: absolute; inset: 0; }
+.pbody { position: absolute; inset: 0; background: linear-gradient(150deg, #34405a 0%, #0e1422 42%, #1d2639 100%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.14), inset 0 0 0 5px rgba(0,0,0,.55); }
+.pscr { position: absolute; overflow: hidden; background: #fff; }
+.pstatus { position: absolute; left: 0; top: 0; right: 0; background: #fff; display: flex; align-items: center; justify-content: space-between; color: #0d1b3a; font-weight: 700; }
+.pimg { position: absolute; left: 0; display: block; }
+.island { position: absolute; background: #05070c; }
+.glare { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,0) 32%, rgba(255,255,255,.17) 46%, rgba(255,255,255,0) 58%); background-size: 260% 100%; mix-blend-mode: screen; }
+.gshadow { position: absolute; left: 0; top: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,5,30,.55), rgba(0,5,30,0)); }
+/* type */
+.head { font-family: 'Jakarta', 'Inter', sans-serif; font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; text-wrap: balance; }
+.w { display: inline-block; white-space: pre; transform-origin: 50% 100%; will-change: transform, opacity; }
+.key { color: #FBAC02; }
+.tag { display: inline-flex; align-items: center; gap: .45em; font-weight: 800; letter-spacing: .14em; color: #FFC94D; text-transform: uppercase; }
+.tag i { display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: #FBAC02; }
+.problem { position: relative; color: rgba(214,226,255,.8); font-weight: 500; line-height: 1.25; display: inline; }
+.strike { position: absolute; left: 0; top: 54%; height: .1em; border-radius: .05em; background: #FBAC02; transform-origin: 0 50%; }
+.chip { position: absolute; display: flex; line-height: 1.15; align-items: center; gap: .55em; padding: .55em .9em .55em .6em; border-radius: 999px; background: rgba(255,255,255,.96); color: #02287B; font-weight: 700; white-space: nowrap; box-shadow: 0 14px 34px rgba(0,8,45,.38); transform-origin: 20% 50%; }
+.chip .ck { flex: none; width: 1.45em; height: 1.45em; border-radius: 50%; background: #FBAC02; display: grid; place-items: center; }
+.chip .ck svg { width: 62%; height: 62%; }
+.role { position: absolute; padding: .5em 1em; border-radius: 999px; background: rgba(255,255,255,.95); color: #02287B; font-weight: 800; white-space: nowrap; box-shadow: 0 14px 34px rgba(0,8,45,.38); }
+.pill { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #FBAC02; color: #02287B; font-weight: 800; letter-spacing: -0.01em; box-shadow: 0 18px 44px rgba(251,172,2,.28); }
+.ring { position: absolute; border-radius: 50%; border: 3px solid rgba(251,172,2,.7); }
+.sheet { position: absolute; left: 0; top: 0; border-radius: 6px; background: #f4f1e8; box-shadow: 0 18px 40px rgba(0,0,0,.35);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 21px, rgba(60,90,160,.28) 21px, rgba(60,90,160,.28) 23px); }
+.sheet b { position: absolute; left: 12%; right: 30%; height: 5px; border-radius: 3px; background: rgba(40,50,80,.45); }
+.sheet s { position: absolute; width: 34%; height: 5px; border-radius: 3px; background: #d6453d; transform: rotate(-24deg); }
+#wipe { position: absolute; top: -10%; height: 120%; will-change: transform; display: none; }
+#wipe .panel { position: absolute; inset: 0; background: #FBAC02; }
+#wipe .edge { position: absolute; top: 0; bottom: 0; right: -1px; background: #39D2FF; box-shadow: 0 0 40px rgba(57,210,255,.7); }
+#wipe .trail { position: absolute; top: 0; bottom: 0; left: 0; background: #0b3a9e; }
+#cap { position: absolute; text-align: center; font-weight: 800; line-height: 1.18; color: #fff; text-wrap: balance;
+  text-shadow: 0 0 2px #020c2c, 3px 0 0 #020c2c, -3px 0 0 #020c2c, 0 3px 0 #020c2c, 0 -3px 0 #020c2c, 2px 2px 0 #020c2c, -2px -2px 0 #020c2c, 2px -2px 0 #020c2c, -2px 2px 0 #020c2c, 0 4px 14px rgba(0,0,0,.55); }
+#cap .on { color: #FBAC02; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>window.PLAN = __PLAN__;</script>
+<script>
+(() => {
+const P = window.PLAN;
+const W = P.w, H = P.h, TALL = P.fmt === 'tiktok';
+const stage = document.getElementById('stage');
+stage.style.width = W + 'px';
+stage.style.height = H + 'px';
+
+// ---------- helpers ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const smooth = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const outCubic = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const inCubic = (x) => { x = clamp(x); return x * x * x; };
+const inOut = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, a, d) => clamp((t - a) / d);
+// a damped spring from 0 to 1 (overshoots a little, then settles)
+const spring = (t, k = 10, z = 0.48) => (t <= 0 ? 0 : 1 - Math.exp(-z * k * t) * Math.cos(k * Math.sqrt(1 - z * z) * t));
+function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function el(tag, cls, parent, css) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (css) Object.assign(e.style, css);
+  (parent || stage).appendChild(e);
+  return e;
+}
+const px = (n) => n + 'px';
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+let pending = [];
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#02287B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// words of a line as spans; the key word (if any) in amber
+function words(parent, text, key) {
+  const out = [];
+  String(text).split(/\s+/).filter(Boolean).forEach((w, i, all) => {
+    const s = el('span', 'w' + (key && w.replace(/[.,!?:;]$/, '') === String(key).replace(/[.,!?:;]$/, '') ? ' key' : ''), parent);
+    s.textContent = w + (i < all.length - 1 ? ' ' : '');
+    out.push(s);
+  });
+  return out;
+}
+// shrinks a block's font until it fits in maxH (balanced lines)
+function fit(node, size, maxH, min = 0.62) {
+  let s = size;
+  node.style.fontSize = px(s);
+  while (node.getBoundingClientRect().height > maxH && s > size * min) { s -= 2; node.style.fontSize = px(s); }
+  return s;
+}
+
+// ---------- the background: gradient, drifting blobs, grid floor, dust, vignette ----------
+const bg = el('div', 'fill', stage, { zIndex: 0 }); bg.id = 'bg';
+const blobs = [
+  { c: 'rgba(251,172,2,.20)', s: 0.95, x: 0.82, y: 0.12, ax: 0.06, ay: 0.05, f: 0.11 },
+  { c: 'rgba(57,150,255,.28)', s: 1.15, x: 0.12, y: 0.78, ax: 0.07, ay: 0.04, f: 0.08 },
+  { c: 'rgba(57,210,255,.13)', s: 0.8, x: 0.55, y: 0.45, ax: 0.09, ay: 0.07, f: 0.06 },
+].map((b) => {
+  const size = Math.max(W, H) * b.s * 0.62;
+  const e = el('div', 'blob', bg, { width: px(size), height: px(size), background: `radial-gradient(closest-side, ${b.c}, rgba(0,0,0,0))` });
+  return { ...b, e, size };
+});
+const floor = el('div', '', bg, { top: px(H * (TALL ? 0.6 : 0.56)), height: px(H * (TALL ? 0.4 : 0.44)) }); floor.id = 'floor';
+const plane = el('div', '', floor, { backgroundSize: TALL ? '120px 120px' : '110px 110px' }); plane.id = 'plane';
+plane.style.transform = 'rotateX(76deg)';
+const dust = el('canvas', 'fill', bg);
+dust.width = W; dust.height = H;
+const dctx = dust.getContext('2d');
+const R = rnd(42);
+const motes = Array.from({ length: 46 }, () => ({ x: R() * W, y: R() * H, r: 1 + R() * 2.8, a: 0.12 + R() * 0.38, vy: 6 + R() * 16, sway: 8 + R() * 22, f: 0.2 + R() * 0.5, p: R() * 6.28 }));
+const vig = el('div', 'fill', stage, { zIndex: 40 }); vig.id = 'vignette';
+function background(t) {
+  for (const b of blobs) {
+    const x = (b.x + Math.sin(t * b.f * 6.28 * 0.3 + b.x * 7) * b.ax) * W - b.size / 2;
+    const y = (b.y + Math.cos(t * b.f * 6.28 * 0.25 + b.y * 5) * b.ay) * H - b.size / 2;
+    b.e.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  }
+  plane.style.backgroundPosition = `0 ${((t * 26) % 120).toFixed(1)}px`;
+  dctx.clearRect(0, 0, W, H);
+  for (const m of motes) {
+    const y = ((m.y - t * m.vy) % H + H) % H;
+    const x = m.x + Math.sin(t * m.f + m.p) * m.sway;
+    dctx.globalAlpha = m.a * (0.6 + 0.4 * Math.sin(t * 0.9 + m.p));
+    dctx.fillStyle = '#d9e6ff';
+    dctx.beginPath(); dctx.arc(x, y, m.r, 0, 6.2832); dctx.fill();
+  }
+  dctx.globalAlpha = 1;
+}
+
+// ---------- the 3D phone ----------
+function phone(parent, sw) {
+  const sh = Math.round(sw * 2.274), bz = Math.round(sw * 0.045), r = Math.round(sw * 0.14);
+  const w = sw + bz * 2, h = sh + bz * 2;
+  const shadow = el('div', 'gshadow', parent, { width: px(w * 1.25), height: px(w * 0.32) });
+  const root = el('div', 'dev', parent, { width: px(w), height: px(h) });
+  const rim2 = el('div', 'rim', root, { borderRadius: px(r + bz), background: '#04060c', transform: 'translateZ(-9px)' });
+  const rim1 = el('div', 'rim', root, { borderRadius: px(r + bz), background: '#1a2232', transform: 'translateZ(-5px)' });
+  const body = el('div', 'pbody', root, { borderRadius: px(r + bz) });
+  const scr = el('div', 'pscr', body, { left: px(bz), top: px(bz), width: px(sw), height: px(sh), borderRadius: px(r) });
+  const stH = Math.round(sw * 0.11);
+  const st = el('div', 'pstatus', scr, { height: px(stH), padding: `0 ${px(sw * 0.09)}`, fontSize: px(sw * 0.042) });
+  st.innerHTML = `<span>08:30</span><span style="display:flex;gap:${px(sw * 0.014)};align-items:center"><svg width="${sw * 0.05}" height="${sw * 0.034}" viewBox="0 0 20 14"><rect x="0" y="9" width="3.4" height="5" rx="1" fill="#0d1b3a"/><rect x="5.4" y="6" width="3.4" height="8" rx="1" fill="#0d1b3a"/><rect x="10.8" y="3" width="3.4" height="11" rx="1" fill="#0d1b3a"/><rect x="16.2" y="0" width="3.4" height="14" rx="1" fill="#0d1b3a"/></svg><svg width="${sw * 0.07}" height="${sw * 0.034}" viewBox="0 0 28 14"><rect x="1" y="1" width="22" height="12" rx="3.5" fill="none" stroke="#0d1b3a" stroke-width="1.6"/><rect x="3.2" y="3.2" width="15" height="7.6" rx="2" fill="#0d1b3a"/><rect x="24.6" y="4.6" width="2" height="4.8" rx="1" fill="#0d1b3a"/></svg></span>`;
+  const img = el('img', 'pimg', scr, { top: px(stH), width: px(sw), height: px(Math.round(sw * 844 / 390)) });
+  el('div', 'island', scr, { width: px(sw * 0.3), height: px(sw * 0.083), left: px(sw * 0.35), top: px(sw * 0.022), borderRadius: px(sw * 0.05) });
+  const glare = el('div', 'glare', body, { borderRadius: px(r + bz) });
+  return { root, shadow, img, glare, w, h, sw, cur: null };
+}
+// places a phone: centre (x, y), depth z, rotations (deg), scale, opacity
+function place(ph, { x, y, z = 0, rx = 0, ry = 0, rz = 0, s = 1, o = 1, lift = 0 }) {
+  ph.root.style.transform = `translate3d(${(x - ph.w / 2).toFixed(1)}px, ${(y - ph.h / 2).toFixed(1)}px, ${z.toFixed(1)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+  ph.root.style.opacity = o.toFixed(3);
+  ph.glare.style.backgroundPosition = `${(50 - ry * 2.2 + rx).toFixed(1)}% 0`;
+  const sw = ph.w * 1.25 * s * (1 - lift * 0.15);
+  ph.shadow.style.width = px(sw);
+  ph.shadow.style.transform = `translate3d(${(x - sw / 2).toFixed(1)}px, ${(y + ph.h * s / 2 + 18 + lift * 30).toFixed(1)}px, ${(z - 40).toFixed(1)}px)`;
+  ph.shadow.style.opacity = (o * (0.85 - lift * 0.4)).toFixed(3);
+}
+// the clip's frame for clip time ct (the last frame at or before ct)
+function show(ph, clipId, ct) {
+  const c = P.clips[clipId];
+  if (!c || !c.frames.length) return;
+  const f = c.frames;
+  let lo = 0, hi = f.length - 1;
+  if (ct <= f[0].t) hi = 0;
+  else while (lo < hi) { const m = (lo + hi + 1) >> 1; if (f[m].t <= ct) lo = m; else hi = m - 1; }
+  const src = c.base + f[hi].f;
+  if (ph.cur !== src) {
+    ph.img.src = src;
+    ph.cur = src;
+    pending.push(ph.img.decode().catch(() => {}));
+  }
+}
+// slow life so a phone is never still
+const float = (t, seed = 0) => ({ y: Math.sin(t * 1.05 + seed) * 9, ry: Math.sin(t * 0.45 + seed) * 3.2, rx: Math.sin(t * 0.7 + seed * 2) * 1.4 });
+
+// ---------- scenes ----------
+const L = P.layout;
+function headline(parent, text, { x, y, w, size, align = 'left', maxH }) {
+  const box = el('div', 'head', parent, { left: px(x), top: px(y), width: px(w), textAlign: align, position: 'absolute' });
+  const ws = words(box, text, null);
+  if (maxH) fit(box, size, maxH); else box.style.fontSize = px(size);
+  return { box, ws };
+}
+function revealWords(ws, t, start, { stagger = 0.065, dur = 0.55, rise = 0.5 } = {}) {
+  ws.forEach((s, i) => {
+    const k = outCubic(prog(t, start + i * stagger, dur));
+    const fs = parseFloat(getComputedStyle(s.parentNode).fontSize) || 60;
+    s.style.opacity = k.toFixed(3);
+    s.style.transform = `perspective(600px) translateY(${((1 - k) * fs * rise).toFixed(1)}px) rotateX(${((1 - k) * 75).toFixed(1)}deg)`;
+  });
+}
+
+function hookScene(sc) {
+  const root = el('div', 'scene', stage, { display: 'block', visibility: 'hidden' });
+  const persp = el('div', 'persp', root, { zIndex: 1 });
+  const r = rnd(7);
+  const n = TALL ? 9 : 11;
+  const sheets = Array.from({ length: n }, (_, i) => {
+    const sw = (TALL ? 170 : 150) * (0.75 + r() * 0.6);
+    const e = el('div', 'sheet', persp, { width: px(sw), height: px(sw * 1.32) });
+    for (let k = 0; k < 3; k++) el('b', '', e, { top: px(sw * (0.18 + k * 0.17)) });
+    if (r() < 0.55) el('s', '', e, { left: px(sw * (0.35 + r() * 0.3)), top: px(sw * (0.5 + r() * 0.5)) });
+    return { e, x: r() * W, y0: r(), sp: 70 + r() * 90, rx: 20 + r() * 50, ry: 30 + r() * 70, rz: -40 + r() * 80, z: -600 + r() * 500, ph: r() * 6 };
+  });
+  const lines = sc.lines.map((l) => {
+    const box = el('div', 'head', root, { position: 'absolute', zIndex: 5, textShadow: '0 8px 34px rgba(0,8,40,.65)', left: px(L.hook.x), width: px(L.hook.w), top: px(L.hook.y), textAlign: 'center', fontSize: px(L.hook.size) });
+    const ws = words(box, l.text, l.key);
+    fit(box, L.hook.size, L.hook.maxH);
+    box.style.top = px(L.hook.y - box.getBoundingClientRect().height / 2);
+    return { box, ws, a: l.start, b: l.end };
+  });
+  return {
+    root,
+    seek(t) {
+      for (const s of sheets) {
+        const y = ((s.y0 * (H + 700) + t * s.sp) % (H + 700)) - 350;
+        s.e.style.transform = `translate3d(${s.x.toFixed(1)}px, ${y.toFixed(1)}px, ${s.z.toFixed(1)}px) rotateX(${(s.rx * t * 0.5 + s.ph * 40).toFixed(1)}deg) rotateY(${(s.ry * t * 0.4).toFixed(1)}deg) rotateZ(${(s.rz + t * 12).toFixed(1)}deg)`;
+        s.e.style.opacity = (0.5 + 0.4 * ((s.z + 600) / 500)).toFixed(2);
+      }
+      lines.forEach((l, i) => {
+        const last = i === lines.length - 1;
+        const on = t >= l.a - 0.02 && (last || t < l.b);
+        l.box.style.display = on ? 'block' : 'none';
+        if (!on) return;
+        const out = last ? 0 : smooth(prog(t, l.b - 0.32, 0.32));
+        l.ws.forEach((s, k) => {
+          const p = outCubic(prog(t, l.a + k * 0.055, 0.45));
+          s.style.opacity = (p * (1 - out)).toFixed(3);
+          s.style.transform = `translateY(${((1 - p) * 46).toFixed(1)}px) scale(${(1 + out * 0.07).toFixed(3)})`;
+          s.style.filter = `blur(${((1 - p) * 9 + out * 16).toFixed(1)}px)`;
+        });
+      });
+    },
+  };
+}
+
+function logoSvg(parent, width) {
+  const g = P.logo;
+  const [l, t, r, b] = g.box;
+  const h = (width * (b - t)) / (r - l);
+  const id = 'lc' + Math.round(Math.random() * 1e9);
+  const paths = g.parts.map((p) => `<path d="${p.d}" fill="${p.fill}"/>`).join('');
+  const clip = g.parts.map((p) => `<path d="${p.d}"/>`).join('');
+  const box = el('div', '', parent, { position: 'absolute', width: px(width), height: px(h) });
+  box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${l} ${t} ${r - l} ${b - t}" width="${width}" height="${h}"><defs><clipPath id="${id}">${clip}</clipPath><linearGradient id="${id}g" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${paths}<g clip-path="url(#${id})"><rect class="sweep" x="${l}" y="${t}" width="${(r - l) * 0.35}" height="${b - t}" fill="url(#${id}g)" transform="skewX(-18)"/></g></svg>`;
+  return { box, w: width, h, sweep: box.querySelector('.sweep'), span: r - l, l };
+}
+
+function revealScene(sc) {
+  const root = el('div', 'scene', stage, { display: 'block', visibility: 'hidden' });
+  const persp = el('div', 'persp', root);
+  const back = !TALL ? phone(persp, L.reveal.back.sw) : null;
+  const front = phone(persp, L.reveal.front.sw);
+  const group = el('div', '', root, { position: 'absolute', left: 0, top: 0, width: px(W), height: px(H) });
+  const logo = logoSvg(group, L.reveal.logoW);
+  const tag = el('div', 'head', group, { position: 'absolute', left: 0, width: px(W), textAlign: 'center', fontSize: px(L.reveal.tagSize), fontWeight: 700, letterSpacing: '0' });
+  const tws = sc.tagline.map((w, i) => { const s = el('span', 'w' + (i === sc.tagline.length - 1 ? ' key' : ''), tag); s.textContent = w + (i < sc.tagline.length - 1 ? '  ' : ''); return s; });
+  const c = L.reveal.center;
+  logo.box.style.left = px(c.x - logo.w / 2);
+  logo.box.style.top = px(c.y - logo.h / 2);
+  tag.style.top = px(c.y + logo.h / 2 + L.reveal.tagGap);
+  return {
+    root,
+    seek(t) {
+      const k = spring(t - 0.05, 9, 0.55);
+      const move = smooth(prog(t, 2.25, 0.95));
+      const to = L.reveal.to;
+      const gx = lerp(0, to.x - c.x, move), gy = lerp(0, to.y - c.y, move), gs = lerp(1, to.s, move);
+      group.style.transformOrigin = `${c.x}px ${c.y}px`;
+      group.style.transform = `translate(${gx.toFixed(1)}px, ${gy.toFixed(1)}px) scale(${gs.toFixed(4)})`;
+      logo.box.style.opacity = outCubic(prog(t, 0, 0.35)).toFixed(3);
+      logo.box.style.transform = `scale(${lerp(0.55, 1, k).toFixed(4)})`;
+      const sp = inOut(prog(t, 0.55, 0.95));
+      logo.sweep.setAttribute('x', (logo.l - logo.span * 0.6 + sp * logo.span * 1.9).toFixed(1));
+      tws.forEach((s, i) => {
+        const p = outCubic(prog(t, 0.95 + i * 0.3, 0.5));
+        s.style.opacity = p.toFixed(3);
+        s.style.transform = `translateY(${((1 - p) * 26).toFixed(1)}px)`;
+      });
+      const fl = float(t, 1);
+      const pf = spring(t - 2.45, 8, 0.5), pb = spring(t - 2.62, 8, 0.5);
+      const F = L.reveal.front;
+      place(front, { x: F.x, y: F.y + (1 - pf) * H * 0.75 + fl.y, z: F.z || 0, rx: 4 + fl.rx, ry: (F.ry || 0) + fl.ry, s: 1, o: clamp(pf * 3) });
+      show(front, sc.clip, Math.max(0, t - 2.5));
+      if (back) {
+        const B = L.reveal.back;
+        place(back, { x: B.x, y: B.y + (1 - pb) * H * 0.75 + fl.y * 0.6, z: B.z, rx: 3, ry: B.ry + fl.ry, s: 1, o: clamp(pb * 3) });
+        show(back, sc.side, sc.sideAt);
+      }
+    },
+  };
+}
+
+function featureScene(sc) {
+  const F = L.feature;
+  const root = el('div', 'scene', stage, { display: 'block', visibility: 'hidden' });
+  const persp = el('div', 'persp', root);
+  const back = F.back ? phone(persp, F.back.sw) : null;
+  const front = phone(persp, F.front.sw);
+  const col = el('div', '', root, { position: 'absolute', left: px(F.text.x), top: px(F.text.y), width: px(F.text.w) });
+  const tag = el('div', 'tag', col, { fontSize: px(F.tagSize) });
+  tag.innerHTML = `<i></i>${esc(sc.tagText)}`;
+  const pw = el('div', '', col, { marginTop: px(F.tagSize * 0.7), fontSize: px(F.problemSize), lineHeight: 1.25 });
+  const prob = el('span', 'problem', pw);
+  prob.textContent = sc.problem;
+  const strikes = [];
+  const hd = el('div', 'head', col, { marginTop: px(F.problemSize * 0.75), fontSize: px(F.headSize) });
+  const hws = words(hd, sc.headline, null);
+  fit(hd, F.headSize, F.headMaxH);
+  // one strike per rendered line of the problem
+  const rects = [...prob.getClientRects()];
+  const base = pw.getBoundingClientRect();
+  rects.forEach((r) => strikes.push(el('div', 'strike', pw, { left: px(r.left - base.left - 4), top: px(r.top - base.top + r.height * 0.52), width: px(r.width + 8), position: 'absolute', height: px(Math.max(4, F.problemSize * 0.09)) })));
+  pw.style.position = 'relative';
+  // chips: under the headline (16:9) or in the left column beside the phone (9:16)
+  const colBottom = F.text.y + col.getBoundingClientRect().height;
+  const chips = sc.chips.map((c, i) => {
+    const e = el('div', 'chip', root, { fontSize: px(F.chipSize) });
+    e.innerHTML = `<span class="ck">${CHECK}</span><span>${esc(c.text)}</span>`;
+    const y = F.chips.y === 'after' ? colBottom + F.chips.gap + i * (F.chipSize * 2.55 + F.chips.step) : F.chips.y + i * (F.chipSize * 2.55 + F.chips.step);
+    e.style.left = px(F.chips.x);
+    e.style.top = px(y);
+    e.style.maxWidth = px(F.chips.maxW);
+    e.style.whiteSpace = 'normal';
+    return { e, at: c.at };
+  });
+  // 16:9: the text block (column and chips) centred in its area
+  if (F.centerIn) {
+    const last = chips[chips.length - 1];
+    const bottom = last ? parseFloat(last.e.style.top) + last.e.getBoundingClientRect().height : colBottom;
+    const shift = Math.max(0, (F.centerIn[0] + F.centerIn[1]) / 2 - (F.text.y + bottom) / 2);
+    col.style.top = px(F.text.y + shift);
+    chips.forEach((c) => (c.e.style.top = px(parseFloat(c.e.style.top) + shift)));
+  }
+  return {
+    root,
+    seek(t) {
+      const tg = outCubic(prog(t, 0.08, 0.4));
+      tag.style.opacity = tg.toFixed(3);
+      tag.style.transform = `translateY(${((1 - tg) * 14).toFixed(1)}px)`;
+      const pp = outCubic(prog(t, 0.18, 0.45));
+      prob.style.opacity = (pp * lerp(1, 0.55, smooth(prog(t, 1.0, 0.5)))).toFixed(3);
+      pw.style.transform = `translateY(${((1 - pp) * 20).toFixed(1)}px)`;
+      strikes.forEach((s, i) => { s.style.transform = `scaleX(${inOut(prog(t, 0.72 + i * 0.22, 0.42)).toFixed(4)})`; });
+      revealWords(hws, t, 1.02);
+      chips.forEach((c) => {
+        const k = spring(t - c.at, 11, 0.42);
+        const o = clamp((t - c.at) / 0.18);
+        c.e.style.opacity = o.toFixed(3);
+        c.e.style.transform = `scale(${lerp(0.45, 1, k).toFixed(4)}) translateX(${((1 - clamp(k)) * -24).toFixed(1)}px)`;
+      });
+      const fl = float(t, 2);
+      const pin = spring(t - 0.05, 7.5, 0.55);
+      const Fr = F.front;
+      place(front, { x: Fr.x + (1 - pin) * W * 0.28 + Math.sin(t * 0.3) * 6, y: Fr.y + (1 - pin) * 120 + fl.y, z: Fr.z || 0, rx: 3 + fl.rx, ry: Fr.ry + (1 - pin) * -30 + fl.ry, rz: (1 - pin) * 6, s: 1, o: clamp(pin * 2.5), lift: 0.3 + 0.3 * Math.sin(t * 1.05 + 2) });
+      show(front, sc.clip, Math.max(0, t - 0.45));
+      if (back) {
+        const pb = spring(t - 0.22, 7.5, 0.55);
+        const B = F.back;
+        place(back, { x: B.x + (1 - pb) * W * 0.25 - Math.sin(t * 0.3) * 8, y: B.y + (1 - pb) * 140 + fl.y * 0.6, z: B.z, rx: 3, ry: B.ry + fl.ry * 0.7, s: 1, o: clamp(pb * 2.5) * 0.96 });
+        show(back, sc.side, sc.sideAt);
+      }
+    },
+  };
+}
+
+function rolesScene(sc) {
+  const Rl = L.roles;
+  const root = el('div', 'scene', stage, { display: 'block', visibility: 'hidden' });
+  const persp = el('div', 'persp', root);
+  const front = phone(persp, Rl.phone.sw);
+  const hd = headline(root, sc.headline, { x: Rl.head.x, y: Rl.head.y, w: Rl.head.w, size: Rl.head.size, align: Rl.head.align, maxH: Rl.head.maxH });
+  const chips = sc.chips.map((c, i) => {
+    const e = el('div', 'role', persp, { fontSize: px(Rl.chipSize) });
+    e.textContent = c.text;
+    return { e, at: c.at, spot: Rl.spots[i % Rl.spots.length], i };
+  });
+  return {
+    root,
+    seek(t) {
+      revealWords(hd.ws, t, 0.15);
+      const fl = float(t, 3);
+      const pin = spring(t - 0.1, 7.5, 0.55);
+      place(front, { x: Rl.phone.x, y: Rl.phone.y + (1 - pin) * 160 + fl.y, rx: 3 + fl.rx, ry: Math.sin(t * 0.5) * 9, s: 1, o: clamp(pin * 2.5) });
+      show(front, sc.clip, Math.max(0, t - 0.4));
+      chips.forEach((c) => {
+        const k = spring(t - c.at, 10, 0.45);
+        // each chip circles its spot in depth: an orbit read in 3D
+        const a = t * 0.9 + c.i * 1.57;
+        const x = c.spot.x + Math.cos(a) * 18, y = c.spot.y + Math.sin(a * 0.8) * 10, z = Math.sin(a) * 70;
+        const w = c.e.offsetWidth;
+        const left = c.spot.align === 'right' ? x - w : x;
+        c.e.style.opacity = clamp((t - c.at) / 0.2).toFixed(3);
+        c.e.style.transform = `translate3d(${left.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(Math.cos(a) * 14).toFixed(1)}deg) scale(${lerp(0.4, 1, k).toFixed(4)})`;
+      });
+    },
+  };
+}
+
+function ctaScene(sc) {
+  const C = L.cta;
+  const root = el('div', 'scene', stage, { display: 'block', visibility: 'hidden' });
+  const rings = [0, 1, 2].map(() => el('div', 'ring', root));
+  const logo = logoSvg(root, C.logoW);
+  logo.box.style.left = px(C.x - logo.w / 2);
+  logo.box.style.top = px(C.logoY - logo.h / 2);
+  const hd = headline(root, sc.headline, { x: C.x - C.w / 2, y: C.headY, w: C.w, size: C.headSize, align: 'center', maxH: C.headMaxH });
+  const pill = el('div', 'pill', root, { fontSize: px(C.pillSize), height: px(C.pillSize * 2.3), padding: `0 ${px(C.pillSize * 1.1)}` });
+  pill.textContent = sc.url;
+  const pillW = pill.getBoundingClientRect().width;
+  pill.style.left = px(C.x - pillW / 2);
+  const hdBottom = C.headY + hd.box.getBoundingClientRect().height;
+  pill.style.top = px(hdBottom + C.gap);
+  const line = el('div', 'head', root, { position: 'absolute', left: px(C.x - C.w / 2), width: px(C.w), textAlign: 'center', fontSize: px(C.lineSize), fontWeight: 700, color: 'rgba(225,235,255,.9)', letterSpacing: '0' });
+  line.textContent = sc.line;
+  line.style.top = px(hdBottom + C.gap + C.pillSize * 2.3 + C.gap * 0.8);
+  return {
+    root,
+    seek(t) {
+      const k = spring(t - 0.05, 9, 0.55);
+      logo.box.style.opacity = outCubic(prog(t, 0, 0.35)).toFixed(3);
+      logo.box.style.transform = `scale(${lerp(0.6, 1, k).toFixed(4)})`;
+      const sp = inOut(prog(t, 0.4, 0.9));
+      logo.sweep.setAttribute('x', (logo.l - logo.span * 0.6 + sp * logo.span * 1.9).toFixed(1));
+      rings.forEach((r, i) => {
+        const p = ((t * 0.55 + i / 3) % 1);
+        const d = C.ringD * (0.7 + p * 0.9);
+        Object.assign(r.style, { width: px(d), height: px(d), left: px(C.x - d / 2), top: px(C.logoY - d / 2), opacity: (clamp(t / 0.6) * (1 - p) * 0.8).toFixed(3) });
+      });
+      revealWords(hd.ws, t, 0.55);
+      const pk = spring(t - 1.15, 11, 0.45);
+      pill.style.opacity = clamp((t - 1.15) / 0.2).toFixed(3);
+      pill.style.transform = `scale(${lerp(0.5, 1, pk).toFixed(4)})`;
+      const lk = outCubic(prog(t, 1.6, 0.5));
+      line.style.opacity = lk.toFixed(3);
+      line.style.transform = `translateY(${((1 - lk) * 18).toFixed(1)}px)`;
+    },
+  };
+}
+
+function thumbScene(sc) {
+  const T = L.thumb;
+  const root = el('div', 'scene', stage, { display: 'block', visibility: 'hidden' });
+  const persp = el('div', 'persp', root);
+  const back = T.back ? phone(persp, T.back.sw) : null;
+  const front = phone(persp, T.front.sw);
+  const logo = logoSvg(root, T.logoW);
+  logo.box.style.left = px(T.logo.x);
+  logo.box.style.top = px(T.logo.y);
+  logo.sweep.setAttribute('x', '-99999');
+  const hd = headline(root, sc.title, { x: T.head.x, y: T.head.y, w: T.head.w, size: T.head.size, align: T.head.align, maxH: T.head.maxH });
+  hd.ws.forEach((s, i) => { if (i >= hd.ws.length - 2) s.classList.add('key'); });
+  return {
+    root,
+    seek() {
+      place(front, { x: T.front.x, y: T.front.y, rx: 4, ry: T.front.ry, rz: T.front.rz || 0, s: 1, lift: 0.4 });
+      show(front, sc.clip, sc.clipAt);
+      if (back) { place(back, { x: T.back.x, y: T.back.y, z: T.back.z, rx: 3, ry: T.back.ry, s: 1 }); show(back, sc.side, sc.sideAt); }
+    },
+  };
+}
+
+const MAKERS = { hook: hookScene, reveal: revealScene, feature: featureScene, roles: rolesScene, cta: ctaScene, thumb: thumbScene };
+let scenes = []; // built once the fonts are in (text is measured)
+
+// ---------- the wipe on every cut ----------
+const wipe = el('div', '', stage, { zIndex: 50 }); wipe.id = 'wipe';
+const skew = 14;
+const span = H * Math.tan((skew * Math.PI) / 180);
+const pw = W + span + 160;
+wipe.style.width = px(pw);
+el('div', 'trail', wipe, { width: px(90) });
+el('div', 'panel', wipe, { left: px(90) });
+el('div', 'edge', wipe, { width: px(26) });
+const WIPE = 0.9;
+function wipeAt(t) {
+  const c = P.cuts.find((c) => Math.abs(t - c) < WIPE / 2 + 0.02);
+  if (c == null) { wipe.style.display = 'none'; return; }
+  wipe.style.display = 'block';
+  const k = inOut((t - (c - WIPE / 2)) / WIPE);
+  const x = lerp(-pw - span, W + span, k);
+  wipe.style.transform = `translateX(${x.toFixed(1)}px) skewX(${-skew}deg)`;
+}
+
+// ---------- captions (bold white, dark outline, the spoken word in amber) ----------
+const cap = el('div', '', stage, { zIndex: 60 }); cap.id = 'cap';
+Object.assign(cap.style, { left: px(L.cap.x), width: px(L.cap.w), fontSize: px(L.cap.size), textAlign: L.cap.align || 'center' });
+let capKey = '';
+function captions(t) {
+  const pg = P.captions.find((p) => t >= p.start && t < p.end);
+  if (!pg) { cap.style.display = 'none'; capKey = ''; return; }
+  cap.style.display = 'block';
+  const cur = pg.words.findIndex((w, i) => t >= w.t0 && t < (pg.words[i + 1]?.t0 ?? pg.end));
+  const key = `${pg.start}|${cur}`;
+  if (key !== capKey) {
+    capKey = key;
+    cap.innerHTML = pg.words.map((w, i) => `${w.br ? '<br>' : i ? ' ' : ''}<span class="${i === cur ? 'on' : ''}">${esc(w.w)}</span>`).join('');
+  }
+  const lay = pg.center ? L.capCenter : L.cap;
+  Object.assign(cap.style, { left: px(lay.x), width: px(lay.w), fontSize: px(lay.size), textAlign: lay.align || 'center' });
+  const k = outCubic(prog(t, pg.start, 0.16)) * (1 - prog(t, pg.end - 0.12, 0.12));
+  cap.style.opacity = k.toFixed(3);
+  const h = cap.getBoundingClientRect().height;
+  cap.style.top = px(lay.bottom - h);
+}
+
+// ---------- seek ----------
+window.seek = async (t) => {
+  await window.stageReady;
+  pending = [];
+  background(t);
+  for (const sc of scenes) {
+    const on = t >= sc.start && t < sc.end;
+    sc.root.style.display = on ? 'block' : 'none';
+    if (!on) continue;
+    const tau = t - sc.start;
+    sc.seek(tau);
+    let s = 1;
+    if (sc.i > 0) s *= lerp(1.05, 1, outCubic(tau / 0.6));
+    const left = sc.end - t;
+    if (sc.i < scenes.length - 1 && left < 0.45) s *= lerp(1, 1.04, inCubic(1 - left / 0.45));
+    sc.root.style.transform = s === 1 ? '' : `scale(${s.toFixed(4)})`;
+  }
+  wipeAt(t);
+  captions(t);
+  await Promise.all(pending);
+  return true;
+};
+window.stageReady = (async () => {
+  await document.fonts.ready;
+  await Promise.all([...document.fonts].map((f) => f.load().catch(() => {})));
+  scenes = P.scenes.map((sc, i) => {
+    // built visible (but unseen) so text can be measured, then hidden
+    const made = MAKERS[sc.type](sc);
+    made.root.style.zIndex = 10;
+    made.root.style.display = 'none';
+    made.root.style.visibility = '';
+    return { ...sc, i, ...made };
+  });
+  return true;
+})();
+})();
+</script>
+</body>
+</html>

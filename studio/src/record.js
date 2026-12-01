@@ -163,13 +163,13 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
   return { browser, context, page, blocked, consoleErrors, frames, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0) };
 }
 
-async function settle(page, ms = 600) {
+export async function settle(page, ms = 600) {
   await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
   await sleep(ms);
 }
 
 // Runs one op. Returns where the eye should be (the element's box), if any.
-async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
+export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
   const { page, consoleErrors } = s;
   const pace = (a, b) => (fast ? sleep(80) : sleep(jitter(a, b)));
   if (op.op === 'goto') {

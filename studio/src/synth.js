@@ -166,3 +166,36 @@ export function whoosh(file, seconds = 0.5) {
   }
   return wav(file, L, R);
 }
+
+// A soft pop (a chip appearing): a quick falling sine with a tiny click.
+export function pop(file) {
+  const n = Math.floor(RATE * 0.16);
+  const out = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE;
+    const f = 900 * Math.exp(-t * 18) + 380;
+    ph += (2 * Math.PI * f) / RATE;
+    out[i] = 0.32 * Math.exp(-t * 32) * Math.sin(ph) * smoother(t / 0.002);
+  }
+  return wav(file, out);
+}
+
+// A chime (the logo, the call to action): two bell partials and a soft fifth.
+export function chime(file) {
+  const n = Math.floor(RATE * 1.8);
+  const L = new Float32Array(n);
+  const R = new Float32Array(n);
+  const notes = [[hz(86), 0.16, 0.45], [hz(93), 0.1, 0.55], [hz(98), 0.07, 0.5]];
+  for (const [i0, [f, v, pan]] of notes.entries()) {
+    const s0 = Math.floor(i0 * 0.06 * RATE);
+    for (let i = s0; i < n; i++) {
+      const t = (i - s0) / RATE;
+      const env = Math.exp(-t * 2.6) * smoother(t / 0.003);
+      const x = v * env * (Math.sin(2 * Math.PI * f * t) + 0.25 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t * 5));
+      L[i] += x * (1 - pan) * 1.4;
+      R[i] += x * pan * 1.4;
+    }
+  }
+  return wav(file, L, R);
+}

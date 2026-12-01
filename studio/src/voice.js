@@ -21,6 +21,7 @@ const PACE = { tutorial: 1.06, commercial: 0.96 };
 // What the voice should not read as written.
 export function speakable(text, lang) {
   return String(text)
+    .replace(/klass8\.com\/app/gi, lang === 'fr' ? 'Klass huit point com, slash app' : 'Klass eight dot com slash app')
     .replace(/Klass8/g, lang === 'fr' ? 'Klass huit' : 'Klass eight')
     .replace(/\bGCE\b/g, 'G C E')
     .replace(/\bFCFA\b/g, lang === 'fr' ? 'francs CFA' : 'francs C F A')
