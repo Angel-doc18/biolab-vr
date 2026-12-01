@@ -1,0 +1,12 @@
+{
+  "name": "klass8-studio",
+  "private": true,
+  "type": "module",
+  "description": "Makes Klass8 tutorial and commercial videos from the app's own screens (see docs/STUDIO.md).",
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

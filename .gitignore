@@ -51,3 +51,11 @@ worker/.dev.vars
 worker/.data
 worker/.fapshi-sandbox.env
 website/dist/
+
+# Video Studio: never commit generated media or caches
+studio/out/
+studio/.cache/
+studio/voices/
+*.mp4
+*.webm
+*.wav
