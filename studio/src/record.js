@@ -14,6 +14,8 @@ import { guardContext } from './guard.js';
 import { inLang, stepsOf } from './spec.js';
 
 export const VIEW = { width: 390, height: 844, scale: 2 };
+// the welcome screen's sign-in link, in either language
+export const ALREADY = /^(I already have an account|J’ai déjà un compte)$/;
 
 // ---------- the finger and the ripple, drawn in the page ----------
 const OVERLAY = () => {
@@ -150,12 +152,21 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
     mkdirSync(framesDir, { recursive: true });
     cdp = await context.newCDPSession(page);
     cdp.on('Page.screencastFrame', async (f) => {
-      // the browser's frame clock is not Node's: map it with the first frame's arrival
-      if (clockBase == null) clockBase = f.metadata.timestamp - (Date.now() / 1000 - (t0Wall ?? Date.now() / 1000));
-      const t = f.metadata.timestamp - clockBase;
+      // The browser stamps each frame on its own clock (smoother than the
+      // arrival time); it is mapped onto the take's clock, and re-anchored
+      // whenever the two drift apart (or a frame comes without a stamp), so
+      // no frame ever lands outside its clip.
+      const arrival = Date.now() / 1000 - (t0Wall ?? Date.now() / 1000);
+      const meta = Number(f.metadata?.timestamp);
+      let t = arrival;
+      if (Number.isFinite(meta)) {
+        if (clockBase == null || Math.abs(meta - clockBase - arrival) > 0.4) clockBase = meta - arrival;
+        t = meta - clockBase;
+      }
+      const last = frames.length ? frames[frames.length - 1].t : 0;
       const file = join(framesDir, `f${String(frames.length).padStart(6, '0')}.jpg`);
       writeFileSync(file, Buffer.from(f.data, 'base64'));
-      frames.push({ file, t: Math.max(0, t) });
+      frames.push({ file, t: Math.max(0, last, t) });
       cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
     });
   }
@@ -214,9 +225,11 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
     await page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'domcontentloaded' });
     await settle(page, 1500);
     // the opening animation plays first (longer on a slow machine): wait for
-    // the welcome screen or the sign-in form, whichever comes
-    const already = page.getByText(lang === 'fr' ? 'J’ai déjà un compte' : 'I already have an account').first();
-    const input = page.locator('input').first();
+    // the welcome screen or the sign-in form, whichever comes. Before anyone
+    // signs in the app is in English (it takes the account's language after),
+    // so both languages are accepted here.
+    const already = page.getByText(ALREADY).filter({ visible: true }).first();
+    const input = page.locator('input').filter({ visible: true }).first();
     await Promise.race([already.waitFor({ state: 'visible', timeout: 30000 }), input.waitFor({ state: 'visible', timeout: 30000 })]).catch(() => {});
     if (await already.isVisible().catch(() => false)) await already.click();
     try {
@@ -224,9 +237,9 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
     } catch {
       throw await failure(page, consoleErrors, 'The sign-in form did not appear.', shotDir);
     }
-    await page.locator('input[type="email"], input').first().fill(acc.identifier);
-    await page.locator('input[type="password"]').first().fill(acc.password);
-    await page.getByText(lang === 'fr' ? 'Se connecter' : 'Log in', { exact: true }).last().click();
+    await page.locator('input[type="email"], input').filter({ visible: true }).first().fill(acc.identifier);
+    await page.locator('input[type="password"]').filter({ visible: true }).first().fill(acc.password);
+    await page.getByText(/^(Log in|Se connecter)$/).filter({ visible: true }).last().click();
     await settle(page, 2500);
     return null;
   }

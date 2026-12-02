@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { closeApp, openApp, runOp, settle } from './record.js';
+import { ALREADY, closeApp, openApp, runOp, settle } from './record.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const MIN_CLIP = 8; // seconds
@@ -40,7 +40,7 @@ async function signedOut(s, { lang, baseUrl }) {
     } catch {}
   });
   await s.page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'domcontentloaded' });
-  await s.page.getByText(lang === 'fr' ? 'J’ai déjà un compte' : 'I already have an account').first().waitFor({ state: 'visible', timeout: 30000 });
+  await s.page.getByText(ALREADY).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 30000 });
 }
 
 // Waits until nothing is loading: the network is quiet and no spinner shows.
