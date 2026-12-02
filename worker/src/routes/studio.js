@@ -13,6 +13,7 @@ import { signJwt, verifyJwt } from '../lib/crypto.js';
 import { HttpError, json, readJson } from '../lib/http.js';
 import { sendEmail } from '../lib/mail.js';
 import { loadSettings, saveSettings, setting } from '../lib/settings.js';
+import { aiChat } from '../lib/llm.js';
 
 const QUEUE = () => process.env.STUDIO_QUEUE || '/studio/queue';
 const OUT = () => process.env.STUDIO_OUT || '/studio/out';
@@ -35,7 +36,7 @@ function writeJob(job) {
 const allJobs = () =>
   installed()
     ? readdirSync(QUEUE())
-        .filter((f) => f.endsWith('.json') && !['settings.json', 'catalogue.json'].includes(f))
+        .filter((f) => f.endsWith('.json') && !['settings.json', 'catalogue.json', 'features.json'].includes(f))
         .map((f) => {
           try {
             return JSON.parse(readFileSync(join(QUEUE(), f), 'utf8'));
@@ -74,7 +75,7 @@ async function requireStudio(request, env, { owner = false } = {}) {
 
 const view = (j) => ({
   ...j,
-  daysLeft: j.status === 'ready' && j.finishedAt ? Math.max(0, Math.ceil((j.finishedAt + KEEP_DAYS * 86400_000 - Date.now()) / 86400_000)) : null,
+  daysLeft: j.status === 'ready' && j.finishedAt && !j.keep ? Math.max(0, Math.ceil((j.finishedAt + KEEP_DAYS * 86400_000 - Date.now()) / 86400_000)) : null,
 });
 
 // GET /v1/admin/studio
@@ -90,20 +91,63 @@ export async function overview(request, env) {
   return json(out);
 }
 
-// POST /v1/admin/studio/jobs { topic, lang, formats }
+// A request in plain words -> the app's benefits to show, in order (the AI
+// may only choose from the Studio's feature list; without it the Studio
+// matches the words itself).
+async function chooseFeatures(env, prompt, seconds) {
+  const features = readOr('features.json', []);
+  if (!features.length) return null;
+  const most = Math.max(2, Math.min(features.length, Math.round((seconds - 27) / 8.8)));
+  try {
+    const r = await aiChat(env, {
+      fast: true,
+      json: true,
+      maxTokens: 300,
+      temperature: 0,
+      patience: 15_000,
+      messages: [
+        { role: 'system', content: `You plan a short promotional video for Klass8, a study app for secondary schools in Cameroon. Choose which app features the video shows, in the best order, from this list only (id: what it shows): ${features.map((f) => `${f.id}: ${f.headline}`).join('; ')}. Choose about ${most} (never more than ${features.length}). Put what the request asks for first. Answer only JSON: {"features": ["id", ...]}.` },
+        { role: 'user', content: prompt },
+      ],
+    });
+    const ids = JSON.parse(String(r.text).replace(/^[^{]*/, '').replace(/[^}]*$/, '')).features;
+    const ok = [...new Set((Array.isArray(ids) ? ids : []).filter((id) => features.some((f) => f.id === id)))].slice(0, features.length);
+    return ok.length >= 2 ? ok : null;
+  } catch {
+    return null;
+  }
+}
+
+// POST /v1/admin/studio/jobs { topic, lang, formats, runNow, keep }
+//   or { prompt, kind: 'commercial' | 'tutorial', duration (seconds), lang, formats, runNow, keep }
 export async function requestJob(request, env) {
   const { admin, owner } = await requireStudio(request, env);
   if (!installed()) throw new HttpError(503, 'The Studio is not installed on the server yet.', 'unavailable');
   const b = await readJson(request);
   const catalogue = readOr('catalogue.json', []);
-  const topic = catalogue.find((t) => t.id === b.topic);
-  if (!topic) throw new HttpError(400, 'Choose a video from the list.', 'invalid_input');
+  const prompt = String(b.prompt || '').trim().slice(0, 600);
+  let spec = null;
+  let topic;
+  if (prompt) {
+    const seconds = Math.max(20, Math.min(180, Number(b.duration) || 60));
+    if (b.kind === 'tutorial') {
+      // tutorials follow a real flow of the app: the closest one is used
+      topic = catalogue.find((t) => t.kind === 'tutorial');
+      if (!topic) throw new HttpError(400, 'No tutorial can be made yet.', 'invalid_input');
+    } else {
+      topic = { id: 'commercial-custom', kind: 'commercial', title: { en: prompt.slice(0, 80), fr: prompt.slice(0, 80) } };
+      spec = { id: 'commercial-custom', prompt, duration: seconds, features: await chooseFeatures(env, prompt, seconds) };
+    }
+  } else topic = catalogue.find((t) => t.id === b.topic);
+  if (!topic) throw new HttpError(400, 'Choose a video from the list, or describe the video you want.', 'invalid_input');
   const lang = ['en', 'fr'].includes(b.lang) ? b.lang : 'en';
   const formats = (Array.isArray(b.formats) ? b.formats : ['tiktok', 'youtube']).filter((f) => ['tiktok', 'youtube'].includes(f));
   if (!formats.length) throw new HttpError(400, 'Choose TikTok, YouTube or both.', 'invalid_input');
   if (allJobs().filter((j) => j.status === 'waiting').length >= MAX_WAITING) throw new HttpError(400, `There are already ${MAX_WAITING} videos waiting. Wait for some to be made first.`, 'limit');
   const id = `${new Date().toISOString().slice(0, 10)}-${topic.id}-${lang}-${crypto.randomUUID().slice(0, 6)}`;
-  const job = { id, kind: topic.kind, topic: topic.id, title: topic.title?.[lang] || topic.id, lang, formats, status: 'waiting', runNow: Boolean(b.runNow && owner), requestedBy: admin.name, createdAt: Date.now() };
+  const job = { id, kind: topic.kind, topic: topic.id, title: topic.title?.[lang] || topic.id, lang, formats, status: 'waiting', runNow: Boolean(b.runNow && owner), keep: Boolean(b.keep && owner), requestedBy: admin.name, createdAt: Date.now() };
+  if (spec) job.spec = spec;
+  if (prompt) job.prompt = prompt;
   writeJob(job);
   return json({ job: view(job) }, 201);
 }
@@ -133,6 +177,15 @@ export async function remove(request, env, id) {
   if (['waiting', 'running'].includes(job.status)) throw new HttpError(400, job.status === 'running' ? 'This video is being made. Wait until it ends.' : 'Cancel it first.', 'invalid_state');
   // the files are the Studio's: a marker asks it to delete them; here the job leaves the list
   writeJob({ ...job, status: 'deleted', deleteFiles: true, deletedAt: Date.now() });
+  return json({ ok: true });
+}
+
+// PUT /v1/admin/studio/jobs/:id/keep { keep }   (owners: keep a video for good, or let it expire)
+export async function keep(request, env, id) {
+  await requireStudio(request, env, { owner: true });
+  const job = readJob(id);
+  const b = await readJson(request);
+  writeJob({ ...job, keep: Boolean(b.keep) });
   return json({ ok: true });
 }
 

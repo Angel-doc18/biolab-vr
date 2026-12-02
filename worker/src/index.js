@@ -194,6 +194,7 @@ const routes = [
   ['POST', `/v1/admin/studio/jobs/${ID}/cancel`, studio.cancel],
   ['DELETE', `/v1/admin/studio/jobs/${ID}`, studio.remove],
   ['GET', `/v1/admin/studio/jobs/${ID}/link`, studio.link],
+  ['PUT', `/v1/admin/studio/jobs/${ID}/keep`, studio.keep],
   ['PUT', '/v1/admin/studio/settings', studio.saveStudioSettings],
   ['PUT', '/v1/admin/studio/grants', studio.setGrant],
   ['GET', '/v1/studio/file/([A-Za-z0-9_.-]{20,800})', studio.file],
