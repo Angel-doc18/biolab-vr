@@ -1268,13 +1268,7 @@ a.badge--main:hover { background: #ffb928; border-color: #ffb928; }
 .subject__more { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .subject__more a { font-weight: 700; }
 
-/* The film on the home page (16:9, English or French) */
-.film__in { display: grid; gap: 28px; align-items: center; }
-@media (min-width: 900px) { .film__in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 48px; } }
-.film__text h2 { text-wrap: balance; }
-.film__langs { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
-.film__lang { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.35); background: transparent; color: var(--white); cursor: pointer; }
-.film__lang.is-on { background: var(--amber); border-color: var(--amber); color: var(--navy-deep); }
-.film__lang:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
-.film__frame { border-radius: 18px; overflow: hidden; background: var(--navy-deep); box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); aspect-ratio: 16 / 9; max-width: 100%; }
-.film__frame video { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--navy-deep); }
+/* The film on the home page: the video alone (16:9) */
+.film { padding-block: clamp(28px, 6vw, 64px); }
+.film__frame { border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 30px 60px -34px rgba(1, 22, 63, 0.55); aspect-ratio: 16 / 9; max-width: 100%; }
+.film__frame video { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; }
