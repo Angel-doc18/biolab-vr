@@ -1,5 +1,6 @@
 // Every video the Studio can make.
 import commercial from './commercial.js';
+import commercialFull from './commercial-full.js';
 import tutorialSignup from './tutorial-signup.js';
 
-export const TOPICS = { commercial, [tutorialSignup.id]: tutorialSignup };
+export const TOPICS = { commercial, [commercialFull.id]: commercialFull, [tutorialSignup.id]: tutorialSignup };

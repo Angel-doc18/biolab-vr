@@ -69,7 +69,7 @@ export function validate(topic) {
     (topic.hook || []).forEach((l, i) => !localized(l.text) && out.push(`hook ${i + 1}: text en and fr`));
     if (!topic.reveal || !localized(topic.reveal.say)) out.push('reveal: say en and fr');
     else clipOk(topic.reveal.clip, 'reveal');
-    if (!Array.isArray(topic.features) || topic.features.length < 3 || topic.features.length > 7) out.push('features: 3 to 7');
+    if (!Array.isArray(topic.features) || topic.features.length < 2 || topic.features.length > 12) out.push('features: 2 to 12');
     (topic.features || []).forEach((f, i) => {
       const w = `feature ${i + 1}`;
       for (const k of ['problem', 'headline', 'say']) if (!localized(f[k])) out.push(`${w}: ${k} en and fr`);

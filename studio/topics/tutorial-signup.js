@@ -19,7 +19,8 @@ export default {
     start: {
       account: null,
       setup: [],
-      ops: [{ op: 'wait', ms: 600 }, { op: 'tap', target: { text: t('Get started', 'Commencer'), exact: true } }, { op: 'wait', ms: 900 }, { op: 'tap', target: { text: t('English', 'Français'), exact: true } }, { op: 'wait', ms: 500 }, { op: 'tap', target: { text: t('Continue', 'Continuer'), exact: true } }, { op: 'wait', ms: 900 }],
+      // a new phone shows the app in English until the language is chosen
+      ops: [{ op: 'wait', ms: 600 }, { op: 'tap', target: { anyText: ['Get started', 'Commencer'] } }, { op: 'wait', ms: 900 }, { op: 'tap', target: { text: t('English', 'Français'), exact: true } }, { op: 'wait', ms: 500 }, { op: 'tap', target: { anyText: ['Continue', 'Continuer'] } }, { op: 'wait', ms: 900 }],
     },
     account: {
       continue: true,
@@ -67,7 +68,7 @@ export default {
     },
   },
   steps: [
-    { clip: 'start', title: t('Open Klass8 and choose your language', 'Ouvrez Klass8 et choisissez la langue'), say: t('Open Klass8, tap Get started, and choose English or French.', 'Ouvrez Klass8, touchez Commencer, puis choisissez le français ou l’anglais.') },
+    { clip: 'start', title: t('Open Klass8 and choose your language', 'Ouvrez Klass8 et choisissez la langue'), say: t('Open Klass8, tap Get started, and choose English or French.', 'Ouvrez Klass8, touchez Get started, puis choisissez Français.') },
     { clip: 'account', title: t('Type your name, number and a password', 'Votre nom, votre numéro et un mot de passe'), say: t('Type your full name, your phone number, your email if you have one, and a password. Accept the terms, then tap Create account.', 'Tapez votre nom complet, votre numéro, votre e-mail si vous en avez un, et un mot de passe. Acceptez les conditions, puis touchez Créer le compte.') },
     { clip: 'role', title: t('Say who will use the account', 'Dites qui utilise le compte'), say: t('Choose Student. Parents and teachers choose their own role.', 'Choisissez Élève. Les parents et les enseignants choisissent leur rôle.') },
     { clip: 'kind', title: t('Choose your kind of school', 'Choisissez votre type d’école'), say: t('Choose General school for the Ordinary and Advanced Level.', 'Choisissez l’enseignement général pour le niveau ordinaire et avancé.') },
@@ -81,5 +82,5 @@ export default {
     url: 'klass8.com/app',
     say: t('Go to klass8.com/app and create your account.', 'Rendez-vous sur klass8.com/app et créez votre compte.'),
   },
-  thumb: { title: t('Create your account, step by step', 'Créer votre compte, étape par étape'), clip: 'subjects', side: 'done' },
+  thumb: { title: t('Create your account, step by step', 'Créer votre compte, étape par étape'), clip: 'done', side: 'subjects' },
 };

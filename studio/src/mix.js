@@ -36,8 +36,9 @@ export async function mix({ dir, total, voice, sfx = [], kind = 'commercial', ou
   const T = total.toFixed(3);
   parts.push(`${vlab.join('')}amix=inputs=${vlab.length}:normalize=0,apad=whole_dur=${T}[voice]`);
   parts.push('[voice]asplit=2[vk][vm]');
-  parts.push(`[0:a]aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${kind === 'commercial' ? 1.7 : 1.4},apad=whole_dur=${T}[bed]`);
-  parts.push('[bed][vk]sidechaincompress=threshold=0.012:ratio=9:attack=25:release=420:makeup=1[duck]');
+  // the music sits lower and ducks deeper under the voice (about 15 dB), so speech stays clear
+  parts.push(`[0:a]aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${kind === 'commercial' ? 1.3 : 1.05},apad=whole_dur=${T}[bed]`);
+  parts.push('[bed][vk]sidechaincompress=threshold=0.008:ratio=14:attack=20:release=500:makeup=1[duck]');
   if (flab.length) parts.push(`${flab.join('')}amix=inputs=${flab.length}:normalize=0,apad=whole_dur=${T}[fx]`);
   parts.push(`[vm][duck]${flab.length ? '[fx]' : ''}amix=inputs=${flab.length ? 3 : 2}:normalize=0:duration=longest,atrim=0:${T}[mix]`);
   const raw = join(dir, 'mix-raw.wav');

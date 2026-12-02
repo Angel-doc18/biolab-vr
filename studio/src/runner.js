@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { demoAccounts } from './accounts.js';
 import { makeVideo } from './commercial.js';
 import { TOPICS } from '../topics/index.js';
+import { compose, FEATURES, ORDER, pickFeatures } from '../topics/library.js';
+import { validate } from './spec.js';
 
 const QUEUE = process.env.STUDIO_QUEUE || '/queue';
 const OUT = process.env.STUDIO_OUT || '/out';
@@ -25,7 +27,7 @@ function writeJob(job) {
   writeFileSync(`${f}.tmp`, JSON.stringify(job, null, 2));
   renameSync(`${f}.tmp`, f);
 }
-export const jobs = () => readdirSync(QUEUE).filter((f) => f.endsWith('.json') && !['settings.json', 'catalogue.json'].includes(f)).map((f) => readJob(join(QUEUE, f))).sort((a, b) => a.createdAt - b.createdAt);
+export const jobs = () => readdirSync(QUEUE).filter((f) => f.endsWith('.json') && !['settings.json', 'catalogue.json', 'features.json'].includes(f)).map((f) => readJob(join(QUEUE, f))).sort((a, b) => a.createdAt - b.createdAt);
 function settings() {
   try {
     return JSON.parse(readFileSync(join(QUEUE, 'settings.json'), 'utf8'));
@@ -51,6 +53,8 @@ async function resetDemo() {
 function catalogue() {
   const list = Object.values(TOPICS).map((t) => ({ id: t.id, kind: t.kind, title: t.title, summary: t.summary }));
   writeFileSync(join(QUEUE, 'catalogue.json'), JSON.stringify(list, null, 2));
+  // the benefits a request in plain words can choose from
+  writeFileSync(join(QUEUE, 'features.json'), JSON.stringify(ORDER.map((id) => ({ id, headline: FEATURES[id].headline.en, keywords: FEATURES[id].keywords })), null, 2));
 }
 
 // At most one automatic video a day, inside the night window: the topic never
@@ -76,10 +80,12 @@ function tidy() {
   const all = jobs();
   const ready = all.filter((j) => j.status === 'ready');
   const newest = {};
-  for (const j of ready.filter((x) => x.kind === 'commercial')) if (!newest[j.lang] || j.finishedAt > newest[j.lang].finishedAt) newest[j.lang] = j;
+  for (const j of ready.filter((x) => x.topic === 'commercial')) if (!newest[j.lang] || j.finishedAt > newest[j.lang].finishedAt) newest[j.lang] = j;
   for (const j of all) {
     const old = j.finishedAt && Date.now() - j.finishedAt > KEEP_DAYS * 86400_000;
-    const superseded = j.status === 'ready' && j.kind === 'commercial' && newest[j.lang] && newest[j.lang].id !== j.id;
+    // kept videos (the website's full commercial, or any an owner kept) stay for good
+    if (j.keep) continue;
+    const superseded = j.status === 'ready' && j.kind === 'commercial' && j.topic === 'commercial' && newest[j.lang] && newest[j.lang].id !== j.id;
     if ((old || superseded) && existsSync(join(OUT, j.id))) {
       rmSync(join(OUT, j.id), { recursive: true, force: true });
       writeJob({ ...j, status: j.status === 'ready' ? 'deleted' : j.status, files: {}, deletedAt: Date.now(), note: superseded ? 'replaced by a newer commercial' : 'older than 7 days' });
@@ -116,8 +122,12 @@ async function tick() {
     process.exit(1); // the container restarts clean
   }, MAX_HOURS * 3600_000);
   try {
-    const topic = TOPICS[job.topic];
+    // a video asked for in plain words carries its own selection of benefits
+    const spec = job.spec && { ...job.spec, features: job.spec.features?.length ? job.spec.features : pickFeatures(job.spec.prompt, job.spec.duration) };
+    const topic = spec ? compose({ ...spec, id: spec.id || 'commercial-custom' }) : TOPICS[job.topic];
     if (!topic) throw new Error(`No topic ${job.topic}.`);
+    const problems = validate(topic);
+    if (problems.length) throw new Error(`This video cannot be made: ${problems.slice(0, 3).join('; ')}`);
     say(`start ${job.kind} ${job.topic} ${job.lang}`);
     await resetDemo();
     const work = join(WORK, job.id);

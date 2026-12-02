@@ -620,3 +620,27 @@
     });
   }
 })();
+
+// The home film: English or French (video, poster and captions together)
+(() => {
+  const v = document.getElementById('film-video');
+  if (!v) return;
+  document.querySelectorAll('[data-film]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const l = b.dataset.film;
+      document.querySelectorAll('[data-film]').forEach((x) => {
+        x.classList.toggle('is-on', x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      const playing = !v.paused;
+      v.poster = `/media/klass8-everything-${l}.jpg`;
+      v.querySelector('source').src = `/media/klass8-everything-${l}.mp4`;
+      const t = v.querySelector('track');
+      t.src = `/media/klass8-everything-${l}.vtt`;
+      t.srclang = l;
+      t.label = l === 'fr' ? 'Français' : 'English';
+      v.load();
+      if (playing) v.play().catch(() => {});
+    })
+  );
+})();

@@ -47,6 +47,12 @@ docker network inspect klass8-studio-net >/dev/null 2>&1 || docker network creat
 [ -f $ROOT/.demo-token ] || (head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > $ROOT/.demo-token && chmod 600 $ROOT/.demo-token)
 TOKEN=$(cat $ROOT/.demo-token)
 
+# The narration uses the app's own Kokoro voice server: it joins the Studio's
+# internal network (the Studio still has no internet), and its key goes to the
+# runner straight from the voice server's settings (never printed).
+docker network connect klass8-studio-net klass8-voice >/dev/null 2>&1 || true
+VK=$(grep '^VOICE_KEY=' /opt/klass8-voice/.env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"'"'"'\r')
+
 docker rm -f klass8-studio-demo klass8-studio >/dev/null 2>&1 || true
 docker run -d --name klass8-studio-demo --network klass8-studio-net --network-alias demo --restart unless-stopped \
   --cpus 0.8 --memory 900m --tmpfs /demo-data:size=300m \
@@ -55,7 +61,7 @@ docker run -d --name klass8-studio-demo --network klass8-studio-net --network-al
 docker run -d --name klass8-studio --network klass8-studio-net --restart unless-stopped --user 1000:1000 \
   --cpus 1.5 --memory 3g --shm-size 512m \
   -e HOME=/work -e DEMO_CONTROL_TOKEN="$TOKEN" -e STUDIO_DEMO=http://demo -e STUDIO_QUEUE=/queue -e STUDIO_OUT=/out -e STUDIO_WORK=/work \
-  -e STUDIO_VOICES=/work/voices -e STUDIO_CACHE=/work/cache \
+  -e STUDIO_VOICES=/work/voices -e STUDIO_CACHE=/work/cache -e STUDIO_VOICE_URL=http://klass8-voice:8880 -e STUDIO_VOICE_KEY="$VK" \
   -v $ROOT/repo:/repo:ro -v $ROOT/queue:/queue -v $ROOT/out:/out -v $ROOT/work:/work \
   klass8-studio:latest sh -c 'mkdir -p /work/voices && cp -n /opt/voices/* /work/voices/ && node src/setup-voices.js /work/voices >/dev/null; exec nice -n 19 ionice -c3 node src/runner.js' >/dev/null
 echo "studio running"

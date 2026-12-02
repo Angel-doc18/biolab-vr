@@ -14,6 +14,8 @@ import { guardContext } from './guard.js';
 import { inLang, stepsOf } from './spec.js';
 
 export const VIEW = { width: 390, height: 844, scale: 2 };
+// the welcome screen's sign-in link, in either language
+export const ALREADY = /^(I already have an account|J’ai déjà un compte)$/;
 
 // ---------- the finger and the ripple, drawn in the page ----------
 const OVERLAY = () => {
@@ -75,6 +77,22 @@ const OVERLAY = () => {
     const f = document.getElementById('k8-finger');
     if (f) f.style.opacity = '0';
   };
+  // Loading log: when a spinner (or busy region) appears on screen and when it
+  // goes, stamped with the wall clock as the DOM changes, so the moments can
+  // be cut from the footage even when the page is too busy to be asked.
+  window.__k8busy = [];
+  window.__k8busyOn = false;
+  window.__k8busyCheck = () => {
+    const on = [...document.querySelectorAll('[role="progressbar"], [aria-busy="true"]')].some((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+    });
+    if (on !== window.__k8busyOn) {
+      window.__k8busyOn = on;
+      window.__k8busy.push([Date.now(), on]);
+    }
+  };
+  new MutationObserver(() => window.__k8busyCheck()).observe(document, { subtree: true, childList: true });
 };
 
 // ---------- finding things on the phone screen ----------
@@ -150,12 +168,22 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
     mkdirSync(framesDir, { recursive: true });
     cdp = await context.newCDPSession(page);
     cdp.on('Page.screencastFrame', async (f) => {
-      // the browser's frame clock is not Node's: map it with the first frame's arrival
-      if (clockBase == null) clockBase = f.metadata.timestamp - (Date.now() / 1000 - (t0Wall ?? Date.now() / 1000));
-      const t = f.metadata.timestamp - clockBase;
+      // The browser stamps each frame on its own clock (smoother than the
+      // arrival time) and mapped onto the take's clock. A frame can arrive
+      // late (a busy machine) but never before it was painted, so the offset
+      // between the two clocks is the largest one seen (the least delay); a
+      // frame without a stamp keeps its arrival time.
+      const arrival = Date.now() / 1000 - (t0Wall ?? Date.now() / 1000);
+      const meta = Number(f.metadata?.timestamp);
+      let t = arrival;
+      if (Number.isFinite(meta)) {
+        if (clockBase == null || meta - clockBase > arrival) clockBase = meta - arrival;
+        t = meta - clockBase;
+      }
+      const last = frames.length ? frames[frames.length - 1].t : 0;
       const file = join(framesDir, `f${String(frames.length).padStart(6, '0')}.jpg`);
       writeFileSync(file, Buffer.from(f.data, 'base64'));
-      frames.push({ file, t: Math.max(0, t) });
+      frames.push({ file, t: Math.max(0, last, t) });
       cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
     });
   }
@@ -167,7 +195,8 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
   const stopFrames = async () => {
     if (cdp) await cdp.send('Page.stopScreencast').catch(() => {});
   };
-  return { browser, context, page, blocked, consoleErrors, frames, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0) };
+  // `at(ms)`: a wall-clock moment (Date.now) on the take's clock
+  return { browser, context, page, blocked, consoleErrors, frames, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0), at: (ms) => (t0Wall ? ms / 1000 - t0Wall : 0) };
 }
 
 export async function settle(page, ms = 600) {
@@ -214,9 +243,11 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
     await page.goto(new URL('/', baseUrl).toString(), { waitUntil: 'domcontentloaded' });
     await settle(page, 1500);
     // the opening animation plays first (longer on a slow machine): wait for
-    // the welcome screen or the sign-in form, whichever comes
-    const already = page.getByText(lang === 'fr' ? 'J’ai déjà un compte' : 'I already have an account').first();
-    const input = page.locator('input').first();
+    // the welcome screen or the sign-in form, whichever comes. Before anyone
+    // signs in the app is in English (it takes the account's language after),
+    // so both languages are accepted here.
+    const already = page.getByText(ALREADY).filter({ visible: true }).first();
+    const input = page.locator('input').filter({ visible: true }).first();
     await Promise.race([already.waitFor({ state: 'visible', timeout: 30000 }), input.waitFor({ state: 'visible', timeout: 30000 })]).catch(() => {});
     if (await already.isVisible().catch(() => false)) await already.click();
     try {
@@ -224,9 +255,9 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
     } catch {
       throw await failure(page, consoleErrors, 'The sign-in form did not appear.', shotDir);
     }
-    await page.locator('input[type="email"], input').first().fill(acc.identifier);
-    await page.locator('input[type="password"]').first().fill(acc.password);
-    await page.getByText(lang === 'fr' ? 'Se connecter' : 'Log in', { exact: true }).last().click();
+    await page.locator('input[type="email"], input').filter({ visible: true }).first().fill(acc.identifier);
+    await page.locator('input[type="password"]').filter({ visible: true }).first().fill(acc.password);
+    await page.getByText(/^(Log in|Se connecter)$/).filter({ visible: true }).last().click();
     await settle(page, 2500);
     return null;
   }
@@ -258,7 +289,11 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
         await page.keyboard.press('Enter');
       }
     }
-    await settle(page, fast ? 300 : 700);
+    // Not while filming: waiting for the network to go quiet can take seconds
+    // (the app keeps talking to the API), and those seconds end up on screen.
+    // Loading moments are cut from the clip afterwards instead.
+    if (fast) await settle(page, 300);
+    else await sleep(650);
   } else if (op.op === 'type') {
     await loc.click({ timeout: 4000 }).catch(() => {});
     const value = inLang(op.value, lang);
