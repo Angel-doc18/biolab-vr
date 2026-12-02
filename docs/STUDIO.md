@@ -177,7 +177,32 @@ disk; a job over 3 hours fails; at most one automatic job per 20 hours and
 never a commercial; only the newest finished commercial per language is
 kept; everything else is deleted after 7 days.
 
-**Voices.** Piper (MIT). English: `en_GB-cori-high` (recordings in the public
+**Voice (clearer since 2026-12-02).** The narration uses the app's own Kokoro
+voice server (Apache 2.0 voices: British male in English, SIWIS in French),
+which joins the Studio's internal network; the Studio still has no internet,
+and the server's voice key goes to the runner without ever being printed.
+Piper remains the fallback. Every line goes through a clarity chain (low cut,
+less boom, more presence, de-esser, gentle compression) and the music sits
+lower and ducks about 15 dB under the voice.
+
+**Feature library and requests in plain words.** `topics/library.js` holds
+every benefit with the clip that proves it (lessons, sequence and end-of-term
+tests, practice papers, the board, progress, English or French, teachers,
+parents). The standard commercial uses five, the full commercial all eight.
+In the Studio tab an owner can describe a video ("for parents: following a
+child's revision", 30 s to 3 min): the API's AI picks benefits from the
+library only (the runner matches the words itself when no AI answers), so a
+request can change the focus and the length, never invent a claim.
+Tutorials follow a real flow of the app (today: creating an account).
+
+**The full commercial on the website.** `commercial-full` (about 100 s, both
+languages, both formats) is kept for good. `server/publish-film.sh` copies
+the YouTube version, its thumbnail and captions to `/var/www/klass8/media`
+(outside the site folder, so site updates keep them), serves `/media/`, and
+rebuilds the site on the server; the home page shows it in a 16:9 player
+with an English/French switch.
+
+**Voices (Piper fallback).** Piper (MIT). English: `en_GB-cori-high` (recordings in the public
 domain). French: `fr_FR-siwis-medium` (SIWIS database, CC BY 4.0: credited in
 the notes of every French video). `en_US-lessac` is not used (research-only
 licence).
@@ -189,6 +214,19 @@ licence).
 - Logs: `/opt/klass8-studio/out/<job>.log`; failures keep a screenshot in `/opt/klass8-studio/work/<job>/`.
 - Tests: `cd studio && npm test` (also on every pull request).
 
-## 7. Status
+## 7. Status (2026-12-02)
 
-See the end of this file, updated after each production run.
+- On the server and working: demo school, recording, Kokoro voice, stage
+  render (0.19 to 0.30 s per frame), sound, both formats, thumbnails,
+  captions, notes, contact sheets, the queue, the Studio tab (CEO, CTO and
+  allowed admins), owner notices and emails, retention and kept videos.
+- Made: the English commercial (about 70 s; 28 minutes to make both
+  formats), the French tutorial; the French commercial, the English
+  tutorial and the full commercial in both languages are queued.
+- Fixed on the way: French takes signing in through the English welcome,
+  the frame clock, spinners and loading pages in footage (cut out), taps
+  waiting for network silence, a demo reset that killed the new API.
+- Not built: a GitHub Actions workflow to operate the server (it needs an SSH
+  key stored on GitHub, which needs the owner's approval).
+- Imperfect: the TikTok phone is about a third of the width (the safe zones
+  leave room for little else); tutorials cover one flow so far.
