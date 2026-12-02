@@ -6,9 +6,9 @@
 // Each sentence is cached by its text and voice, so nothing is spoken twice.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { duration } from './ff.js';
+import { duration, run } from './ff.js';
 
 export const VOICES = { en: 'en_GB-cori-high', fr: 'fr_FR-siwis-medium' };
 const CACHE = process.env.STUDIO_CACHE || join(process.cwd(), '.cache');
@@ -33,22 +33,68 @@ export function speakable(text, lang) {
 // text reaches Piper the same way on every system's console.
 const asciiJson = (obj) => JSON.stringify(obj).replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-export async function speak(text, lang, { kind = 'tutorial', dir = join(CACHE, 'speech') } = {}) {
+// The clearer voice: the app's own Kokoro server (natural, Apache 2.0; British
+// male in English, SIWIS in French), reached on the Studio's internal network.
+// Piper stays as the fallback. Either way the voice goes through a clarity
+// chain: low cut, a little less boom, more presence, a soft de-esser and
+// gentle compression, so every word reads over the music.
+const KOKORO_URL = process.env.STUDIO_VOICE_URL || '';
+const KOKORO_KEY = process.env.STUDIO_VOICE_KEY || '';
+const KOKORO_SPEED = { tutorial: 0.95, commercial: 1.0 };
+const CLARITY = 'highpass=f=75,equalizer=f=230:t=q:w=1.0:g=-2.5,equalizer=f=3300:t=q:w=1.2:g=3.5,equalizer=f=9000:t=q:w=1.5:g=1.5,deesser=i=0.35,acompressor=threshold=-21dB:ratio=3:attack=4:release=90:makeup=2.5,aresample=44100';
+export const engine = () => (KOKORO_URL && KOKORO_KEY ? 'kokoro' : 'piper');
+
+async function kokoro(text, lang, kind) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 150_000);
+  try {
+    const r = await fetch(`${KOKORO_URL.replace(/\/+$/, '')}/tts`, {
+      method: 'POST',
+      signal: ctrl.signal,
+      // low priority: people using the app are served first
+      headers: { 'x-voice-key': KOKORO_KEY, 'x-voice-priority': 'low', 'content-type': 'application/json' },
+      body: JSON.stringify({ text, lang, speed: KOKORO_SPEED[kind] || 1 }),
+    });
+    if (!r.ok) throw new Error(`voice server ${r.status}`);
+    return Buffer.from(await r.arrayBuffer());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function piper(said, lang, kind, out) {
   const voice = VOICES[lang] || VOICES.en;
+  await new Promise((resolve, reject) => {
+    // run from Piper's folder: it finds its pronunciation data (espeak-ng-data) there
+    const p = spawn(PIPER, ['-m', join(VOICE_DIR, `${voice}.onnx`), '--json-input', '--length_scale', String(PACE[kind] || 1), '--sentence_silence', '0.3'], { stdio: ['pipe', 'ignore', 'pipe'], cwd: dirname(PIPER) });
+    let err = '';
+    p.stderr.on('data', (d) => (err = (err + d).slice(-2000)));
+    p.on('error', reject);
+    p.on('close', (code) => (code === 0 && existsSync(out) ? resolve() : reject(new Error(`Piper failed (${code}): ${err.split('\n').filter(Boolean).slice(-2).join(' | ')}`))));
+    p.stdin.end(`${asciiJson({ text: said, output_file: out })}\n`);
+  });
+}
+
+export async function speak(text, lang, { kind = 'tutorial', dir = join(CACHE, 'speech') } = {}) {
   const said = speakable(text, lang);
   mkdirSync(dir, { recursive: true });
-  const key = createHash('sha1').update(`${voice}|${PACE[kind]}|${said}`).digest('hex').slice(0, 16);
+  const how = engine();
+  const key = createHash('sha1').update(`${how}|${VOICES[lang]}|${kind}|${said}`).digest('hex').slice(0, 16);
   const file = join(dir, `${key}.wav`);
   if (!existsSync(file)) {
-    await new Promise((resolve, reject) => {
-      // run from Piper's folder: it finds its pronunciation data (espeak-ng-data) there
-      const p = spawn(PIPER, ['-m', join(VOICE_DIR, `${voice}.onnx`), '--json-input', '--length_scale', String(PACE[kind] || 1), '--sentence_silence', '0.3'], { stdio: ['pipe', 'ignore', 'pipe'], cwd: dirname(PIPER) });
-      let err = '';
-      p.stderr.on('data', (d) => (err = (err + d).slice(-2000)));
-      p.on('error', reject);
-      p.on('close', (code) => (code === 0 && existsSync(file) ? resolve() : reject(new Error(`Piper failed (${code}): ${err.split('\n').filter(Boolean).slice(-2).join(' | ')}`))));
-      p.stdin.end(`${asciiJson({ text: said, output_file: file })}\n`);
-    });
+    const raw = join(dir, `${key}.raw`);
+    let made = false;
+    if (how === 'kokoro') {
+      try {
+        writeFileSync(raw, await kokoro(said, lang, kind));
+        made = true;
+      } catch (e) {
+        console.error(`kokoro voice unavailable (${e.message}); using Piper`);
+      }
+    }
+    if (!made) await piper(said, lang, kind, raw);
+    await run(['-i', raw, '-af', CLARITY, '-ac', '1', file]);
+    rmSync(raw, { force: true });
   }
   return { file, duration: await duration(file), text: String(text).trim() };
 }
