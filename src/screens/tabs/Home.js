@@ -89,7 +89,7 @@ function StudentHome({ navigation }) {
     >
       <V c="gap-space-lg pb-space-xl">
         <V c="pt-space-md gap-1">
-          <T c="font-headline-lg text-headline-lg text-on-surface tracking-tight" numberOfLines={1}>
+          <T c="font-headline-lg text-headline-lg text-on-surface tracking-tight" numberOfLines={2}>
             {greeting(L)}, {firstName(user?.name)}
           </T>
           <T c="font-body-md text-body-md text-on-surface-variant" numberOfLines={1}>

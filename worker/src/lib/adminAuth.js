@@ -29,6 +29,14 @@ export function adminLogin(raw) {
 
 // What each kind of admin is called, and what they may do. The founder (ceo)
 // and the CTO run everything; the CTO also has the system tools.
+// Admins an owner allowed into the Video Studio (settings key studio_grants).
+const studioGranted = (id) => {
+  try {
+    return JSON.parse(setting('studio_grants') || '[]').includes(id);
+  } catch {
+    return false;
+  }
+};
 export const ROLE_TITLES = { ceo: 'Founder and CEO', cto: 'Co-founder and CTO', admin: 'Admin' };
 export const publicAdmin = (a) => ({
   id: a.id,
@@ -36,7 +44,7 @@ export const publicAdmin = (a) => ({
   login: a.login,
   role: a.role || 'admin',
   title: a.title || ROLE_TITLES[a.role] || 'Admin',
-  can: { system: a.role === 'cto' || a.id === null, owner: a.role === 'ceo' || a.role === 'cto' || a.id === null },
+  can: { system: a.role === 'cto' || a.id === null, owner: a.role === 'ceo' || a.role === 'cto' || a.id === null, studio: a.role === 'ceo' || a.role === 'cto' || a.id === null || studioGranted(a.id) },
 });
 
 async function issue(env, admin) {

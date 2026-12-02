@@ -25,9 +25,11 @@ case "${1:-}" in
         cd /opt/klass8-api/build && docker build -q -t klass8-api . >/dev/null
         docker network inspect klass8 >/dev/null 2>&1 || docker network create klass8 >/dev/null
         docker rm -f klass8-api >/dev/null 2>&1 || true
+        mkdir -p /opt/klass8-studio/queue /opt/klass8-studio/out
         docker run -d --name klass8-api --restart unless-stopped --network klass8 --cpus 1 --memory 512m \
           --env-file /opt/klass8-api/build/server/settings.env --env-file /opt/klass8-api/.env \
-          -p 127.0.0.1:8787:8787 -v /opt/klass8-api/data:/data klass8-api >/dev/null
+          -p 127.0.0.1:8787:8787 -v /opt/klass8-api/data:/data \
+          -v /opt/klass8-studio/queue:/studio/queue -v /opt/klass8-studio/out:/studio/out:ro -e STUDIO_QUEUE=/studio/queue -e STUDIO_OUT=/studio/out klass8-api >/dev/null
         for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/v1/health && exit 0; sleep 1; done
         docker logs --tail 30 klass8-api; exit 1'
     ;;

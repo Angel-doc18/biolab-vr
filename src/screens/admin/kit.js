@@ -242,7 +242,7 @@ export function Sheet({ visible, onClose, icon = 'help', danger, title, text, ac
 export function useAdminCan() {
   const a = currentAdmin();
   const role = a?.role || 'admin';
-  return { role, owner: role === 'ceo' || role === 'cto', system: role === 'cto', admin: a };
+  return { role, owner: role === 'ceo' || role === 'cto', system: role === 'cto', studio: role === 'ceo' || role === 'cto' || Boolean(a?.can?.studio), admin: a };
 }
 
 export const money = (n) => `${Math.round(Number(n) || 0).toLocaleString('en-US')} FCFA`;

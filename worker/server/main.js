@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import worker from '../src/index.js';
 import { autoRenewFromEarnings, reconcilePayments } from '../src/routes/billing.js';
 import { tick } from '../src/lib/monitor.js';
+import { studioWatch } from '../src/routes/studio.js';
 import { D1 } from './d1.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -22,6 +23,9 @@ const DATA = process.env.DATA_DIR || '/data';
 const PORT = Number(process.env.PORT || 8787);
 const MAX_BODY = 7 * 1024 * 1024; // the largest request is a photo of an answer (6 MB)
 const BACKUPS_KEPT = 14;
+// The Video Studio's demo copy (studio/demo/server.mjs): no timers, no backups,
+// no payment checks, no limits; it only ever holds the seeded demo school.
+const DEMO = process.env.DEMO_MODE === '1';
 
 fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
 const DB = new D1(path.join(DATA, 'klass8.db'));
@@ -91,11 +95,11 @@ const env = {
   },
   DB,
   ASSETS,
-  AUTH_LIMITER: limiter(10, 60),
-  OTP_LIMITER: limiter(2, 60),
-  AI_LIMITER: limiter(8, 60),
-  WRITE_LIMITER: limiter(20, 60),
-  VOICE_LIMITER: limiter(40, 60),
+  AUTH_LIMITER: DEMO ? limiter(1e6, 60) : limiter(10, 60),
+  OTP_LIMITER: DEMO ? limiter(1e6, 60) : limiter(2, 60),
+  AI_LIMITER: DEMO ? limiter(1e6, 60) : limiter(8, 60),
+  WRITE_LIMITER: DEMO ? limiter(1e6, 60) : limiter(20, 60),
+  VOICE_LIMITER: DEMO ? limiter(1e6, 60) : limiter(40, 60),
 };
 const ctx = { waitUntil: (p) => Promise.resolve(p).catch((e) => console.error('background', e?.stack || e)), passThroughOnException() {} };
 
@@ -155,17 +159,21 @@ function daily(hh, mm, name, fn) {
     daily(hh, mm, name, fn);
   }, next - Date.now());
 }
-daily(17, 0, 'scheduled', () => worker.scheduled({ cron: '0 17 * * *', scheduledTime: Date.now() }, env, ctx));
-daily(2, 30, 'backup', backup);
-// Fapshi sends each payment's webhook only once: open payments are checked
-// every 3 minutes as well, so a missed webhook never leaves a paid pass shut.
-setInterval(() => reconcilePayments(env).catch((e) => console.error('reconcile', e?.message)), 3 * 60_000);
-// Anyone whose time runs out and who has partner earnings is renewed from them.
-setInterval(() => autoRenewFromEarnings(env).catch((e) => console.error('autorenew', e?.message)), 15 * 60_000);
-// The system watch: traffic, speed, errors, the machine and security, once a minute.
-setInterval(() => tick(env, DATA).catch((e) => console.error('monitor', e?.message)), 60_000);
+if (!DEMO) {
+  daily(17, 0, 'scheduled', () => worker.scheduled({ cron: '0 17 * * *', scheduledTime: Date.now() }, env, ctx));
+  daily(2, 30, 'backup', backup);
+  // Fapshi sends each payment's webhook only once: open payments are checked
+  // every 3 minutes as well, so a missed webhook never leaves a paid pass shut.
+  setInterval(() => reconcilePayments(env).catch((e) => console.error('reconcile', e?.message)), 3 * 60_000);
+  // Anyone whose time runs out and who has partner earnings is renewed from them.
+  setInterval(() => autoRenewFromEarnings(env).catch((e) => console.error('autorenew', e?.message)), 15 * 60_000);
+  // The system watch: traffic, speed, errors, the machine and security, once a minute.
+  setInterval(() => tick(env, DATA).catch((e) => console.error('monitor', e?.message)), 60_000);
+  // the Video Studio: tell the owners when a video is ready
+  setInterval(() => studioWatch(env).catch((e) => console.error('studio', e?.message)), 2 * 60_000);
+}
 
-server.listen(PORT, () => console.log(`Klass8 API on port ${PORT}, data in ${DATA}`));
+server.listen(PORT, () => console.log(`Klass8 API${DEMO ? ' (demo)' : ''} on port ${PORT}, data in ${DATA}`));
 const stop = () => server.close(() => process.exit(0));
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
