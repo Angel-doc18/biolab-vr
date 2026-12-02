@@ -289,7 +289,11 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
         await page.keyboard.press('Enter');
       }
     }
-    await settle(page, fast ? 300 : 700);
+    // Not while filming: waiting for the network to go quiet can take seconds
+    // (the app keeps talking to the API), and those seconds end up on screen.
+    // Loading moments are cut from the clip afterwards instead.
+    if (fast) await settle(page, 300);
+    else await sleep(650);
   } else if (op.op === 'type') {
     await loc.click({ timeout: 4000 }).catch(() => {});
     const value = inLang(op.value, lang);
