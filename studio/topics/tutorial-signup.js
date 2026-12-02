@@ -26,8 +26,8 @@ export default {
       ops: [
         { op: 'type', target: { placeholder: t('As written on your school register', 'Comme sur le registre de l’école') }, value: name },
         { op: 'type', target: { placeholder: t('6XX XX XX XX', '6XX XX XX XX') }, value: phone },
-        { op: 'type', target: { placeholder: t('name@gmail.com', 'name@gmail.com') }, value: email },
-        { op: 'type', target: { css: 'input[type="password"]', last: true }, value: 'Klass8-demo-2026', secret: true },
+        { op: 'type', target: { placeholder: t('name@gmail.com', 'name@gmail.com') }, value: email, quick: true },
+        { op: 'type', target: { css: 'input[type="password"]', last: true }, value: 'Klass8-demo-2026', quick: true },
         { op: 'tap', target: { css: '[role="checkbox"]', last: true } },
         { op: 'wait', ms: 400 },
         { op: 'tap', target: { text: t('Create account', 'Créer le compte'), exact: true } },

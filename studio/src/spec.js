@@ -29,43 +29,63 @@ const targetOk = (t) => t && typeof t === 'object' && (localized(t.text) || loca
 export const stepsOf = (topic) => (topic.kind === 'commercial' ? topic.beats || [] : topic.chapters || []).flatMap((g) => g.steps || []);
 
 // Returns a list of problems (empty when the topic is valid).
+// Checks one op (returns problems).
+function opProblems(o, it) {
+  const out = [];
+  if (!OPS.includes(o?.op)) return [`${it}: unknown op ${o?.op}`];
+  if (['tap', 'type', 'expect'].includes(o.op) && !targetOk(o.target)) out.push(`${it}: target`);
+  if (o.op === 'type' && !localized(o.value)) out.push(`${it}: value`);
+  if (o.op === 'scroll' && !Number.isFinite(o.by)) out.push(`${it}: by`);
+  if (o.op === 'wait' && !(o.ms >= 0 && o.ms <= 15000)) out.push(`${it}: ms 0 to 15000`);
+  if (o.op === 'login' && !['student', 'teacher', 'parent'].includes(o.account)) out.push(`${it}: account`);
+  if (o.op === 'goto' && !/^\//.test(o.path || '')) out.push(`${it}: path starts with /`);
+  return out;
+}
+
+// Returns a list of problems (empty when the topic is valid). A topic is
+// clips (short films of the app) plus the scenes that use them:
+//   commercial: hook (lines), reveal, features (3 to 7), roles, cta, thumb
+//   tutorial:   intro, steps (one clip each), cta, thumb
 export function validate(topic) {
   const out = [];
   if (!topic || typeof topic !== 'object') return ['not a topic'];
   if (!/^[a-z0-9-]{3,40}$/.test(topic.id || '')) out.push('id: 3 to 40 of a-z, 0-9, -');
   if (!['tutorial', 'commercial'].includes(topic.kind)) out.push('kind: tutorial or commercial');
   if (!localized(topic.title)) out.push('title: en and fr');
-  if (topic.account != null && !['student', 'teacher', 'parent'].includes(topic.account)) out.push('account: student, teacher, parent or null');
-  const groups = topic.kind === 'commercial' ? topic.beats : topic.chapters;
-  if (!Array.isArray(groups) || !groups.length) out.push(topic.kind === 'commercial' ? 'beats: at least one' : 'chapters: at least one');
-  if (topic.kind === 'commercial') {
-    if (!localized(topic.hook)) out.push('hook: en and fr');
-    if (!localized(topic.cta)) out.push('cta: en and fr');
-    if (Array.isArray(groups) && (groups.length < 3 || groups.length > 7)) out.push('beats: 3 to 7');
-  }
-  (groups || []).forEach((g, gi) => {
-    const where = `${topic.kind === 'commercial' ? 'beat' : 'chapter'} ${gi + 1}`;
-    if (topic.kind === 'commercial') {
-      if (!localized(g.problem)) out.push(`${where}: problem en and fr`);
-      if (!localized(g.answer)) out.push(`${where}: answer en and fr`);
-    } else if (!localized(g.title)) out.push(`${where}: title en and fr`);
-    if (!Array.isArray(g.steps) || !g.steps.length) out.push(`${where}: steps`);
-    (g.steps || []).forEach((s, si) => {
-      const at = `${where} step ${si + 1}`;
-      if (!localized(s.say)) out.push(`${at}: say en and fr`);
-      if (!Array.isArray(s.ops)) out.push(`${at}: ops`);
-      (s.ops || []).forEach((o, oi) => {
-        const it = `${at} op ${oi + 1}`;
-        if (!OPS.includes(o?.op)) return out.push(`${it}: unknown op ${o?.op}`);
-        if (['tap', 'type', 'expect'].includes(o.op) && !targetOk(o.target)) out.push(`${it}: target`);
-        if (o.op === 'type' && !localized(o.value)) out.push(`${it}: value`);
-        if (o.op === 'scroll' && !Number.isFinite(o.by)) out.push(`${it}: by`);
-        if (o.op === 'wait' && !(o.ms >= 0 && o.ms <= 15000)) out.push(`${it}: ms 0 to 15000`);
-        if (o.op === 'login' && !['student', 'teacher', 'parent'].includes(o.account)) out.push(`${it}: account`);
-        if (o.op === 'goto' && !/^\//.test(o.path || '')) out.push(`${it}: path starts with /`);
-      });
-    });
+  if (!localized(topic.summary)) out.push('summary: en and fr');
+  const clips = topic.clips && typeof topic.clips === 'object' ? topic.clips : {};
+  if (!Object.keys(clips).length) out.push('clips: at least one');
+  Object.entries(clips).forEach(([id, c], ci) => {
+    if (c.account != null && !['student', 'teacher', 'parent'].includes(c.account)) out.push(`clip ${id}: account`);
+    if (ci === 0 && c.continue) out.push(`clip ${id}: the first clip cannot continue another`);
+    if (!Array.isArray(c.ops) || !c.ops.length) out.push(`clip ${id}: ops`);
+    [...(c.setup || []), ...(c.ops || [])].forEach((o, oi) => out.push(...opProblems(o, `clip ${id} op ${oi + 1}`)));
   });
+  const clipOk = (id, where) => (clips[id] ? null : out.push(`${where}: no clip ${id}`));
+  if (!topic.cta || !localized(topic.cta.headline) || !localized(topic.cta.say) || !/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/.test(topic.cta.url || '')) out.push('cta: headline, say (en and fr) and url');
+  if (!topic.thumb || !localized(topic.thumb.title)) out.push('thumb: title en and fr');
+  if (topic.kind === 'commercial') {
+    if (!Array.isArray(topic.hook) || topic.hook.length < 1 || topic.hook.length > 4) out.push('hook: 1 to 4 lines');
+    (topic.hook || []).forEach((l, i) => !localized(l.text) && out.push(`hook ${i + 1}: text en and fr`));
+    if (!topic.reveal || !localized(topic.reveal.say)) out.push('reveal: say en and fr');
+    else clipOk(topic.reveal.clip, 'reveal');
+    if (!Array.isArray(topic.features) || topic.features.length < 3 || topic.features.length > 7) out.push('features: 3 to 7');
+    (topic.features || []).forEach((f, i) => {
+      const w = `feature ${i + 1}`;
+      for (const k of ['problem', 'headline', 'say']) if (!localized(f[k])) out.push(`${w}: ${k} en and fr`);
+      clipOk(f.clip, w);
+      if (!Array.isArray(f.chips) || f.chips.length < 1 || f.chips.length > 3) out.push(`${w}: 1 to 3 chips`);
+      (f.chips || []).forEach((c, k) => !localized(c.text) && out.push(`${w} chip ${k + 1}: text en and fr`));
+    });
+    if (!topic.roles || !localized(topic.roles.headline) || !localized(topic.roles.say) || !Array.isArray(topic.roles.chips)) out.push('roles: headline, say, chips');
+  } else {
+    if (!topic.intro || !localized(topic.intro.say)) out.push('intro: say en and fr');
+    if (!Array.isArray(topic.steps) || !topic.steps.length) out.push('steps: at least one');
+    (topic.steps || []).forEach((st, i) => {
+      if (!localized(st.title) || !localized(st.say)) out.push(`step ${i + 1}: title and say en and fr`);
+      clipOk(st.clip, `step ${i + 1}`);
+    });
+  }
   return out;
 }
 

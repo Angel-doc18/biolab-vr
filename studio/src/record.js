@@ -78,19 +78,21 @@ const OVERLAY = () => {
 };
 
 // ---------- finding things on the phone screen ----------
-// Language-aware locators, never pixel positions. `.first()` because a text
-// can match more than one node.
+// Language-aware locators, never pixel positions. Only visible matches count:
+// the app keeps earlier screens of a flow in the page (hidden), so the same
+// text (Continue) can sit on several of them.
 export function locate(page, target, lang) {
-  if (target.testId) return page.getByTestId(target.testId).first();
+  const pick = (l) => (target.last ? l.filter({ visible: true }).last() : l.filter({ visible: true }).first());
+  if (target.testId) return pick(page.getByTestId(target.testId));
   if (target.anyText) {
     const alts = target.anyText.map((x) => inLang(x, lang).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    return page.getByText(new RegExp(`^(${alts.join('|')})$`)).first();
+    return pick(page.getByText(new RegExp(`^(${alts.join('|')})$`)));
   }
-  if (target.css) return target.last ? page.locator(target.css).last() : page.locator(target.css).first();
-  if (target.role) return page.getByRole(target.role, { name: inLang(target.name, lang) }).first();
-  if (target.label) return page.locator(`[aria-label="${inLang(target.label, lang).replace(/"/g, '\\"')}"]`).first();
-  if (target.placeholder) return page.getByPlaceholder(inLang(target.placeholder, lang)).first();
-  return page.getByText(inLang(target.text, lang), { exact: Boolean(target.exact) }).first();
+  if (target.css) return pick(page.locator(target.css));
+  if (target.role) return pick(page.getByRole(target.role, { name: inLang(target.name, lang) }));
+  if (target.label) return pick(page.locator(`[aria-label="${inLang(target.label, lang).replace(/"/g, '\\"')}"]`));
+  if (target.placeholder) return pick(page.getByPlaceholder(inLang(target.placeholder, lang)));
+  return pick(page.getByText(inLang(target.text, lang), { exact: Boolean(target.exact) }));
 }
 const describe = (t, lang) => JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, inLang(v, lang)])));
 
@@ -265,7 +267,7 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
       await loc.fill('');
       for (const ch of value) {
         await page.keyboard.type(ch);
-        await sleep(ch === ' ' ? jitter(90, 160) : jitter(55, 115));
+        await sleep(op.quick ? jitter(22, 45) : ch === ' ' ? jitter(90, 160) : jitter(55, 115));
       }
     }
     await pace(250, 450);

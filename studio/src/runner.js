@@ -59,7 +59,8 @@ function catalogue() {
 // made first, then the one made longest ago. Never a commercial.
 export function planDaily(all, topics, { now = Date.now(), lang = 'en' } = {}) {
   const today = new Date(now).toISOString().slice(0, 10);
-  if (all.some((j) => j.requestedBy === 'planner' && new Date(j.createdAt).toISOString().slice(0, 10) === today)) return null;
+  // the night window crosses midnight: "once a day" means none in the last 20 hours
+  if (all.some((j) => j.requestedBy === 'planner' && now - j.createdAt < 20 * 3600_000)) return null;
   const choices = Object.values(topics).filter((t) => t.kind !== 'commercial');
   if (!choices.length) return null;
   const last = (id) => Math.max(0, ...all.filter((j) => j.topic === id && j.status === 'ready').map((j) => j.finishedAt || 0));
