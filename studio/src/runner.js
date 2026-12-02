@@ -116,11 +116,13 @@ async function tick() {
   const say = (m) => appendFileSync(log, `${new Date().toISOString()} ${m}\n`);
   let state = { ...job, status: 'running', startedAt: Date.now(), stage: 'starting', progress: 0, note: null };
   writeJob(state);
+  // the complete film (about 5 minutes, two formats) may take longer than a commercial
+  const hours = job.topic === 'film' ? 6 : MAX_HOURS;
   const timer = setTimeout(() => {
-    say('over 3 hours: stopped');
-    writeJob({ ...state, status: 'failed', error: 'The video took more than 3 hours.', finishedAt: Date.now() });
+    say(`over ${hours} hours: stopped`);
+    writeJob({ ...state, status: 'failed', error: `The video took more than ${hours} hours.`, finishedAt: Date.now() });
     process.exit(1); // the container restarts clean
-  }, MAX_HOURS * 3600_000);
+  }, hours * 3600_000);
   try {
     // a video asked for in plain words carries its own selection of benefits
     const spec = job.spec && { ...job.spec, features: job.spec.features?.length ? job.spec.features : pickFeatures(job.spec.prompt, job.spec.duration) };
