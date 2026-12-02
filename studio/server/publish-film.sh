@@ -40,7 +40,8 @@ fi
 
 cd /opt/klass8-studio
 git -C repo fetch -q origin studio && git -C repo checkout -q -B studio origin/studio
-docker run --rm --cpus 1 --memory 1500m -v /opt/klass8-studio/repo:/src -w /src/website node:22 node build.js >/dev/null 2>&1
+# Node 24 (the API's image), as the site is built elsewhere
+docker run --rm --user 0 --entrypoint node --cpus 1 --memory 1500m -v /opt/klass8-studio/repo:/src -w /src/website klass8-api:latest build.js >/dev/null 2>&1
 test -f repo/website/dist/index.html
 grep -q film-video repo/website/dist/index.html
 rm -rf /var/www/klass8/site.new && cp -r repo/website/dist /var/www/klass8/site.new && chmod -R a+rX /var/www/klass8/site.new
