@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { demoAccounts } from './accounts.js';
 import { makeVideo } from './commercial.js';
 import { TOPICS } from '../topics/index.js';
+import { compose } from '../topics/library.js';
+import { validate } from './spec.js';
 
 const QUEUE = process.env.STUDIO_QUEUE || '/queue';
 const OUT = process.env.STUDIO_OUT || '/out';
@@ -76,10 +78,12 @@ function tidy() {
   const all = jobs();
   const ready = all.filter((j) => j.status === 'ready');
   const newest = {};
-  for (const j of ready.filter((x) => x.kind === 'commercial')) if (!newest[j.lang] || j.finishedAt > newest[j.lang].finishedAt) newest[j.lang] = j;
+  for (const j of ready.filter((x) => x.topic === 'commercial')) if (!newest[j.lang] || j.finishedAt > newest[j.lang].finishedAt) newest[j.lang] = j;
   for (const j of all) {
     const old = j.finishedAt && Date.now() - j.finishedAt > KEEP_DAYS * 86400_000;
-    const superseded = j.status === 'ready' && j.kind === 'commercial' && newest[j.lang] && newest[j.lang].id !== j.id;
+    // kept videos (the website's full commercial, or any an owner kept) stay for good
+    if (j.keep) continue;
+    const superseded = j.status === 'ready' && j.kind === 'commercial' && j.topic === 'commercial' && newest[j.lang] && newest[j.lang].id !== j.id;
     if ((old || superseded) && existsSync(join(OUT, j.id))) {
       rmSync(join(OUT, j.id), { recursive: true, force: true });
       writeJob({ ...j, status: j.status === 'ready' ? 'deleted' : j.status, files: {}, deletedAt: Date.now(), note: superseded ? 'replaced by a newer commercial' : 'older than 7 days' });
@@ -116,8 +120,11 @@ async function tick() {
     process.exit(1); // the container restarts clean
   }, MAX_HOURS * 3600_000);
   try {
-    const topic = TOPICS[job.topic];
+    // a video asked for in plain words carries its own selection of benefits
+    const topic = job.spec ? compose({ ...job.spec, id: job.spec.id || 'commercial-custom' }) : TOPICS[job.topic];
     if (!topic) throw new Error(`No topic ${job.topic}.`);
+    const problems = validate(topic);
+    if (problems.length) throw new Error(`This video cannot be made: ${problems.slice(0, 3).join('; ')}`);
     say(`start ${job.kind} ${job.topic} ${job.lang}`);
     await resetDemo();
     const work = join(WORK, job.id);

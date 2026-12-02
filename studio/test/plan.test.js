@@ -99,3 +99,19 @@ test('loading moments are cut out of a clip', async () => {
   assert.equal(s2.frames[0].t, 0);
   assert.equal(s2.frames.length, 1 + 0);
 });
+
+test('the full commercial and asked-for commercials come from the library', async () => {
+  const { compose, pickFeatures, ORDER } = await import('../topics/library.js');
+  const { validate } = await import('../src/spec.js');
+  const full = (await import('../topics/commercial-full.js')).default;
+  assert.deepEqual(validate(full), []);
+  assert.equal(full.features.length, ORDER.length);
+  const voice = { hook: full.hook.map((l) => said(l.text.en)), reveal: said(full.reveal.say.en), features: full.features.map((f) => said(f.say.en)), roles: said(full.roles.say.en), cta: said(full.cta.say.en) };
+  const { total } = buildPlan({ topic: full, lang: 'en', fmt: 'youtube', voice, clips: fakeClips(full) });
+  assert.ok(total > 85 && total < 150, `full ${total} s`);
+  // "focus on teachers and parents, 45 seconds": both asked-for features first
+  const ids = pickFeatures('A video for teachers and parents', 45);
+  assert.deepEqual(ids.slice(0, 2).sort(), ['parent', 'teacher']);
+  assert.ok(ids.length >= 2 && ids.length <= 3);
+  assert.deepEqual(validate(compose({ id: 'commercial-custom', features: ids })), []);
+});

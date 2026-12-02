@@ -19,7 +19,7 @@ test('every topic is valid', () => {
 });
 
 test('a broken topic is refused', () => {
-  const bad = { ...TOPICS.commercial, features: TOPICS.commercial.features.slice(0, 2), cta: { headline: { en: 'x' } } };
+  const bad = { ...TOPICS.commercial, features: TOPICS.commercial.features.slice(0, 1), cta: { headline: { en: 'x' } } };
   const p = validate(bad);
   assert.ok(p.some((x) => x.startsWith('features')));
   assert.ok(p.some((x) => x.startsWith('cta')));
