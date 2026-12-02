@@ -176,7 +176,7 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
       await sleep(300);
       const spans = busySpans(await samples(), 0.05);
       const cutTotal = spans.reduce((a, [x, y]) => a + (y - x), 0);
-      const t1 = Math.min(s.now(), t0 + (topic.kind === 'tutorial' ? 30 : MAX_CLIP) + cutTotal);
+      const t1 = Math.min(s.now(), t0 + (clip.max ?? (topic.kind === 'tutorial' ? 30 : MAX_CLIP)) + cutTotal);
       const sq = squeeze(cutFrames(s.frames, t0, t1), spans, focus.map((f) => f.t));
       sq.times.forEach((t, i) => (focus[i].t = t));
       const frames = sq.frames;

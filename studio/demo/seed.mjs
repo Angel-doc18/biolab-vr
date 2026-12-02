@@ -335,6 +335,14 @@ await block('practice papers', async () => {
   execFileSync(process.execPath, [join(WORKER, 'tools', 'load-practice.mjs'), practiceFile, join(dataDir, 'klass8.db')], { stdio: 'pipe' });
 });
 
+await block('AI answers', async () => {
+  // real AI answers to the questions and diagrams the films use (see worker/tools/ai-fill.mjs)
+  const f = join(dirname(appdataFile), 'ai-fixtures.json');
+  if (!existsSync(f)) return;
+  const add = DB.sqlite.prepare('INSERT OR REPLACE INTO ai_explanations (key, kind, body, created_at) VALUES (?, ?, ?, ?)');
+  for (const a of JSON.parse(readFileSync(f, 'utf8'))) add.run(a.key, a.kind, JSON.stringify(a.body), NOW);
+});
+
 DB.sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)');
 const accounts = Object.fromEntries(Object.entries(people).filter(([k]) => /^(student|teacher|parent)(_fr)?$/.test(k)).map(([k, p]) => [k, { identifier: emailOf(k), password: DEMO_PASSWORD, name: p.name, lang: p.lang }]));
 console.log(JSON.stringify({ ok: problems.length === 0, problems, accounts: Object.keys(accounts), students: STUDENTS.length }));

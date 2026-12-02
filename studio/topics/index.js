@@ -2,5 +2,6 @@
 import commercial from './commercial.js';
 import commercialFull from './commercial-full.js';
 import tutorialSignup from './tutorial-signup.js';
+import film from './film.js';
 
-export const TOPICS = { commercial, [commercialFull.id]: commercialFull, [tutorialSignup.id]: tutorialSignup };
+export const TOPICS = { commercial, [commercialFull.id]: commercialFull, [tutorialSignup.id]: tutorialSignup, [film.id]: film };

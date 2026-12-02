@@ -16,10 +16,13 @@ for pair in "en:$EN" "fr:$FR"; do
   l=${pair%%:*}
   j=${pair#*:}
   d=$OUT/$j
-  test -f $d/klass8-commercial-full-$l-youtube.mp4
-  cp $d/klass8-commercial-full-$l-youtube.mp4 $MEDIA/klass8-everything-$l.mp4.new && mv $MEDIA/klass8-everything-$l.mp4.new $MEDIA/klass8-everything-$l.mp4
-  cp $d/klass8-commercial-full-$l-youtube-thumbnail.jpg $MEDIA/klass8-everything-$l.jpg
-  docker run --rm -v $d:/in:ro -v $MEDIA:/out klass8-studio:latest ffmpeg -hide_banner -loglevel error -y -i /in/klass8-commercial-full-$l.srt /out/klass8-everything-$l.vtt
+  # the job's files (film or full commercial): klass8-<topic>-<lang>-youtube.mp4 ...
+  v=$(ls $d/klass8-*-$l-youtube.mp4 | head -1)
+  test -f "$v"
+  stem=${v%-youtube.mp4}
+  cp "$v" $MEDIA/klass8-everything-$l.mp4.new && mv $MEDIA/klass8-everything-$l.mp4.new $MEDIA/klass8-everything-$l.mp4
+  cp "$stem-youtube-thumbnail.jpg" $MEDIA/klass8-everything-$l.jpg
+  docker run --rm -v $d:/in:ro -v $MEDIA:/out klass8-studio:latest ffmpeg -hide_banner -loglevel error -y -i "/in/$(basename $stem).srt" /out/klass8-everything-$l.vtt
 done
 chmod -R a+rX $MEDIA
 echo "media: $(ls $MEDIA | tr '\n' ' ')"
