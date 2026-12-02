@@ -77,6 +77,22 @@ const OVERLAY = () => {
     const f = document.getElementById('k8-finger');
     if (f) f.style.opacity = '0';
   };
+  // Loading log: when a spinner (or busy region) appears on screen and when it
+  // goes, stamped with the wall clock as the DOM changes, so the moments can
+  // be cut from the footage even when the page is too busy to be asked.
+  window.__k8busy = [];
+  window.__k8busyOn = false;
+  window.__k8busyCheck = () => {
+    const on = [...document.querySelectorAll('[role="progressbar"], [aria-busy="true"]')].some((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+    });
+    if (on !== window.__k8busyOn) {
+      window.__k8busyOn = on;
+      window.__k8busy.push([Date.now(), on]);
+    }
+  };
+  new MutationObserver(() => window.__k8busyCheck()).observe(document, { subtree: true, childList: true });
 };
 
 // ---------- finding things on the phone screen ----------
@@ -153,14 +169,15 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
     cdp = await context.newCDPSession(page);
     cdp.on('Page.screencastFrame', async (f) => {
       // The browser stamps each frame on its own clock (smoother than the
-      // arrival time); it is mapped onto the take's clock, and re-anchored
-      // whenever the two drift apart (or a frame comes without a stamp), so
-      // no frame ever lands outside its clip.
+      // arrival time) and mapped onto the take's clock. A frame can arrive
+      // late (a busy machine) but never before it was painted, so the offset
+      // between the two clocks is the largest one seen (the least delay); a
+      // frame without a stamp keeps its arrival time.
       const arrival = Date.now() / 1000 - (t0Wall ?? Date.now() / 1000);
       const meta = Number(f.metadata?.timestamp);
       let t = arrival;
       if (Number.isFinite(meta)) {
-        if (clockBase == null || Math.abs(meta - clockBase - arrival) > 0.4) clockBase = meta - arrival;
+        if (clockBase == null || meta - clockBase > arrival) clockBase = meta - arrival;
         t = meta - clockBase;
       }
       const last = frames.length ? frames[frames.length - 1].t : 0;
@@ -178,7 +195,8 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
   const stopFrames = async () => {
     if (cdp) await cdp.send('Page.stopScreencast').catch(() => {});
   };
-  return { browser, context, page, blocked, consoleErrors, frames, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0) };
+  // `at(ms)`: a wall-clock moment (Date.now) on the take's clock
+  return { browser, context, page, blocked, consoleErrors, frames, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0), at: (ms) => (t0Wall ? ms / 1000 - t0Wall : 0) };
 }
 
 export async function settle(page, ms = 600) {

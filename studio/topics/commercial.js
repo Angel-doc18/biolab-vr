@@ -21,12 +21,13 @@ export default {
   clips: {
     home: {
       account: 'student',
-      setup: [],
+      // each clip starts on a loaded screen: setup waits for what it films
+      setup: [{ op: 'expect', target: { text: t('From your teacher', 'De votre enseignant') } }],
       ops: [{ op: 'wait', ms: 1400 }, { op: 'scroll', by: 340 }, { op: 'wait', ms: 1600 }, { op: 'scroll', by: 300 }, { op: 'wait', ms: 1800 }],
     },
     lesson: {
       account: 'student',
-      setup: [{ op: 'scroll', by: 240 }],
+      setup: [{ op: 'expect', target: { anyText: [t('Start lesson', 'Commencer la leçon'), t('Review lesson', 'Revoir la leçon')] } }, { op: 'scroll', by: 240 }],
       ops: [
         { op: 'wait', ms: 700 },
         // the home card offers the next lesson, or one to review, depending on the day
@@ -75,7 +76,7 @@ export default {
     },
     teacher: {
       account: 'teacher',
-      setup: [],
+      setup: [{ op: 'expect', target: { text: t('Form 5 Science A', 'Form 5 Sciences B'), exact: true } }],
       ops: [
         { op: 'wait', ms: 1000 },
         { op: 'tap', target: { text: t('Form 5 Science A', 'Form 5 Sciences B'), exact: true } },
@@ -88,7 +89,7 @@ export default {
     },
     parent: {
       account: 'parent',
-      setup: [],
+      setup: [{ op: 'expect', target: { text: t('Precious Tabi', 'Sandrine Mbarga'), exact: true } }],
       ops: [
         { op: 'wait', ms: 1100 },
         { op: 'tap', target: { text: t('Precious Tabi', 'Sandrine Mbarga'), exact: true } },

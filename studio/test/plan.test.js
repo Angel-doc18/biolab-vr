@@ -83,3 +83,19 @@ test('thumbnail plan uses the topic clips', () => {
   assert.equal(p.scenes[0].clipAt, 9.85, 'the end of the clip');
   assert.equal(p.scenes[0].title, tutorial.thumb.title.fr);
 });
+
+test('loading moments are cut out of a clip', async () => {
+  const { busySpans, squeeze } = await import('../src/clips.js');
+  const samples = [0, 0.12, 0.24, 0.36, 0.48, 0.6, 0.72, 0.84].map((t, i) => ({ t, b: i >= 2 && i <= 4 }));
+  const spans = busySpans(samples, 0);
+  assert.deepEqual(spans, [[0.24, 0.6]]);
+  const frames = [0, 0.1, 0.3, 0.5, 0.7, 0.9].map((t) => ({ t }));
+  const sq = squeeze(frames, spans, [0.8]);
+  assert.deepEqual(sq.frames.map((f) => Number(f.t.toFixed(2))), [0, 0.1, 0.34, 0.54]);
+  assert.equal(Number(sq.removed.toFixed(2)), 0.36);
+  assert.equal(Number(sq.times[0].toFixed(2)), 0.44);
+  // a spinner at the very start: the clip still begins at 0
+  const s2 = squeeze([{ t: 0 }, { t: 0.2 }, { t: 0.5 }], [[0, 0.3]]);
+  assert.equal(s2.frames[0].t, 0);
+  assert.equal(s2.frames.length, 1 + 0);
+});

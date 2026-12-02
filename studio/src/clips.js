@@ -43,18 +43,74 @@ async function signedOut(s, { lang, baseUrl }) {
   await s.page.getByText(ALREADY).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 30000 });
 }
 
-// Waits until nothing is loading: the network is quiet and no spinner shows.
+// Is something loading on the screen (a spinner or a busy region)?
+export const isBusy = (page) =>
+  page
+    .evaluate(() =>
+      [...document.querySelectorAll('[role="progressbar"], [aria-busy="true"]')].some((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(e).visibility !== 'hidden';
+      })
+    )
+    .catch(() => false);
+
+// Waits until nothing is loading: the network is quiet and no spinner shows,
+// twice in a row (a screen often starts its fetch a moment after it appears).
 export async function untilSettled(page, { timeout = 12000 } = {}) {
   const end = Date.now() + timeout;
   await settle(page, 300);
-  while (Date.now() < end) {
-    const busy = await page
-      .evaluate(() => [...document.querySelectorAll('[role="progressbar"]')].some((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden'))
-      .catch(() => false);
-    if (!busy) break;
-    await sleep(200);
+  let calm = 0;
+  while (Date.now() < end && calm < 2) {
+    calm = (await isBusy(page)) ? 0 : calm + 1;
+    await sleep(calm ? 450 : 200);
   }
-  await sleep(700); // let any entrance animation finish
+  await sleep(500); // let any entrance animation finish
+  // and make sure the screencast has sent what is on screen now: it only
+  // sends a frame when something changes, and skips frames when busy, so a
+  // 1 px change no one can see (alpha 0.01) asks for a fresh frame
+  await page
+    .evaluate(
+      () =>
+        new Promise((r) => {
+          let d = document.getElementById('k8-nudge');
+          if (!d) {
+            d = document.createElement('div');
+            d.id = 'k8-nudge';
+            Object.assign(d.style, { position: 'fixed', left: '0px', top: '0px', width: '1px', height: '1px', zIndex: 2147483647, pointerEvents: 'none' });
+            document.documentElement.appendChild(d);
+          }
+          d.style.background = d.style.background === 'rgba(0, 0, 0, 0.01)' ? 'rgba(255, 255, 255, 0.01)' : 'rgba(0, 0, 0, 0.01)';
+          requestAnimationFrame(() => requestAnimationFrame(() => r()));
+        })
+    )
+    .catch(() => {});
+  await sleep(350);
+}
+
+// Loading moments inside a clip: spans where a spinner showed, from samples
+// [{ t, b }] taken every ~120 ms.
+export function busySpans(samples, pad = 0.08) {
+  const out = [];
+  let open = null;
+  for (const s of samples) {
+    if (s.b && open == null) open = Math.max(0, s.t - pad);
+    if (!s.b && open != null) {
+      out.push([open, s.t + pad]);
+      open = null;
+    }
+  }
+  if (open != null && samples.length) out.push([open, samples[samples.length - 1].t + pad]);
+  return out;
+}
+
+// Cuts the loading spans out of a clip: their frames go, everything after
+// moves earlier, so the footage never shows a spinner or a blank page.
+export function squeeze(frames, spans, times = []) {
+  const cut = (t) => spans.reduce((a, [x, y]) => a + (t >= y ? y - x : t > x ? t - x : 0), 0);
+  const inside = (t) => spans.some(([x, y]) => t >= x && t < y);
+  const kept = frames.filter((f) => !inside(f.t)).map((f) => ({ ...f, t: f.t - cut(f.t) }));
+  if (kept.length) kept[0] = { ...kept[0], t: 0 };
+  return { frames: kept, removed: cut(Infinity), times: times.map((t) => t - cut(t)) };
 }
 
 // Keeps the frames of [t0, t1] (times from the session's clock), dropping
@@ -99,15 +155,31 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
       await untilSettled(s.page);
       const t0 = s.now();
       const focus = [];
+      // the page logs when spinners come and go; those moments are cut out after
+      await s.page.evaluate(() => {
+        window.__k8busy = [];
+        window.__k8busyOn = false;
+        window.__k8busyCheck?.();
+      });
+      const samples = async () => {
+        const ev = await s.page.evaluate(() => window.__k8busy || []).catch(() => []);
+        return ev.map(([ms, b]) => ({ t: s.at(ms) - t0, b })).concat([{ t: s.now() - t0, b: false }]);
+      };
+      const want = clip.min ?? (topic.kind === 'tutorial' ? 3 : MIN_CLIP);
+      const loading = async () => busySpans(await samples(), 0.05).reduce((a, [x, y]) => a + (y - x), 0);
       for (const op of clip.ops) {
         const box = await runOp(s, op, { lang, fast: false, accounts, baseUrl, shotDir });
         if (box) focus.push({ t: s.now() - t0, x: box.x, y: box.y, w: box.width, h: box.height, tap: op.op === 'tap' });
       }
-      const left = (clip.min ?? (topic.kind === 'tutorial' ? 3 : MIN_CLIP)) - (s.now() - t0);
+      const left = want + (await loading()) - (s.now() - t0);
       if (left > 0) await sleep(left * 1000);
       await sleep(300);
-      const t1 = Math.min(s.now(), t0 + (topic.kind === 'tutorial' ? 30 : MAX_CLIP));
-      const frames = cutFrames(s.frames, t0, t1);
+      const spans = busySpans(await samples(), 0.05);
+      const cutTotal = spans.reduce((a, [x, y]) => a + (y - x), 0);
+      const t1 = Math.min(s.now(), t0 + (topic.kind === 'tutorial' ? 30 : MAX_CLIP) + cutTotal);
+      const sq = squeeze(cutFrames(s.frames, t0, t1), spans, focus.map((f) => f.t));
+      sq.times.forEach((t, i) => (focus[i].t = t));
+      const frames = sq.frames;
       if (frames.length < 3) throw Object.assign(new Error(`Clip ${id} (${lang}) has only ${frames.length} frames: the screen did not change.`), { studio: true });
       const dir = join(outDir, id);
       mkdirSync(dir, { recursive: true });
@@ -116,7 +188,7 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
         copyFileSync(f.file, join(dir, name));
         return { t: Number(f.t.toFixed(3)), f: name };
       });
-      result[id] = { id, lang, dur: Number((t1 - t0).toFixed(3)), frames: index, focus };
+      result[id] = { id, lang, dur: Number((t1 - t0 - sq.removed).toFixed(3)), frames: index, focus, cutLoading: Number(sq.removed.toFixed(2)) };
       writeFileSync(join(dir, 'clip.json'), JSON.stringify(result[id]));
       onClip?.(id, n + 1, ids.length);
     }
