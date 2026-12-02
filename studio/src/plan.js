@@ -107,7 +107,9 @@ export function buildPlan({ topic, lang, fmt, voice, clips }) {
   topic.features.forEach((f, i) => {
     const v = voice.features[i];
     const lead = 1.15;
-    const dur = Math.max(8.2, lead + v.duration + 1.1);
+    // the complete film shows each clip whole (it is the proof of what is said)
+    const whole = topic.showWholeClips ? 0.45 + (clips[f.clip]?.dur || 0) + 0.7 : 0;
+    const dur = Math.max(8.2, lead + v.duration + 1.1, whole);
     voiceAt.push({ ...v, at: t + lead });
     capSegs.push({ at: t + lead, text: v.text, duration: v.duration, end: t + dur });
     // chips pop on the word that says them (in order, at least 0.45 s apart)

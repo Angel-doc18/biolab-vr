@@ -5,6 +5,20 @@ import { sha256, uuid } from '../lib/crypto.js';
 import { checkSolution, explainItems, markAnswer, readQuestion, solveQuestion, tutorReply, writeScheme } from '../lib/ai.js';
 import { today } from '../lib/notify.js';
 import { subjectOr } from '../lib/subjects.js';
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// The Video Studio's demo copy has no AI. A question or explanation it has no
+// stored answer for is written down (with its cache key) and refused; the
+// Studio has the real AI answer those exact requests once, and the demo seed
+// stores the answers, so the films show genuine answers in the real app.
+function demoMiss(env, route, key, params) {
+  try {
+    appendFileSync(join(env.DATA_DIR || '/data', 'ai-misses.jsonl'), `${JSON.stringify({ route, key, params, at: now() })}
+`);
+  } catch {}
+  throw new HttpError(503, 'The AI is not available in the demo.', 'ai_unavailable');
+}
 
 // Fair daily use. A photo marking costs about six times a typed one (it is read
 // by a vision model first), so photos have their own, smaller allowance.
@@ -106,6 +120,7 @@ export async function solve(request, env) {
   if (!solution) {
     // Solved, then checked by an independent pass; a solution found wrong is
     // solved again with the examiner's notes.
+    if (env.DEMO_MODE === '1') demoMiss(env, 'solve', key, { subject, lang, className, question, lesson });
     solution = await solveQuestion(env, { subject, lang, className, question, lesson });
     const verdict = await checkSolution(env, { subject, className, question, solution });
     if (!verdict.correct && verdict.problems) {
@@ -243,6 +258,7 @@ export async function explain(request, env) {
   const hit = await env.DB.prepare('SELECT body FROM ai_explanations WHERE key = ?').bind(key).first();
   if (hit) return ok({ explanation: JSON.parse(hit.body), cached: true });
   await limit(env.AI_LIMITER, `ai:${user.id}`, 'Please wait a moment before asking for another explanation.');
+  if (env.DEMO_MODE === '1') demoMiss(env, 'explain', key, { kind, subject, lang, title, items, context, className });
   const explanation = await explainItems(env, { kind, subject, lang, title, items, context, className });
   await env.DB.prepare('INSERT OR REPLACE INTO ai_explanations (key, kind, body, created_at) VALUES (?, ?, ?, ?)').bind(key, kind, JSON.stringify(explanation), now()).run();
   return ok({ explanation, cached: false });
