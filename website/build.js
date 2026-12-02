@@ -45,7 +45,11 @@ const load = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request === 'react-native-svg') return svg;
   if (request === 'react-native') return rn;
-  if (request.endsWith('/i18n') || request.startsWith('expo') || request.startsWith('@expo') || request === 'twrnc' || request.includes('/ui/') || request.includes('/state/') || request.includes('/api/')) return stub;
+  // The app's relative imports of its UI, state and API are stubbed; the files
+  // this build asks for by absolute path (src/ui/brand.js) are real. (On Linux
+  // an absolute path contains "/ui/" too, which made the logo a stub there.)
+  const inner = !path.isAbsolute(request);
+  if (request.endsWith('/i18n') || request.startsWith('expo') || request.startsWith('@expo') || request === 'twrnc' || (inner && (request.includes('/ui/') || request.includes('/state/') || request.includes('/api/')))) return stub;
   return load.call(this, request, parent, isMain);
 };
 
