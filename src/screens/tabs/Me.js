@@ -142,7 +142,7 @@ export default function Me({ navigation }) {
         </V>
 
         <ChargesCard user={user} onPress={() => navigation.navigate('Paywall')} />
-        {user?.role !== 'partner' && <InviteCard navigation={navigation} compact />}
+        {user?.role !== 'partner' && <InviteCard navigation={navigation} slim />}
 
         {photoMenu && (
           <V c="bg-surface-container-lowest rounded-xl shadow-sm">

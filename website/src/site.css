@@ -1272,3 +1272,9 @@ a.badge--main:hover { background: #ffb928; border-color: #ffb928; }
 .film { padding-block: clamp(28px, 6vw, 64px); }
 .film__frame { border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 30px 60px -34px rgba(1, 22, 63, 0.55); aspect-ratio: 16 / 9; max-width: 100%; }
 .film__frame video { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; }
+
+/* What is new in this version (home) */
+.whatsnew__list { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; align-items: start; }
+@media (min-width: 900px) { .whatsnew__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; } }
+.whatsnew__list li { line-height: 1.6; padding-left: 18px; border-left: 3px solid var(--amber); max-width: 62ch; }
+.whatsnew__list strong { color: var(--navy); }

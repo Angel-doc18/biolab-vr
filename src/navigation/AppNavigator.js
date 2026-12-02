@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { isFrancophone } from '../data/subjects';
 import { createNavigationContainerRef, NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { onReminderTap } from '../lib/reminders';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -117,10 +118,11 @@ function MainTabs() {
   const { user } = useApp();
   const partner = user?.role === 'partner';
   const teacher = user?.role === 'teacher';
+  const fr = isFrancophone(user);
   return (
     <Tabs.Navigator
-      key={user?.role || 'all'}
-      tabBar={(props) => <TabBar {...props} tabs={tabsFor(user?.role)} />}
+      key={`${user?.role || 'all'}-${fr ? 'fr' : 'en'}`}
+      tabBar={(props) => <TabBar {...props} tabs={tabsFor(user?.role, fr)} />}
       screenOptions={{
         headerShown: false,
         // A short fade between tabs, left out on entry-level phones.
@@ -132,10 +134,10 @@ function MainTabs() {
     >
       <Tabs.Screen name="Home" component={Home} />
       {teacher && <Tabs.Screen name="Classes" component={TeacherClasses} />}
-      {!partner && <Tabs.Screen name="Learn" component={Learn} />}
+      {!partner && !fr && <Tabs.Screen name="Learn" component={Learn} />}
       {!partner && <Tabs.Screen name="Study" component={StudyChat} />}
-      {!partner && <Tabs.Screen name="Lab" component={Lab} />}
-      {!partner && <Tabs.Screen name="Exams" component={Exams} />}
+      {!partner && !fr && <Tabs.Screen name="Lab" component={Lab} />}
+      {!partner && !fr && <Tabs.Screen name="Exams" component={Exams} />}
       <Tabs.Screen name="Me" component={Me} />
     </Tabs.Navigator>
   );

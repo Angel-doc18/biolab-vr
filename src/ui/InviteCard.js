@@ -36,7 +36,7 @@ export default function InviteCard(props) {
   return STORE_BUILD ? null : <InviteCardShown {...props} />;
 }
 
-function InviteCardShown({ navigation, compact = false }) {
+function InviteCardShown({ navigation, compact = false, slim = false }) {
   const L = useL();
   const [p, setP] = useState(cached);
   useFocusEffect(
@@ -54,6 +54,18 @@ function InviteCardShown({ navigation, compact = false }) {
   const rate = p?.programme?.rate;
   const share = () => p && Share.share({ message: shareMessage(p.code, p.link, L) }).catch(() => {});
   const open = () => navigation.navigate('Invite');
+  // A quiet row (Me): the full card is on the Invite page itself.
+  if (slim) {
+    return (
+      <P c="flex-row items-center gap-space-sm rounded-xl bg-surface-container-lowest border border-surface-container px-space-md py-space-sm min-h-[56px]" onPress={open} accessibilityRole="button" accessibilityLabel={L('Invite and earn', 'Inviter et gagner')}>
+        <V c="w-9 h-9 rounded-full items-center justify-center" style={{ backgroundColor: '#FFF1CC' }}>
+          <Ic n="redeem" s={20} c="tertiary" />
+        </V>
+        <T c="font-label-lg text-label-lg text-on-surface flex-1">{rate != null ? `${L('Invite friends, earn', 'Invitez, gagnez')} ${rate}%` : L('Invite friends and earn', 'Invitez et gagnez')}</T>
+        <Ic n="chevron_right" s={20} c="outline" />
+      </P>
+    );
+  }
   // The card and the Share button are side by side, not one inside the other.
   return (
     <V c="rounded-xl overflow-hidden" style={{ backgroundColor: '#02287b' }}>

@@ -41,7 +41,7 @@ export default function Role({ navigation }) {
     setError(null);
     try {
       if (role !== user?.role) await updateMe({ role });
-      navigation.navigate(nextStep(role, 'Role'));
+      navigation.navigate(nextStep(role, 'Role', { ...user, role }));
     } catch (e) {
       setError(e);
     } finally {

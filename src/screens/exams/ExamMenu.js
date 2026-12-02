@@ -13,7 +13,7 @@ import { FREE_MOCKS_PER_WEEK, mocksThisWeek } from '../../data/plan';
 import { paper1Plan, reachesExam, seqPlan, seqsFor, termPlan, termsFor } from '../../lib/exam';
 import { paper2Config, paper2Covers } from '../../data/paper2';
 import { labsFor } from '../../data/labs';
-import { formsLabel, formsShown, unitsShown } from '../../data/units';
+import { formsLabel, unitsShown } from '../../data/units';
 import { examLine, minutesLabel, subjectById, subjectName } from '../../data/subjects';
 import { Section } from '../tabs/Home';
 
@@ -30,7 +30,7 @@ function TermTests({ terms, subject, className, tint, onPick, L }) {
             {L(`${className} end-of-term tests`, `Contrôles de fin de trimestre, ${className}`)}
           </T>
           <T c="font-body-sm text-body-sm text-on-surface-variant">
-            {L('Questions only on the topics taught that term, timed like a class test and marked out of 20.', 'Des questions seulement sur les thèmes du trimestre, chronométrées comme un contrôle et notées sur 20.')}
+            {L('The topics of that term, marked out of 20.', 'Les thèmes du trimestre, notés sur 20.')}
           </T>
         </V>
       </V>
@@ -67,7 +67,7 @@ function SequenceTests({ seqs, subject, className, tint, onPick, L }) {
             {L(`${className} sequence tests`, `Évaluations de séquence, ${className}`)}
           </T>
           <T c="font-body-sm text-body-sm text-on-surface-variant">
-            {L('The harmonised test at the end of each sequence, on the topics of that sequence, marked out of 20.', 'L’évaluation harmonisée de fin de séquence, sur les thèmes de la séquence, notée sur 20.')}
+            {L('The harmonised test of each sequence, marked out of 20.', 'Le test harmonisé de chaque séquence, noté sur 20.')}
           </T>
         </V>
       </V>
@@ -86,6 +86,16 @@ function SequenceTests({ seqs, subject, className, tint, onPick, L }) {
           );
         })}
       </V>
+    </V>
+  );
+}
+
+// A titled group of choices.
+function Group({ title, children }) {
+  return (
+    <V c="gap-space-sm">
+      <T c="font-label-lg text-label-lg text-on-surface-variant" accessibilityRole="header">{title}</T>
+      {children}
     </V>
   );
 }
@@ -120,7 +130,6 @@ export default function ExamMenu({ navigation, route }) {
   const scoped = !!P1.unitIds;
   const p2Scoped = scoped && paper2Covers(subject, P1.unitIds);
   const covers = formsLabel(P1.forms, L);
-  const shown = formsShown(subject, user?.className);
   const P2 = paper2Config(subject);
   const terms = termsFor(subject, user?.className);
   const seqs = seqsFor(subject, user?.className);
@@ -145,93 +154,83 @@ export default function ExamMenu({ navigation, route }) {
           <V c="flex-row items-center gap-space-sm">
             <SubjectIcon id={subject} size={52} />
             <V c="flex-1">
-              <StepLine step={L('Step 2 of 3', 'Étape 2 sur 3')} text={L('Choose what to practise', 'Choisissez quoi pratiquer')} />
+              <StepLine text={L('Choose what to practise', 'Choisissez quoi pratiquer')} />
             </V>
           </V>
 
-          <V c="gap-space-sm">
+          {/* grouped, one short line each, so the menu reads at a glance */}
+          <Group title={L('Papers', 'Épreuves')}>
             <Choice
               icon="timer"
               tint={tint}
               title={L('Paper 1: multiple choice', 'Épreuve 1 : QCM')}
-              sub={
-                scoped
-                  ? `${P1.count} ${L('questions in', 'questions en')} ${minutesLabel(P1.minutes, L)}, ${
-                      reachesExam(subject)
-                        ? L(`on the ${covers} topics you have studied. The full exam paper opens in ${examClass}. A new paper each time.`, `sur les thèmes de ${covers} déjà étudiés. L’épreuve complète s’ouvre en ${examClass}. Une nouvelle épreuve à chaque fois.`)
-                        : L(`on the ${covers} topics you have studied. A new paper each time.`, `sur les thèmes de ${covers} déjà étudiés. Une nouvelle épreuve à chaque fois.`)
-                    }`
-                  : `${P1.count} ${L('questions in', 'questions en')} ${minutesLabel(P1.minutes, L)}, ${L('timed like the exam. A new paper each time.', 'chronométrée comme à l’examen. Une nouvelle épreuve à chaque fois.')}`
-              }
-              note={usedFree ? L('This week’s free paper is used.', 'L’épreuve gratuite de la semaine est utilisée.') : null}
+              sub={`${P1.count} ${L('questions', 'questions')}, ${minutesLabel(P1.minutes, L)}${scoped ? `, ${L(`${covers} topics`, `thèmes de ${covers}`)}` : ''}. ${L('A new paper each time.', 'Une nouvelle épreuve à chaque fois.')}`}
+              note={usedFree ? L('This week’s free paper is used.', 'L’épreuve gratuite de la semaine est utilisée.') : scoped && reachesExam(subject) ? L(`The full exam paper opens in ${examClass}.`, `L’épreuve complète s’ouvre en ${examClass}.`) : null}
               onPress={() => navigation.navigate(usedFree ? 'Paywall' : 'Paper1', usedFree ? { reason: 'mocks' } : { subject })}
             />
-            {terms.length > 0 && <TermTests terms={terms} subject={subject} className={user?.className} tint={tint} L={L} onPick={(t) => navigation.navigate('Paper1', { subject, term: t })} />}
-            {seqs.length > 0 && <SequenceTests seqs={seqs} subject={subject} className={user?.className} tint={tint} L={L} onPick={(n) => navigation.navigate('Paper1', { subject, seq: n })} />}
             {P2 && (
               <Choice
                 icon="edit_note"
                 tint={tint}
                 title={L('Paper 2: structured questions', 'Épreuve 2 : questions structurées')}
-                sub={
-                  P2.summary
-                    ? `${minutesLabel(P2.minutes, L)}. ${L(P2.summary.en, P2.summary.fr)}`
-                    : `${minutesLabel(P2.minutes, L)}. ${L('Section A', 'Section A')}: ${P2.a} ${L('questions', 'questions')}; ${L('Section B', 'Section B')}: ${P2.b.answer < P2.b.offered ? `${P2.b.answer} ${L('of', 'sur')} ${P2.b.offered}` : P2.b.answer}. ${L('20 marks each.', '20 points chacune.')}`
-                }
-                note={
-                  scoped && !p2Scoped
-                    ? L(`This is the full ${examClass} paper, so some questions are on topics you will meet later.`, `C’est l’épreuve complète de ${examClass} : certaines questions portent sur des thèmes que vous verrez plus tard.`)
-                    : pro
-                      ? L('Marked point by point against the mark scheme.', 'Corrigée point par point selon le barème.')
-                      : null
-                }
+                sub={`${minutesLabel(P2.minutes, L)}. ${L('Marked against the mark scheme.', 'Corrigée selon le barème.')}`}
+                note={scoped && !p2Scoped ? L(`The full ${examClass} paper.`, `L’épreuve complète de ${examClass}.`) : null}
                 onPress={() => navigation.navigate('Paper2', { subject })}
               />
             )}
             <Choice
               icon="history_edu"
               tint={tint}
-              title={L('GCE past papers', 'Épreuves du GCE')}
-              sub={L('The real questions of past years, each solved step by step; works offline', 'Les vraies questions des années passées, chacune résolue pas à pas ; marche hors ligne')}
+              title={L('Past and practice papers', 'Annales et épreuves d’entraînement')}
+              sub={L('Every answer solved step by step; works offline.', 'Chaque réponse résolue pas à pas ; hors ligne.')}
               onPress={() => navigation.navigate('PastPapers', { subject })}
             />
+          </Group>
+
+          {(terms.length > 0 || seqs.length > 0) && (
+            <Group title={L('Class tests', 'Contrôles de classe')}>
+              {terms.length > 0 && <TermTests terms={terms} subject={subject} className={user?.className} tint={tint} L={L} onPick={(t) => navigation.navigate('Paper1', { subject, term: t })} />}
+              {seqs.length > 0 && <SequenceTests seqs={seqs} subject={subject} className={user?.className} tint={tint} L={L} onPick={(n) => navigation.navigate('Paper1', { subject, seq: n })} />}
+            </Group>
+          )}
+
+          <Group title={L('By topic', 'Par thème')}>
             <Choice
               icon="quiz"
               tint={tint}
               title={L('Topic quizzes', 'Quiz par thème')}
-              sub={`${shown.length ? `${formsLabel(shown, L)}: ` : ''}${unitsShown(subject, user?.className).length} ${L('topics, each with a quiz that explains every answer', 'thèmes, chacun avec un quiz qui explique chaque réponse')}`}
+              sub={`${unitsShown(subject, user?.className).length} ${L('topics, every answer explained.', 'thèmes, chaque réponse expliquée.')}`}
               onPress={() => navigation.navigate('Topics', { subject, mode: 'quiz' })}
             />
             {labs.length > 0 && (
               <Choice
                 icon="experiment"
                 tint={tint}
-                title={L('Practicals (Paper 3 skills)', 'Travaux pratiques (épreuve 3)')}
-                sub={`${labs.length} ${labs.length === 1 ? L('practical: readings, tables, graphs and conclusions', 'TP : mesures, tableaux, graphiques et conclusions') : L('practicals: readings, tables, graphs and conclusions', 'TP : mesures, tableaux, graphiques et conclusions')}`}
+                title={L('Practicals (Paper 3)', 'Travaux pratiques (épreuve 3)')}
+                sub={`${labs.length} ${L('practicals with real readings.', 'TP avec de vraies mesures.')}`}
                 onPress={() => navigation.navigate('Topics', { subject, mode: 'lab' })}
               />
             )}
+          </Group>
+
+          <Group title={L('Get it marked', 'Faire corriger')}>
             <Choice
               icon="photo_camera"
               tint={tint}
-              title={L('Paper 3 or any question: mark my working', 'Épreuve 3 ou toute question : corriger mon travail')}
-              sub={L('Answer on paper as in the exam, photograph the question and your working, and get it marked.', 'Répondez sur papier comme à l’examen, photographiez la question et votre travail, et faites-le corriger.')}
+              title={L('Mark my working', 'Corriger mon travail')}
+              sub={L('Photograph a question and your working.', 'Photographiez une question et votre travail.')}
               onPress={() => navigation.navigate('MarkAny', { subject })}
             />
-            {P2 ? (
+            {P2 && (
               <Choice
                 icon="grading"
                 tint={tint}
                 title={L('Mark a written answer', 'Corriger une réponse écrite')}
-                sub={L('Type your answer or photograph your handwriting; see the marks you got and missed.', 'Tapez votre réponse ou photographiez-la ; voyez les points obtenus et manqués.')}
+                sub={L('See the marks you got and missed.', 'Voyez les points obtenus et manqués.')}
                 onPress={() => navigation.navigate('MarkAnswer', { subject })}
               />
-            ) : (
-              <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
-                {L(`The ${name} Paper 2 structured questions are being written. Until then, practise with Paper 1, the topic quizzes and the Workspace.`, `Les questions structurées de l’épreuve 2 de ${name} sont en préparation. En attendant, entraînez-vous avec l’épreuve 1, les quiz et l’espace de travail.`)}
-              </T>
             )}
-          </V>
+          </Group>
 
           {(weak || recent != null) && (
             <Section title={L('Where you stand', 'Où vous en êtes')}>

@@ -442,14 +442,68 @@ export const CLASSES = [
   { id: 'Upper Sixth', level: 'A', yearsToExam: 0 },
 ];
 export const classById = (id) => CLASSES.find((c) => c.id === id);
-export const classLevel = (id) => classById(id)?.level || 'O';
+
+// The francophone subsystem (MINESEC): the first cycle from 6e to 3e ends with
+// the BEPC, the second cycle with the Probatoire (1re) and the Baccalauréat
+// (Terminale). Klass8's lessons and papers follow the anglophone programme, so
+// a francophone account gets the tools that serve every programme (the AI
+// tutor, the board, marking) until the francophone programme is written.
+export const CLASSES_FR = [
+  { id: '6e', cycle: 1, yearsToExam: 3, exam: 'BEPC' },
+  { id: '5e', cycle: 1, yearsToExam: 2, exam: 'BEPC' },
+  { id: '4e', cycle: 1, yearsToExam: 1, exam: 'BEPC' },
+  { id: '3e', cycle: 1, yearsToExam: 0, exam: 'BEPC' },
+  { id: '2nde', cycle: 2, yearsToExam: 1, exam: 'Probatoire' },
+  { id: '1re', cycle: 2, yearsToExam: 0, exam: 'Probatoire' },
+  { id: 'Tle', cycle: 2, yearsToExam: 0, exam: 'Baccalauréat' },
+];
+export const classFrById = (id) => CLASSES_FR.find((c) => c.id === id);
+export const classFrLabel = (id) => (id === 'Tle' ? 'Terminale' : id === '1re' ? 'Première' : id === '2nde' ? 'Seconde' : id);
+// A student in a francophone class; teachers and parents who use Klass8 in French.
+export const isFrancophone = (user) => Boolean(classFrById(user?.className)) || (!!user && user.role !== 'student' && user.lang === 'fr');
+// The subjects of the francophone programme, mapped to the app's subjects for the AI.
+export const SUBJECTS_FR = [
+  { id: 'biology', fr: 'SVT (Sciences de la vie et de la Terre)', en: 'Life and Earth Sciences (SVT)' },
+  { id: 'physics', fr: 'Physique', en: 'Physics' },
+  { id: 'chemistry', fr: 'Chimie', en: 'Chemistry' },
+  { id: 'maths', fr: 'Mathématiques', en: 'Mathematics' },
+  { id: 'french', fr: 'Français', en: 'French' },
+  { id: 'english', fr: 'Anglais', en: 'English' },
+  { id: 'history', fr: 'Histoire', en: 'History' },
+  { id: 'geography', fr: 'Géographie', en: 'Geography' },
+  { id: 'computer', fr: 'Informatique', en: 'Computer science' },
+  { id: 'citizenship', fr: 'Éducation à la citoyenneté', en: 'Citizenship education' },
+];
+
+// A subject's name in the student's own programme (SVT for a francophone student).
+export const subjectNameFor = (id, user, lang) => {
+  const fr = classFrById(user?.className) && SUBJECTS_FR.find((s) => s.id === id);
+  return fr ? (lang === 'fr' ? fr.fr.replace(/ \(.*\)$/, '') : fr.en.replace(/ \(.*\)$/, '')) : subjectName(id, lang);
+};
+
+// What each subject is about, in a line (shown where a student chooses subjects).
+export const SUBJECT_ABOUT = {
+  english: { en: 'Reading, writing and speaking English: comprehension, essays, letters and grammar.', fr: 'Lire, écrire et parler l’anglais : compréhension, rédaction, lettres et grammaire.' },
+  french: { en: 'Reading, writing and speaking French: comprehension, essays and grammar.', fr: 'Lire, écrire et parler le français : compréhension, rédaction et grammaire.' },
+  maths: { en: 'Numbers, algebra, geometry, statistics and the calculations every trade uses.', fr: 'Nombres, algèbre, géométrie, statistiques et les calculs de tous les métiers.' },
+  physics: { en: 'Forces, motion, energy, electricity, heat and light, and how machines use them.', fr: 'Forces, mouvement, énergie, électricité, chaleur et lumière, et leur usage dans les machines.' },
+  chemistry: { en: 'Materials and how they react: metals, acids, fuels and what things are made of.', fr: 'Les matériaux et leurs réactions : métaux, acides, combustibles et composition des corps.' },
+  biology: { en: 'Living things: the body, plants, health, food and the environment.', fr: 'Le vivant : le corps, les plantes, la santé, l’alimentation et l’environnement.' },
+  history: { en: 'Cameroon, Africa and the world: events, causes and their effects today.', fr: 'Le Cameroun, l’Afrique et le monde : les faits, leurs causes et leurs effets.' },
+  geography: { en: 'Places, maps, climate, population and resources, in Cameroon and beyond.', fr: 'Lieux, cartes, climat, population et ressources, au Cameroun et ailleurs.' },
+  citizenship: { en: 'Rights, duties, institutions and life in the community.', fr: 'Droits, devoirs, institutions et vie en société.' },
+  computer: { en: 'Computers and software: files, documents, spreadsheets, networks and programs.', fr: 'L’ordinateur et les logiciels : fichiers, documents, tableurs, réseaux et programmes.' },
+  commerce: { en: 'Buying, selling, banking, transport and insurance: how trade works.', fr: 'Achat, vente, banque, transport et assurance : le fonctionnement du commerce.' },
+  economics: { en: 'Money, prices, markets and how a country produces and shares wealth.', fr: 'Monnaie, prix, marchés et la production et le partage des richesses.' },
+};
+export const classLevel = (id) => classById(id)?.level || (classFrById(id)?.cycle === 2 ? 'A' : 'O');
 export const userLevel = (user) => (classById(user?.className) ? classLevel(user.className) : user?.level === 'A' ? 'A' : 'O');
 
 // The June that ends the current school year (the school year starts in September).
 export function firstExamYear(now = new Date()) {
   return now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear();
 }
-export const examYearFor = (classId, now) => firstExamYear(now) + (classById(classId)?.yearsToExam ?? 0);
+export const examYearFor = (classId, now) => firstExamYear(now) + (classById(classId)?.yearsToExam ?? classFrById(classId)?.yearsToExam ?? 0);
 
 // "GCE O Level, June 2027" for the student's own exam.
 export function examLabel(user, L) {
@@ -462,6 +516,8 @@ export function examLabel(user, L) {
 // Form 5 or the Advanced Technical Certificate (ATC) at the end of Upper Sixth,
 // both set by the GCE Board since 2018.
 export function examName(user) {
+  const fr = classFrById(user?.className);
+  if (fr) return fr.exam;
   const level = userLevel(user);
   if (user?.schoolType === 'technical') return level === 'A' ? 'ATC' : 'ITC';
   return `GCE ${LEVELS[level].short}`;

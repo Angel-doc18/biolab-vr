@@ -52,16 +52,13 @@ export function SubjectIcon({ id, size = 48 }) {
 }
 
 // "Step 1 of 3" above the instruction, so nobody is lost.
-export function StepLine({ step, text }) {
+// A section heading. (It once carried "Step 1 of 3" above it; the steps are
+// clear from the screens themselves, so the heading stands alone.)
+export function StepLine({ text }) {
   return (
-    <V c="gap-0.5">
-      <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
-        {step}
-      </T>
-      <T c="font-headline-sm text-headline-sm text-on-surface" style={{ fontWeight: '700' }}>
-        {text}
-      </T>
-    </V>
+    <T c="font-headline-sm text-headline-sm text-on-surface" style={{ fontWeight: '700' }} accessibilityRole="header">
+      {text}
+    </T>
   );
 }
 

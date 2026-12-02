@@ -38,7 +38,12 @@ export const PARENT_TABS = [
   { name: 'Me', icon: 'account_circle', en: 'Me', fr: 'Moi' },
 ];
 
-export const tabsFor = (role) => (role === 'teacher' ? TEACHER_TABS : role === 'parent' ? PARENT_TABS : role === 'partner' ? PARTNER_TABS : TABS);
+// A francophone account has no anglophone lessons, labs or papers (not yet
+// written for its programme): Home, the AI and Me.
+export const tabsFor = (role, francophone = false) => {
+  const list = role === 'teacher' ? TEACHER_TABS : role === 'parent' ? PARENT_TABS : role === 'partner' ? PARTNER_TABS : TABS;
+  return francophone ? list.filter((t) => !['Learn', 'Lab', 'Exams'].includes(t.name)) : list;
+};
 
 // Bottom navigation (h-16). The active pill glides between tabs. `tabs` is the
 // student set by default; the admin console passes its own.

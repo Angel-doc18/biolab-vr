@@ -10,11 +10,12 @@ import { get } from '../../api/client';
 import { daysToExam } from '../../state/progress';
 import { firstName, focusUnit, greeting, nextLesson } from '../../state/selectors';
 import { hasModel, topicLabel, unitsShown } from '../../data/units';
-import { examLabel, subjectName } from '../../data/subjects';
+import { examLabel, isFrancophone, subjectName } from '../../data/subjects';
 import ChargesCard from '../../ui/ChargesCard';
 import ParentHome from './ParentHome';
 import PartnerHome from './PartnerHome';
 import TeacherHome from './TeacherHome';
+import HomeFr from './HomeFr';
 
 export function Section({ title, action, onAction, children }) {
   return (
@@ -194,6 +195,7 @@ function StudentHome({ navigation }) {
 
 export default function Home(props) {
   const { user } = useApp();
+  if (user?.role === 'student' && isFrancophone(user)) return <HomeFr {...props} />;
   if (user?.role === 'parent') return <ParentHome {...props} />;
   if (user?.role === 'teacher') return <TeacherHome {...props} />;
   if (user?.role === 'partner') return <PartnerHome {...props} />;
