@@ -18,8 +18,6 @@ const DEMO = process.env.STUDIO_DEMO || 'http://demo';
 const TICK = Number(process.env.STUDIO_TICK || 60) * 1000;
 const MAX_HOURS = 3;
 const KEEP_DAYS = 7;
-mkdirSync(QUEUE, { recursive: true });
-mkdirSync(OUT, { recursive: true });
 
 export const readJob = (f) => JSON.parse(readFileSync(f, 'utf8'));
 function writeJob(job) {
@@ -157,6 +155,8 @@ async function tick() {
 }
 
 if (process.argv[1]?.endsWith('runner.js')) {
+  mkdirSync(QUEUE, { recursive: true });
+  mkdirSync(OUT, { recursive: true });
   console.log(`studio runner: queue ${QUEUE}, out ${OUT}, tick ${TICK / 1000} s`);
   catalogue();
   tick();
