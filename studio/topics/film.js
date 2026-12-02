@@ -7,7 +7,7 @@ import { CLIPS as LIB_CLIPS, FEATURES as LIB } from './library.js';
 const t = (en, fr) => ({ en, fr });
 const strip = ({ keywords, ...f }) => f;
 const Q = t('Explain how the heart pumps blood around the body.', 'Expliquez comment le cœur pompe le sang dans tout le corps.');
-const LEARN = { op: 'tap', target: { anyText: ['Learn', 'Apprendre'] } };
+const LEARN = { op: 'tap', target: { anyText: ['Learn', 'Cours'] } };
 const BIO = { op: 'tap', target: { anyText: [t('Biology', 'Biologie')] } };
 const EXAMS = { op: 'tap', target: { anyText: ['Exams', 'Examens'] } };
 const ME = { op: 'tap', target: { anyText: ['Me', 'Moi'] } };
