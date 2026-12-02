@@ -37,7 +37,7 @@ export const LAYOUTS = {
     cta: { x: 540, logoW: 420, logoY: 640, ringD: 520, headY: 1000, w: 900, headSize: 76, headMaxH: 260, pillSize: 44, gap: 50, lineSize: 40 },
     cap: { x: 90, w: 900, size: 50, bottom: 1525, align: 'center' },
     capCenter: { x: 90, w: 900, size: 50, bottom: 1525, align: 'center' },
-    thumb: { front: { sw: 400, x: 560, y: 1200, ry: -10 }, logo: { x: 80, y: 120 }, logoW: 260, head: { x: 80, y: 420, w: 920, size: 112, align: 'left', maxH: 380 } },
+    thumb: { front: { sw: 390, x: 600, y: 1345, ry: -10 }, logo: { x: 80, y: 110 }, logoW: 240, head: { x: 80, y: 400, w: 920, size: 108, align: 'left', maxH: 360 } },
     perLine: 24,
   },
   youtube: {
@@ -179,7 +179,9 @@ export function thumbPlan({ topic, lang, fmt, clips }) {
   const T = L.thumb;
   const c = topic.thumb.clip || 'board';
   const sd = topic.thumb.side || 'paper';
-  const scene = { type: 'thumb', start: 0, end: 10, title: topic.thumb.title[lang], clip: c, clipAt: Number(((clips[c]?.dur || 8) * 0.5).toFixed(2)), side: sd, sideAt: Number(((clips[sd]?.dur || 8) * 0.62).toFixed(2)) };
+  // the clip's last moment by default: the finger has lifted and the result shows
+  const at = (id, k) => Number(Math.max(0, (clips[id]?.dur || 8) * k - (k === 1 ? 0.15 : 0)).toFixed(2));
+  const scene = { type: 'thumb', start: 0, end: 10, title: topic.thumb.title[lang], clip: c, clipAt: at(c, topic.thumb.at ?? 1), side: sd, sideAt: at(sd, 0.62) };
   return { fmt, lang, w: FORMATS[fmt].w, h: FORMATS[fmt].h, fps: FPS, total: 1, scenes: [scene], cuts: [], captions: [], layout: { ...L, thumb: T }, logo: logoParts(), clips: {} };
 }
 

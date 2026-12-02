@@ -210,5 +210,5 @@ export default {
     say: t('Go to klass8.com/app and start today.', 'Rendez-vous sur klass8.com/app, et commencez dès aujourd’hui.'),
   },
 
-  thumb: { title: t('Every lesson, Form 1 to Upper Sixth', 'Chaque leçon, de la Form 1 à l’Upper Sixth') },
+  thumb: { title: t('Every lesson, Form 1 to Upper Sixth', 'Chaque leçon, de la Form 1 à l’Upper Sixth'), clip: 'lesson', side: 'paper' },
 };

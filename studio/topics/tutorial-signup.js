@@ -81,5 +81,5 @@ export default {
     url: 'klass8.com/app',
     say: t('Go to klass8.com/app and create your account.', 'Rendez-vous sur klass8.com/app et créez votre compte.'),
   },
-  thumb: { title: t('Create your account, step by step', 'Créer votre compte, étape par étape'), clip: 'subjects', side: 'done' },
+  thumb: { title: t('Create your account, step by step', 'Créer votre compte, étape par étape'), clip: 'done', side: 'subjects' },
 };

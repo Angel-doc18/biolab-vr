@@ -79,6 +79,7 @@ for (const lang of ['en', 'fr']) {
 
 test('thumbnail plan uses the topic clips', () => {
   const p = thumbPlan({ topic: tutorial, lang: 'fr', fmt: 'youtube', clips: fakeClips(tutorial) });
-  assert.equal(p.scenes[0].clip, 'subjects');
+  assert.equal(p.scenes[0].clip, 'done');
+  assert.equal(p.scenes[0].clipAt, 9.85, 'the end of the clip');
   assert.equal(p.scenes[0].title, tutorial.thumb.title.fr);
 });
