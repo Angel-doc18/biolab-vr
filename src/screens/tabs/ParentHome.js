@@ -10,6 +10,7 @@ import { firstName, greeting } from '../../state/selectors';
 import { Section, Shortcut } from './Home';
 import ChargesCard from '../../ui/ChargesCard';
 import { STORE_BUILD } from '../../lib/payments';
+import { isFrancophone } from '../../data/subjects';
 
 const DAY = 86400000;
 const longDay = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -125,6 +126,7 @@ function ChildCard({ r, L, onOpen }) {
 // needs paying, and the Assistant to help with homework.
 export default function ParentHome({ navigation }) {
   const { user, refreshUnread } = useApp();
+  const francophone = isFrancophone(user);
   const L = useL();
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
@@ -199,7 +201,7 @@ export default function ParentHome({ navigation }) {
             <Shortcut icon="photo_camera" label={L('A question', 'Une question')} onPress={() => navigation.navigate('StudyChat', { intent: 'solve' })} />
             <Shortcut icon="description" label={L('The notes', 'Les notes')} onPress={() => navigation.navigate('StudyChat', { intent: 'notes' })} />
             <Shortcut icon="forum" label={L('Ask', 'Demander')} onPress={() => navigation.navigate('StudyChat', { intent: 'ask' })} />
-            <Shortcut icon="local_library" label={L('Lessons', 'Leçons')} onPress={() => navigation.navigate('Learn')} />
+            {!francophone && <Shortcut icon="local_library" label={L('Lessons', 'Leçons')} onPress={() => navigation.navigate('Learn')} />}
           </V>
         </Section>
       </V>

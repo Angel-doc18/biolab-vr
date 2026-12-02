@@ -6,7 +6,7 @@ import { Avatar, BrandLogo, C, Ic, Logo, P, T, V } from './kit';
 import { useApp } from '../state/store';
 import { useL, useLang } from '../i18n';
 import { calmMotion } from '../lib/device';
-import { subjectById, subjectName } from '../data/subjects';
+import { examName, isFrancophone, subjectById, subjectName } from '../data/subjects';
 
 const HEADER_SHADOW = { shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 8, shadowOffset: { width: 0, height: 1 }, elevation: 2 };
 
@@ -59,9 +59,10 @@ export function SubjectTabs() {
 // (with `switcher`) the subject tabs.
 export function TabHeader({ title = 'Klass8', subtitle, switcher }) {
   const insets = useSafeAreaInsets();
-  const { subject } = useApp();
+  const { subject, user } = useApp();
   const lang = useLang();
-  const sub = subtitle ?? `GCE ${subjectById(subject).level} Level ${subjectName(subject, lang)}`;
+  // a francophone student's own exam (BEPC, Probatoire, Baccalauréat), not the GCE
+  const sub = subtitle ?? (isFrancophone(user) && user?.role === 'student' ? `${examName(user)}${user?.examYear ? `, ${lang === 'fr' ? 'juin' : 'June'} ${user.examYear}` : ''}` : `GCE ${subjectById(subject).level} Level ${subjectName(subject, lang)}`);
   return (
     <View style={[{ paddingTop: insets.top, backgroundColor: 'rgba(255,255,255,0.96)', zIndex: 50 }, HEADER_SHADOW]}>
       <V c="h-14 px-margin flex-row items-center justify-between">

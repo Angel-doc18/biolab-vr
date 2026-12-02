@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { isFrancophone } from '../../data/subjects';
 import { Linking, RefreshControl, ScrollView } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
@@ -379,7 +380,7 @@ export default function TeacherHome({ navigation }) {
             <Shortcut icon="menu_book" label={L('Notes', 'Notes')} onPress={() => prepare('lesson_notes')} />
             <Shortcut icon="event_note" label={L('Lesson plan', 'Fiche')} onPress={() => prepare('lesson_plan')} />
             <Shortcut icon="quiz" label={L('A test', 'Un devoir')} onPress={() => prepare('quiz')} />
-            <Shortcut icon="history_edu" label={L('Past papers', 'Annales')} onPress={() => navigation.navigate('PastPapers')} />
+            {!isFrancophone(user) && <Shortcut icon="history_edu" label={L('Past papers', 'Annales')} onPress={() => navigation.navigate('PastPapers')} />}
           </V>
         </Section>
 

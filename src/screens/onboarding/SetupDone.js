@@ -6,7 +6,7 @@ import { useApp } from '../../state/store';
 import { useL, useLang } from '../../i18n';
 import { get } from '../../api/client';
 import { PLANS, fcfa } from '../../data/plan';
-import { examLabel, subjectName } from '../../data/subjects';
+import { examLabel, subjectNameFor } from '../../data/subjects';
 import { STORE_BUILD, accessState, longDate } from '../../lib/payments';
 import { OnbHeader } from './Steps';
 
@@ -87,7 +87,7 @@ export default function SetupDone({ navigation }) {
   };
 
   const lines = student
-    ? [[user?.className, user?.schoolName].filter(Boolean).join(', '), subjects.length ? `${examLabel(user, L)}: ${subjects.map((id) => subjectName(id, lang)).join(', ')}.` : null]
+    ? [[user?.className, user?.schoolName].filter(Boolean).join(', '), subjects.length ? `${examLabel(user, L)}: ${subjects.map((id) => subjectNameFor(id, user, lang)).join(', ')}.` : null]
     : role === 'parent'
       ? [L('Link each of your children with the code shown in their app. Reports arrive every week.', 'Liez chaque enfant avec le code affiché dans son application. Les rapports arrivent chaque semaine.')]
       : role === 'partner'

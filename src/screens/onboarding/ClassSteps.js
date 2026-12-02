@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Ic, P, T, V } from '../../ui/kit';
 import { useApp } from '../../state/store';
 import { useL, useLang } from '../../i18n';
-import { CLASSES, LEVELS, SERIES, STREAMS, chosenSubjects, classById, classLevel, examYearFor, seriesLine, streamById, subjectsForClass, subjectsForLevel, subjectsInClass } from '../../data/subjects';
+import { CLASSES, CLASSES_FR, LEVELS, SERIES, STREAMS, SUBJECTS_FR, SUBJECT_ABOUT, chosenSubjects, classById, classFrById, classFrLabel, classLevel, examYearFor, seriesLine, streamById, subjectsForClass, subjectsForLevel, subjectsInClass } from '../../data/subjects';
 import { Chip, Choice, StepScreen, useStepNav } from './Steps';
 
 // The exam year that follows from the class, and the two after it for students
@@ -105,12 +105,19 @@ export function SchoolKind() {
 export function ClassPick() {
   const { user } = useApp();
   const L = useL();
-  const [cls, setCls] = useState(classById(user?.className) ? user.className : null);
+  const lang = useLang();
+  // French speakers see their own system (6e to Terminale) first; either side can switch.
+  const [fr, setFr] = useState(classFrById(user?.className) ? true : classById(user?.className) ? false : lang === 'fr');
+  const [cls, setCls] = useState(classById(user?.className) || classFrById(user?.className) ? user.className : null);
   const { flow, busy, error, setError, save } = useSave('ClassPick');
 
   const submit = () => {
     if (!cls) return setError(L('Choose your class.', 'Choisissez votre classe.'));
     const years = examYears(cls);
+    if (classFrById(cls)) {
+      const keep = (user?.subjects || []).filter((id) => SUBJECTS_FR.some((s) => s.id === id));
+      return save({ className: cls, level: classLevel(cls), examYear: years.includes(user?.examYear) ? user.examYear : years[0], schoolType: 'general', stream: null, specialty: null, subjects: keep.length >= 2 ? keep : ['biology', 'physics', 'chemistry', 'maths', 'french', 'english'] });
+    }
     save({
       className: cls,
       level: classLevel(cls),
@@ -134,19 +141,36 @@ export function ClassPick() {
     </V>
   );
 
+  const groupFr = (cycle, title) => (
+    <V c="gap-space-xs">
+      <T c="font-label-lg text-label-lg text-on-surface">{title}</T>
+      {rows(CLASSES_FR.filter((k) => k.cycle === cycle), 4).map((row) => (
+        <V key={row[0].id} c="flex-row gap-space-xs">
+          {row.map((k) => (
+            <Choice key={k.id} on={cls === k.id} label={classFrLabel(k.id)} onPress={() => setCls(k.id)} />
+          ))}
+          {row.length < 4 && Array.from({ length: 4 - row.length }, (_, i) => <V key={i} c="flex-1" />)}
+        </V>
+      ))}
+    </V>
+  );
+
   return (
     <StepScreen
       screen="ClassPick"
       flow={flow}
       title={L('Which class are you in this school year?', 'En quelle classe êtes-vous cette année ?')}
-      sub={L('Your lessons and papers follow the programme of this class.', 'Vos leçons et épreuves suivent le programme de cette classe.')}
+      sub={fr ? L('Francophone subsystem: BEPC, Probatoire and Baccalauréat.', 'Sous-système francophone : BEPC, Probatoire et Baccalauréat.') : L('Your lessons and papers follow the programme of this class.', 'Vos leçons et épreuves suivent le programme de cette classe.')}
       onContinue={submit}
       busy={busy}
       error={error}
     >
       <V c="gap-space-md" accessibilityRole="radiogroup">
-        {group('O', L('Secondary school', 'Premier cycle'))}
-        {group('A', L('Sixth Form', 'Second cycle'))}
+        {fr ? groupFr(1, L('First cycle (BEPC)', 'Premier cycle (BEPC)')) : group('O', L('Secondary school', 'Premier cycle'))}
+        {fr ? groupFr(2, L('Second cycle (Probatoire, Baccalauréat)', 'Second cycle (Probatoire, Baccalauréat)')) : group('A', L('Sixth Form', 'Second cycle'))}
+        <P c="py-space-xs" onPress={() => { setFr(!fr); setCls(null); }} accessibilityRole="button">
+          <T c="font-label-lg text-label-lg text-primary-container">{fr ? L('I am in the anglophone subsystem (Form 1 to Upper Sixth)', 'Je suis dans le sous-système anglophone (Form 1 à Upper Sixth)') : L('I am in the francophone subsystem (6e to Terminale)', 'Je suis dans le sous-système francophone (6e à Terminale)')}</T>
+        </P>
       </V>
     </StepScreen>
   );
@@ -238,12 +262,58 @@ export function Series() {
 
 export function Subjects() {
   const { user } = useApp();
+  if (classFrById(user?.className)) return <SubjectsFr />;
+  return <SubjectsMain />;
+}
+
+// The francophone programme's subjects (the tutor uses them to answer).
+function SubjectsFr() {
+  const { user } = useApp();
+  const L = useL();
+  const lang = useLang();
+  const [subjects, setSubjects] = useState(() => (user?.subjects || []).filter((id) => SUBJECTS_FR.some((s) => s.id === id)));
+  const { flow, busy, error, setError, save } = useSave('Subjects');
+  const toggle = (id) => setSubjects((list) => (list.includes(id) ? list.filter((s) => s !== id) : [...list, id]));
+  const submit = () => (subjects.length ? save({ subjects }) : setError(L('Choose at least one subject.', 'Choisissez au moins une matière.')));
+  return (
+    <StepScreen screen="Subjects" flow={flow} title={L('Which subjects do you study?', 'Quelles matières étudiez-vous ?')} sub={L('The tutor answers in the way of your programme.', 'Le tuteur répond selon votre programme.')} onContinue={submit} busy={busy} error={error}>
+      <SubjectList list={SUBJECTS_FR} picked={subjects} toggle={toggle} lang={lang} />
+    </StepScreen>
+  );
+}
+
+// Subjects as a ticked list, each with what it is about.
+function SubjectList({ list, picked, toggle, lang, right }) {
+  return (
+    <V c="bg-surface-container-lowest rounded-xl border border-outline-variant">
+      {list.map((s, i) => {
+        const on = picked.includes(s.id);
+        const about = SUBJECT_ABOUT[s.id]?.[lang === 'fr' ? 'fr' : 'en'];
+        return (
+          <P key={s.id} c={`flex-row items-center gap-space-sm px-space-md py-space-sm min-h-[56px] ${i ? 'border-t border-surface-container' : ''}`} onPress={() => toggle(s.id)} scale={1} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={lang === 'fr' ? s.fr : s.en}>
+            <V c={`w-6 h-6 rounded items-center justify-center ${on ? 'bg-primary-container' : 'border-2 border-outline-variant'}`}>{on && <Ic n="check" s={16} c="on-primary" />}</V>
+            <V c="flex-1 gap-0.5">
+              <T c="font-label-lg text-label-lg text-on-surface">{lang === 'fr' ? s.fr : s.en}</T>
+              {!!about && <T c="font-body-sm text-body-sm text-on-surface-variant">{about}</T>}
+            </V>
+            {!!right && <T c="font-body-sm text-body-sm text-on-surface-variant">{right(s)}</T>}
+          </P>
+        );
+      })}
+    </V>
+  );
+}
+
+function SubjectsMain() {
+  const { user } = useApp();
   const L = useL();
   const lang = useLang();
   const cls = classById(user?.className) ? user.className : 'Form 5';
   const level = classLevel(cls);
   const levelName = LEVELS[level][lang === 'fr' ? 'fr' : 'en'];
-  const choices = subjectsForClass(cls);
+  // A technical school shows only the subjects of its stream, each with what it covers.
+  const techStream = user?.schoolType === 'technical' && level === 'O' ? streamById(user?.stream) : null;
+  const choices = techStream ? subjectsForClass(cls).filter((s) => techStream.subjects.includes(s.id)) : subjectsForClass(cls);
   const interim = choices.filter((s) => s.level !== level);
   const comingSoon = subjectsForLevel(level).filter((s) => !s.available);
   const [subjects, setSubjects] = useState(() => {
@@ -277,19 +347,13 @@ export function Subjects() {
           {L('Where an Advanced Level course is still being written, study the Ordinary Level subject it builds on until it is ready.', 'Quand un cours de l’Advanced Level est encore en préparation, étudiez en attendant la matière de l’Ordinary Level sur laquelle il repose.')}
         </T>
       )}
-      <V c="bg-surface-container-lowest rounded-xl border border-outline-variant">
-        {choices.map((s, i) => {
-          const on = subjects.includes(s.id);
-          return (
-            <P key={s.id} c={`flex-row items-center gap-space-sm px-space-md py-space-sm min-h-[52px] ${i ? 'border-t border-surface-container' : ''}`} onPress={() => toggle(s.id)} scale={1} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={lang === 'fr' ? s.fr : s.en}>
-              <V c={`w-6 h-6 rounded items-center justify-center ${on ? 'bg-primary-container' : 'border-2 border-outline-variant'}`}>{on && <Ic n="check" s={16} c="on-primary" />}</V>
-              <T c="font-label-lg text-label-lg text-on-surface flex-1">{lang === 'fr' ? s.fr : s.en}</T>
-              <T c="font-body-sm text-body-sm text-on-surface-variant">{!s.code ? L('School subject', 'Matière scolaire') : s.level === level ? s.code : `${LEVELS[s.level].short} ${s.code}`}</T>
-            </P>
-          );
-        })}
-      </V>
-      {!!comingSoon.length && (
+      <SubjectList list={choices} picked={subjects} toggle={toggle} lang={lang} right={(s) => (!s.code ? '' : s.level === level ? s.code : `${LEVELS[s.level].short} ${s.code}`)} />
+      {!!techStream && (
+        <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>
+          {L('Your workshop subjects are taught at school; Klass8 covers the general and related subjects of your stream.', 'Vos matières d’atelier se font à l’école ; Klass8 couvre les matières générales et associées de votre filière.')}
+        </T>
+      )}
+      {!techStream && !!comingSoon.length && (
         <V c="gap-1">
           <T c="font-label-md text-label-md text-on-surface-variant">{L(`Being written for the ${levelName}`, `En préparation pour l’${levelName}`)}</T>
           <T c="font-body-md text-body-md text-on-surface-variant">{comingSoon.map((s) => `${lang === 'fr' ? s.fr : s.en} (${s.code})`).join(', ')}.</T>

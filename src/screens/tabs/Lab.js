@@ -27,12 +27,7 @@ export default function Lab({ navigation }) {
   return (
     <Screen header={<TabHeader title={L('Lab', 'Labo')} subtitle={L('Practicals with real readings, step by step', 'TP avec de vraies mesures, pas à pas')} />}>
       <V c="pt-space-md pb-space-xl gap-space-lg">
-        <V c="gap-space-xs">
-          <StepLine step={L('Step 1 of 3', 'Étape 1 sur 3')} text={L('Choose a subject', 'Choisissez une matière')} />
-          <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
-            {L('Tap a subject, then a topic, then the practical you want to do.', 'Touchez une matière, puis un thème, puis le TP à faire.')}
-          </T>
-        </V>
+        <StepLine text={L('Your subjects', 'Vos matières')} />
 
         {!cards.length && (
           <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>

@@ -59,12 +59,7 @@ export default function Exams({ navigation }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
     >
       <V c="pt-space-md pb-space-xl gap-space-lg">
-        <V c="gap-space-xs">
-          <StepLine step={L('Step 1 of 3', 'Étape 1 sur 3')} text={L('Choose a subject', 'Choisissez une matière')} />
-          <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
-            {L('Tap a subject to see its papers, topic quizzes and your results.', 'Touchez une matière pour voir ses épreuves, ses quiz et vos résultats.')}
-          </T>
-        </V>
+        <StepLine text={L('Your subjects', 'Vos matières')} />
 
         <SubjectGrid
           items={cards}

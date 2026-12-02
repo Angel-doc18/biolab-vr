@@ -27,7 +27,12 @@ export const FLOWS = {
 
 // The series step is only for a general school's Sixth Form.
 const SIXTH = ['Lower Sixth', 'Upper Sixth'];
-const applies = (step, user) => step !== 'Series' || (SIXTH.includes(user?.className) && user?.schoolType !== 'technical');
+// A French-speaking student is asked the francophone classes straight away
+// (general schools: the francophone technical programme is not in Klass8 yet).
+const applies = (step, user) => {
+  if (step === 'SchoolKind') return user?.lang !== 'fr';
+  return step !== 'Series' || (SIXTH.includes(user?.className) && user?.schoolType !== 'technical');
+};
 
 export function stepsFor(user, flow) {
   const list = (flow && FLOWS[flow]) || ONBOARDING[user?.role] || ONBOARDING.student;
