@@ -48,6 +48,14 @@ const CLASS_GUIDE = {
   'Form 5': 'The student is in Form 5, the GCE Ordinary Level examination class. Answer at full O Level standard and show how marks are earned.',
   'Lower Sixth': 'The student is in Lower Sixth, the first year of the GCE Advanced Level course. Answer at A Level depth.',
   'Upper Sixth': 'The student is in Upper Sixth, the GCE Advanced Level examination class. Answer at full A Level standard, with exam technique.',
+  // the francophone subsystem (BEPC, Probatoire, Baccalauréat)
+  '6e': 'The student is in 6e, the first year of secondary school in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Keep to basic ideas in very simple words with everyday Cameroonian examples.',
+  '5e': 'The student is in 5e in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Keep to basic ideas in simple language, and explain each new term.',
+  '4e': 'The student is in 4e in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Explain ideas fully but simply, preparing for the BEPC.',
+  '3e': 'The student is in 3e, the BEPC examination class, in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Answer at BEPC standard and show how marks are earned.',
+  '2nde': 'The student is in Seconde in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Answer at the level of the second cycle, preparing for the Probatoire.',
+  '1re': 'The student is in Première, the Probatoire examination class, in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Answer at Probatoire standard, with exam technique.',
+  'Tle': 'The student is in Terminale, the Baccalauréat examination class, in the francophone subsystem of Cameroon (MINESEC programme). Follow the francophone programme and its terms (for example SVT, PCT), the way francophone teachers present work, and answer in French unless asked otherwise. Answer at Baccalauréat standard, with exam technique.',
 };
 export const classGuide = (className) => CLASS_GUIDE[className] || null;
 
