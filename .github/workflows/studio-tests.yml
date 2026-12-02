@@ -1,0 +1,29 @@
+name: Studio tests
+
+# The Video Studio's tests (plan builder, safety, request guard, demo refusal,
+# signed links). No secrets are used or printed.
+on:
+  pull_request:
+    paths: ['studio/**', 'worker/src/routes/studio.js', 'worker/server/main.js', '.github/workflows/studio-tests.yml']
+  push:
+    branches: [studio]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install
+        run: |
+          cd studio && npm ci --no-audit --no-fund
+          cd ../worker && npm ci --omit=dev --no-audit --no-fund
+      - name: Test
+        run: cd studio && npm test
