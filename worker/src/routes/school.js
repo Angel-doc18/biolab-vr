@@ -232,8 +232,10 @@ export async function createLinkCode(request, env) {
   return created({ code, expiresAt: now() + 48 * 3600_000 });
 }
 
+// Parents, and teachers who follow their own child (the parent features on the
+// same account), link a child with the code from the child's phone.
 export async function linkChild(request, env) {
-  const user = await requireUser(request, env, ['parent']);
+  const user = await requireUser(request, env, ['parent', 'teacher']);
   await limit(env.AUTH_LIMITER, `plink:${user.id}`, 'Too many attempts. Wait a minute and try again.');
   const b = await readJson(request);
   const code = str(b.code, 'Link code', { min: 8, max: 8 }).toUpperCase();
@@ -252,7 +254,7 @@ export async function linkChild(request, env) {
 }
 
 export async function myChildren(request, env) {
-  const user = await requireUser(request, env, ['parent']);
+  const user = await requireUser(request, env, ['parent', 'teacher']);
   const { results } = await env.DB.prepare('SELECT student_id FROM parent_links WHERE parent_id = ?').bind(user.id).all();
   const reports = [];
   for (const r of results) {

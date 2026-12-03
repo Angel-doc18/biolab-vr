@@ -223,7 +223,8 @@ function PlansScreen({ navigation, route }) {
   const [choice, setChoice] = useState(freeUntil ? 'free' : 'year');
   const [licence, setLicence] = useState(false);
   // A parent paying for children: route.params.for may name the children to start with.
-  const parent = user?.role === 'parent';
+  // (a teacher who follows a child pays for them the same way)
+  const parent = user?.role === 'parent' || user?.role === 'teacher';
   const [kids, setKids] = useState([]);
   const [picked, setPicked] = useState(() => new Set(route.params?.for || []));
   const [selfOn, setSelfOn] = useState(() => !(route.params?.for || []).length);

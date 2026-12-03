@@ -6,6 +6,10 @@ import { post } from '../../api/client';
 import { useL, useLang } from '../../i18n';
 import { OPEN_SUBJECTS as SUBJECTS, subjectById, subjectLabel, subjectName } from '../../data/subjects';
 import { OnbHeader, StepBar } from './Steps';
+import { nextStep } from '../../navigation/routes';
+
+// the step after this one during sign-up (the child question for a teacher)
+const after = () => nextStep('teacher', 'CreateClass');
 
 // Teachers create a class; students join it with the generated code.
 export default function CreateClass({ navigation, route }) {
@@ -34,7 +38,7 @@ export default function CreateClass({ navigation, route }) {
   };
 
   return (
-    <Screen keyboard header={<OnbHeader onSkip={fromPortal ? undefined : () => navigation.navigate('SetupDone')} />}>
+    <Screen keyboard header={<OnbHeader onSkip={fromPortal ? undefined : () => navigation.navigate(after())} />}>
       {!fromPortal && <StepBar screen="CreateClass" />}
       <V c="gap-space-xs mb-space-lg pt-space-sm">
         <T c="font-headline-lg text-headline-lg text-on-surface tracking-tight">{L('Create a class', 'Créer une classe')}</T>
@@ -64,7 +68,7 @@ export default function CreateClass({ navigation, route }) {
           <ErrorNote error={error} />
           <Cta variant="dark" icon={null} label={L('Create class', 'Créer la classe')} loading={busy} onPress={submit} />
           {!fromPortal && (
-            <P c="items-center py-2" onPress={() => navigation.navigate('SetupDone')}>
+            <P c="items-center py-2" onPress={() => navigation.navigate(after())}>
               <T c="font-label-md text-label-md text-on-surface-variant">{L('Later', 'Plus tard')}</T>
             </P>
           )}
@@ -86,9 +90,9 @@ export default function CreateClass({ navigation, route }) {
                 <T c="font-label-md text-label-md text-on-primary">{copied ? L('Copied', 'Copié') : L('Copy', 'Copier')}</T>
               </P>
             </V>
-            <T c="font-body-sm text-body-sm text-on-primary-container">{L('Students type this code when they register, or later from Me, then Join a class.', 'Les élèves saisissent ce code à l’inscription, ou plus tard depuis Moi, puis Rejoindre une classe.')}</T>
+            <T c="font-body-sm text-body-sm text-on-primary-container">{L('Students type this code in Me, then Join a class.', 'Les élèves saisissent ce code dans Moi, puis Rejoindre une classe.')}</T>
           </V>
-          <Cta variant="dark" icon={null} label={fromPortal ? L('Done', 'Terminé') : L('Continue', 'Continuer')} onPress={() => (fromPortal ? navigation.goBack() : navigation.navigate('SetupDone'))} />
+          <Cta variant="dark" icon={null} label={fromPortal ? L('Done', 'Terminé') : L('Continue', 'Continuer')} onPress={() => (fromPortal ? navigation.goBack() : navigation.navigate(after()))} />
         </V>
       )}
     </Screen>

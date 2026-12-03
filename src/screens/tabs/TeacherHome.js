@@ -13,6 +13,7 @@ import { labsFor } from '../../data/labs';
 import { mockRef, p1For } from '../../lib/exam';
 import { minutesLabel, subjectName } from '../../data/subjects';
 import { Section, Shortcut } from './Home';
+import { ChildCard } from './ParentHome';
 import { firstName, greeting } from '../../state/selectors';
 import ChargesCard from '../../ui/ChargesCard';
 
@@ -337,11 +338,13 @@ export default function TeacherHome({ navigation }) {
   const lang = useLang();
   const [classes, setClasses] = useState(null);
   const [chats, setChats] = useState([]);
+  const [kids, setKids] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     refreshUnread?.();
-    const [c, s] = await Promise.allSettled([get('/v1/classes'), get('/v1/study/chats')]);
+    const [c, s, k] = await Promise.allSettled([get('/v1/classes'), get('/v1/study/chats'), get('/v1/parent/children')]);
+    if (k.status === 'fulfilled') setKids(k.value.items || []);
     if (c.status === 'fulfilled') setClasses(c.value.items);
     else setClasses((x) => x || []);
     if (s.status === 'fulfilled') setChats((s.value.chats || []).slice(0, 3));
@@ -415,6 +418,17 @@ export default function TeacherHome({ navigation }) {
             </V>
           )}
         </Section>
+
+        {/* the parent features, for a teacher who follows their own child */}
+        {kids.length > 0 && (
+          <Section title={kids.length === 1 ? L('Your child', 'Votre enfant') : L('Your children', 'Vos enfants')} action={L('Add', 'Ajouter')} onAction={() => navigation.navigate('LinkChild', { fromHome: true })}>
+            <V c="gap-space-sm">
+              {kids.map((r) => (
+                <ChildCard key={r.student.id} r={r} L={L} onOpen={() => navigation.navigate('ChildDetail', { studentId: r.student.id, name: r.student.name })} />
+              ))}
+            </V>
+          </Section>
+        )}
 
         {!!chats.length && (
           <Section title={L('Recently prepared', 'Préparé récemment')} action={L('Assistant', 'Assistant')} onAction={() => navigation.navigate('Study')}>
