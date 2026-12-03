@@ -18,7 +18,7 @@ export const PAY_STATUS = {
   FAILED: ['Failed', 'Échoué', 'bad'],
   EXPIRED: ['Expired', 'Expiré', 'bad'],
 };
-export const planName = (plan, L) => (plan === 'year' ? L('1 year', '1 an') : plan === 'month' ? L('1 month', '1 mois') : plan);
+export const planName = (plan, L) => (plan === 'year' ? L('1 year', '1 an') : plan === 'month' ? L('1 month', '1 mois') : plan === 'papers' ? L('Past papers', 'Épreuves') : plan);
 
 export default function AdminHome({ navigation }) {
   const L = useL();

@@ -17,6 +17,10 @@ import { readDocument } from '../lib/docs.js';
 import { notify } from '../lib/notify.js';
 import { securityEvent } from '../lib/monitor.js';
 import { buildPack, isRunning, jobOf, levelOf, paperOut, questionOut, startExtract, startSolve, visiblePapers } from '../lib/past.js';
+import { PAPER_PRICE, unlockPaper } from './billing.js';
+import { publicAdmin } from '../lib/adminAuth.js';
+import { signJwt, verifyJwt } from '../lib/crypto.js';
+import { zipSync, strToU8 } from 'fflate';
 
 const MAX_PAGES = 40;
 const MAX_PAGE_B64 = 2_000_000; // about 1.5 MB of photo
@@ -421,4 +425,76 @@ export async function paperPack(request, env, id) {
   if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
   if (p.kind === 'practice') requireAccess(user, env);
   return ok({ pack: await buildPack(env, p) });
+}
+
+// ---------- downloading a paper ----------
+// Klass8's GCE papers download (as PDFs, made on the phone) for 50 FCFA each,
+// solutions included; a teacher's own papers are free for their classes, and
+// staff accounts are free. The app shows the download only when allowed.
+async function downloadState(env, user, p) {
+  const free = p.owner_kind !== 'klass8' || Boolean(user.is_admin);
+  const unlocked = free || Boolean(await env.DB.prepare('SELECT 1 FROM paper_unlocks WHERE user_id = ? AND paper_id = ?').bind(user.id, p.id).first());
+  const c = await env.DB.prepare('SELECT credits FROM paper_credits WHERE user_id = ?').bind(user.id).first();
+  return { download: unlocked, free, price: PAPER_PRICE, credits: c?.credits || 0 };
+}
+
+// GET /v1/past/:id/access
+export async function paperAccess(request, env, id) {
+  const user = await requireUser(request, env);
+  const p = (await visiblePapers(env, user)).find((x) => x.id === id);
+  if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
+  return ok(await downloadState(env, user, p));
+}
+
+// POST /v1/past/:id/unlock   spends one paper credit
+export async function unlockForDownload(request, env, id) {
+  const user = await requireUser(request, env);
+  const p = (await visiblePapers(env, user)).find((x) => x.id === id);
+  if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
+  const state = await downloadState(env, user, p);
+  if (state.download) return ok(state);
+  if (!(await unlockPaper(env, user.id, id))) throw new HttpError(402, `Buy paper credits first (${PAPER_PRICE} FCFA a paper).`, 'no_credits');
+  return ok(await downloadState(env, user, p));
+}
+
+// ---------- the CTO's copy of every past paper ----------
+// GET /v1/admin/past/export/link  -> a signed link for 15 minutes (owners only)
+export async function exportLink(request, env) {
+  const a = await requireAdmin(request, env);
+  if (!publicAdmin(a).can.owner) throw new HttpError(403, 'Only the founder or the CTO can download every past paper.', 'forbidden');
+  const token = await signJwt({ sub: a.id || 'operator', kind: 'past_export' }, env.JWT_SECRET, 900);
+  await securityEvent(env, 'past_export', request, `${a.name}: download link for every past paper`);
+  return ok({ url: `/v1/past-export/${token}`, expiresIn: 900 });
+}
+
+const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'paper';
+
+// GET /v1/past-export/:token  -> one zip: a folder per subject, a folder per
+// paper with its questions and solutions (paper.json, questions.txt) and the
+// photos of its pages.
+export async function exportZip(request, env, token) {
+  const claims = await verifyJwt(token, env.JWT_SECRET).catch(() => null);
+  if (!claims || claims.kind !== 'past_export') throw new HttpError(404, 'Not found.', 'not_found');
+  const { results: papers } = await env.DB.prepare("SELECT * FROM past_papers WHERE owner_kind = 'klass8' AND kind != 'test' ORDER BY subject, year DESC, paper").all();
+  const files = {};
+  const index = [];
+  for (const p of papers) {
+    const dir = `Klass8 past papers/${safeName(subjectTitle(p.subject))}/${safeName(`${p.year} Paper ${p.paper}${p.session ? ` ${p.session}` : ''}${p.kind === 'practice' ? ' (Klass8 practice)' : ''}${p.status !== 'published' ? ' (draft)' : ''}`)}`;
+    const { results: rows } = await env.DB.prepare('SELECT * FROM past_questions WHERE paper_id = ? ORDER BY n').bind(p.id).all();
+    const questions = rows.map((r) => questionOut(r, { solution: true }));
+    const text = questions
+      .map((q) => [`${q.label}. ${q.text}`, ...q.parts.map((pt) => `   (${pt.label}) ${pt.text}${pt.marks ? ` [${pt.marks}]` : ''}`), ...(q.kind === 'mcq' ? q.options.map((o) => `   ${o}`) : []), q.key ? `   Answer: ${q.key}` : null, q.solution?.answer ? `   Solution: ${q.solution.answer}` : null].filter(Boolean).join('\n'))
+      .join('\n\n');
+    files[`${dir}/paper.json`] = strToU8(JSON.stringify({ ...paperOut(p), questions }, null, 1));
+    files[`${dir}/questions.txt`] = strToU8(`${p.title}\n\n${text}\n`);
+    const { results: pages } = await env.DB.prepare('SELECT n, mime, data FROM past_pages WHERE paper_id = ? ORDER BY n').bind(p.id).all();
+    for (const pg of pages) files[`${dir}/pages/page-${pg.n}.${pg.mime === 'image/png' ? 'png' : pg.mime === 'image/webp' ? 'webp' : 'jpg'}`] = [new Uint8Array(Buffer.from(pg.data, 'base64')), { level: 0 }];
+    index.push(`${subjectTitle(p.subject)}, ${p.year} Paper ${p.paper}: ${questions.length} questions, ${questions.filter((q) => q.solution).length} solved, ${p.status}`);
+  }
+  files['Klass8 past papers/index.txt'] = strToU8(`Every past paper in Klass8 (${papers.length}), ${new Date().toISOString().slice(0, 10)}\n\n${index.join('\n')}\n`);
+  const zip = zipSync(files, { level: 6 });
+  return new Response(zip, {
+    status: 200,
+    headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="Klass8 past papers ${new Date().toISOString().slice(0, 10)}.zip"`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+  });
 }

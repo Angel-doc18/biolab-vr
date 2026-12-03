@@ -1,12 +1,14 @@
 // The past papers a person added (Klass8 on the admin console, or a teacher
 // for their classes), and a new one: subject, year, paper. Opens the editor.
 import { useCallback, useEffect, useState } from 'react';
+import { Linking, Platform } from 'react-native';
 import { Ic, Input, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
 import * as userApi from '../../api/client';
 import * as adminApi from '../../api/adminClient';
+import { API_BASE } from '../../api/base';
 import { SUBJECTS } from '../../data/subjects';
 
 export const pastApi = (admin) => ({ api: admin ? adminApi : userApi, base: admin ? '/v1/admin/past' : '/v1/teacher/past' });
@@ -66,6 +68,26 @@ export default function PastEdit({ navigation, route }) {
             ? L('Add a paper Klass8 has the right to publish: photograph its pages (or send its PDF). Klass8 copies every question exactly as printed, solves each one once, step by step, and everyone gets it with all the answers, offline.', 'Ajoutez une épreuve que Klass8 a le droit de publier : photographiez ses pages (ou envoyez son PDF). Klass8 copie chaque question telle qu’imprimée, résout chacune une fois, pas à pas, et tout le monde la reçoit avec les réponses, hors ligne.')
             : L('Add a paper for your classes: photograph its pages (or send its PDF). Klass8 copies every question exactly as printed and solves each one step by step; your students get it with all the answers, offline.', 'Ajoutez une épreuve pour vos classes : photographiez ses pages (ou envoyez son PDF). Klass8 copie chaque question telle qu’imprimée et résout chacune pas à pas ; vos élèves la reçoivent avec les réponses, hors ligne.')}
         </T>
+        {admin && adminApi.currentAdmin()?.can?.owner && (
+          <P
+            c="flex-row items-center gap-space-sm"
+            onPress={async () => {
+              try {
+                // a signed link for 15 minutes: one zip, a folder per subject and per paper
+                const { url } = await adminApi.get('/v1/admin/past/export/link');
+                const full = `${API_BASE}${url}`;
+                if (Platform.OS === 'web') window.location.assign(full);
+                else await Linking.openURL(full);
+              } catch (e) {
+                setError(e);
+              }
+            }}
+            accessibilityRole="button"
+          >
+            <Ic n="folder_zip" s={22} c="primary-container" />
+            <T c="font-label-lg text-label-lg text-primary-container flex-1">{L('Download every past paper (one folder, zip)', 'Télécharger toutes les épreuves (un dossier, zip)')}</T>
+          </P>
+        )}
         {!form ? (
           <Cta label={L('New paper', 'Nouvelle épreuve')} icon="add" onPress={() => setForm({ level: 'O', subject: null, year: String(new Date().getFullYear() - 1), paper: 1, session: 'June', minutes: '' })} />
         ) : (

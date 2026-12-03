@@ -19,10 +19,13 @@ import { PROVIDERS, operatorFor } from '../../lib/payments';
 export default function Pay({ navigation, route }) {
   const { user, refreshMe, refreshQuota } = useApp();
   const L = useL();
-  const plan = route.params?.plan === 'month' ? 'month' : 'year';
+  const plan = route.params?.plan === 'month' ? 'month' : route.params?.plan === 'papers' ? 'papers' : 'year';
   const months = plan === 'month' ? Math.min(11, Math.max(1, route.params?.months || 1)) : 1;
+  // past papers to download: how many (credits), and the paper unlocked once paid
+  const papers = plan === 'papers' ? [1, 2, 5, 10].find((n) => n === route.params?.papers) || 2 : 0;
+  const paperId = plan === 'papers' ? route.params?.paperId : null;
   // A parent paying for children: their ids and names, and whether the parent is included.
-  const forIds = route.params?.for || [];
+  const forIds = plan === 'papers' ? [] : route.params?.for || [];
   const self = forIds.length ? !!route.params?.self : true;
   const count = forIds.length + (self ? 1 : 0);
   const whoFor = [...(self && forIds.length ? [L('you', 'vous')] : []), ...(route.params?.names || [])].join(', ');
@@ -56,14 +59,14 @@ export default function Pay({ navigation, route }) {
   useFocusEffect(loadPlans);
   useEffect(() => () => clearTimeout(poll.current), []);
 
-  const unit = (plans || LOCAL_PLANS)[plan]?.amount;
-  const amount = unit ? unit * count * months : unit;
+  const unit = plan === 'papers' ? 50 : (plans || LOCAL_PLANS)[plan]?.amount;
+  const amount = plan === 'papers' ? 50 * papers : unit ? unit * count * months : unit;
   // The same sums as the server: earnings first, at least 100 FCFA by mobile money.
   let credit = useEarnings && amount ? Math.min(earnings, amount) : 0;
   if (credit < (amount || 0) && (amount || 0) - credit < 100) credit = Math.max(0, (amount || 0) - 100);
   const cash = (amount || 0) - credit;
   const prov = PROVIDERS.find((p) => p.id === provider);
-  const planName = plan === 'year' ? L('One year', 'Un an') : months > 1 ? `${months} ${L('months', 'mois')}` : L('One month', 'Un mois');
+  const planName = plan === 'papers' ? `${papers} ${L('past papers to download', 'épreuves à télécharger')}` : plan === 'year' ? L('One year', 'Un an') : months > 1 ? `${months} ${L('months', 'mois')}` : L('One month', 'Un mois');
 
   const check = async (id, tries = 0) => {
     try {
@@ -116,7 +119,7 @@ export default function Pay({ navigation, route }) {
     setError(null);
     try {
       const who = forIds.length ? { for: forIds, self } : {};
-      const extra = { months, useEarnings: credit > 0, ...who };
+      const extra = plan === 'papers' ? { papers, paperId, useEarnings: credit > 0 } : { months, useEarnings: credit > 0, ...who };
       const body = checkout === 'prompt' && cash > 0 ? { plan, phone: `237${d}`, medium: provider, ...extra } : { plan, ...extra };
       const r = await post('/v1/billing/pay', body);
       // Paid in full from earnings: open now, nothing to wait for.
@@ -282,8 +285,12 @@ export default function Pay({ navigation, route }) {
                 <T c="font-headline-md text-headline-md text-on-surface" style={{ fontWeight: '700' }}>
                   {L('Payment received', 'Paiement reçu')}
                 </T>
-                <T c="font-body-md text-body-md text-on-surface-variant">{L('Klass8 is now open on your account, on any phone you log in to.', 'Klass8 est maintenant ouvert sur votre compte, sur tout téléphone où vous vous connectez.')}</T>
-                <Cta variant="dark" icon={null} label={L('Continue', 'Continuer')} onPress={() => (setPayment(null), navigation.reset({ index: 0, routes: [{ name: 'Main' }] }))} />
+                {plan === 'papers' ? (
+                  <T c="font-body-md text-body-md text-on-surface-variant">{paperId ? L('The paper is unlocked: download it with its solutions. Your other credits unlock a paper from its page.', 'L’épreuve est débloquée : téléchargez-la avec ses solutions. Vos autres crédits débloquent une épreuve depuis sa page.') : L('Your paper credits are ready: unlock a paper from its page.', 'Vos crédits sont prêts : débloquez une épreuve depuis sa page.')}</T>
+                ) : (
+                  <T c="font-body-md text-body-md text-on-surface-variant">{L('Klass8 is now open on your account, on any phone you log in to.', 'Klass8 est maintenant ouvert sur votre compte, sur tout téléphone où vous vous connectez.')}</T>
+                )}
+                <Cta variant="dark" icon={null} label={L('Continue', 'Continuer')} onPress={() => (setPayment(null), plan === 'papers' ? navigation.goBack() : navigation.reset({ index: 0, routes: [{ name: 'Main' }] }))} />
               </>
             ) : payment?.status === 'PENDING' && payment.link ? (
               <>

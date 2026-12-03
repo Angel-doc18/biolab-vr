@@ -117,3 +117,95 @@ ${structured.length ? `${both ? `<table class="sec"><tr><td>${esc(L('Section B: 
 </body></html>`;
 }
 
+
+// ---------- GCE past papers, as the GCE prints them ----------
+// Black on white, Times, the Board's header, the questions numbered as
+// printed, and the page photo under a question that uses a figure (each page
+// once).
+const NUM = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
+export function durationWords(minutes) {
+  if (!minutes) return '';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const words = { 15: 'fifteen', 30: 'thirty', 45: 'forty-five' }[m] || String(m);
+  if (!h) return `${words[0].toUpperCase()}${words.slice(1)} minutes`;
+  return `${NUM[h] || h} hour${h > 1 ? 's' : ''}${m ? ` ${words} minutes` : ''}`;
+}
+const GCE_CSS = `${CSS}
+.gce{text-align:center;padding-bottom:6pt;border-bottom:2.2pt double #000}
+.board{font-size:13.5pt;font-weight:bold;text-transform:uppercase;letter-spacing:.3pt}
+.exam{font-size:12pt;margin-top:2pt}
+.gmeta{width:100%;border-collapse:collapse;margin:7pt 0 2pt;font-size:12pt}.gmeta td{padding:2pt 0;border:none;vertical-align:top}.gmeta td.r{text-align:right}
+.gtitle{font-size:14pt;font-weight:bold;text-transform:uppercase;text-align:center;margin:6pt 0 2pt}
+.fig{display:block;max-width:100%;max-height:430px;margin:6pt auto 2pt;border:.5pt solid #000}
+.copy{text-align:center;font-size:8.5pt;margin-top:10pt}`;
+
+function gceHeader(pack, title) {
+  const level = pack.level === 'A' ? 'Advanced Level' : 'Ordinary Level';
+  // a Klass8 practice paper never carries the Board's name
+  const practice = pack.kind === 'practice';
+  return `<div class="gce">
+<div class="board">${practice ? 'Klass8 practice paper' : 'The Cameroon General Certificate of Education Board'}</div>
+<div class="exam">${practice ? `In the format of the GCE ${level} examination` : 'General Certificate of Education Examination'}</div>
+</div>
+<table class="gmeta"><tr><td><b>${esc(`${pack.session ? `${pack.session} ` : ''}${pack.year}`).toUpperCase()}</b></td><td class="r"><b>${esc(level).toUpperCase()}</b></td></tr>
+<tr><td><b>Subject title:</b> ${esc(pack.subjectTitle || '')}</td><td class="r"><b>Paper No.:</b> ${esc(pack.paper)}</td></tr>
+${pack.minutes ? `<tr><td colspan="2"><b>Time allowed:</b> ${esc(durationWords(pack.minutes))}</td></tr>` : ''}</table>
+<div class="gtitle">${esc(title)}</div>`;
+}
+
+export function gcePaperHtml(pack, subjectTitle) {
+  const p = { ...pack, subjectTitle };
+  const mcq = pack.questions.filter((q) => q.kind === 'mcq').length;
+  const instructions =
+    mcq === pack.questions.length
+      ? 'Answer ALL the questions. Each question has four suggested answers, A, B, C and D. Choose the one you think is correct and record it on your answer sheet. Calculators may be used where the syllabus allows.'
+      : 'Answer the questions as directed in each section. Write your answers clearly, showing your working where it is needed. The marks for each question or part are shown in brackets.';
+  const seen = new Set();
+  const fig = (q) => {
+    if (!q.page || !(q.figure || q.diagram) || seen.has(q.page)) return '';
+    const pg = (pack.pages || []).find((x) => x.n === q.page);
+    if (!pg) return '';
+    seen.add(q.page);
+    return `<img class="fig" src="data:${pg.mime};base64,${pg.data}"/>`;
+  };
+  const body = pack.questions
+    .map((q) => {
+      const m = q.kind !== 'mcq' && q.marks ? `[${q.marks}]` : '';
+      let b = q.text ? `<div>${lines(q.text)}</div>` : '';
+      b += fig(q);
+      if (q.kind === 'mcq') b += (q.options || []).map((o) => `<div class="opt">${esc(o)}</div>`).join('');
+      b += (q.parts || []).map((pt) => `<table class="part"><tr><td class="l">(${esc(pt.label)})</td><td>${lines(pt.text)}</td><td class="m">${pt.marks ? `[${pt.marks}]` : ''}</td></tr></table>`).join('');
+      return `<table class="q"><tr><td class="n">${esc(q.label)}.</td><td>${b}</td><td class="m">${m}</td></tr></table>`;
+    })
+    .join('');
+  return `<!doctype html><html><head><meta charset="utf-8"/><style>${GCE_CSS}</style></head><body>
+${gceHeader(p, mcq === pack.questions.length ? 'Multiple choice question paper' : `Paper ${pack.paper}`)}
+<div class="cand"><b>Candidate name:</b> .............................................................. &nbsp; <b>Candidate No.:</b> ......................</div>
+<div class="instr"><b>INSTRUCTIONS TO CANDIDATES:</b> ${esc(instructions)}</div>
+${body}
+<div class="end">END OF PAPER</div>
+<div class="copy">${pack.kind === 'practice' ? 'Written by Klass8 for practice' : 'Past paper copy from Klass8'}</div>
+</body></html>`;
+}
+
+export function gceGuideHtml(pack, subjectTitle) {
+  const p = { ...pack, subjectTitle };
+  const mcq = pack.questions.filter((q) => q.kind === 'mcq');
+  const structured = pack.questions.filter((q) => q.kind !== 'mcq');
+  const rows = [];
+  for (let i = 0; i < mcq.length; i += 5) rows.push(mcq.slice(i, i + 5).map((q) => `<td><b>${esc(q.label)}.</b> ${esc(q.key || '?')}</td>`).join('') + '<td></td>'.repeat(Math.max(0, 5 - mcq.slice(i, i + 5).length)));
+  const scheme = structured
+    .map((q) => {
+      const g = q.solution?.markingGuide?.length ? q.solution.markingGuide : [{ point: q.solution?.answer || 'Not solved yet', marks: q.marks || '' }];
+      return `<div class="gq">Question ${esc(q.label)}${q.marks ? ` (${q.marks} marks)` : ''}</div><table class="guide"><tr><th>Marking point</th><th class="m">Marks</th></tr>${g.map((x) => `<tr><td>${lines(x.point)}</td><td class="m">${esc(x.marks)}</td></tr>`).join('')}</table>`;
+    })
+    .join('');
+  return `<!doctype html><html><head><meta charset="utf-8"/><style>${GCE_CSS}</style></head><body>
+${gceHeader(p, 'Marking guide')}
+${mcq.length ? `<table class="sec"><tr><td>Answer key</td><td class="r"></td></tr></table><table class="key">${rows.map((r) => `<tr>${r}</tr>`).join('')}</table>` : ''}
+${structured.length ? `<table class="sec"><tr><td>Marking scheme</td><td class="r"></td></tr></table>${scheme}` : ''}
+<div class="end">END OF MARKING GUIDE</div>
+<div class="copy">Marking guide prepared by Klass8</div>
+</body></html>`;
+}

@@ -197,6 +197,10 @@ const routes = [
   // GCE past papers (routes/past.js)
   ['GET', '/v1/past', past.listPapers],
   ['GET', `/v1/past/${ID}/pack`, past.paperPack],
+  ['GET', `/v1/past/${ID}/access`, past.paperAccess],
+  ['POST', `/v1/past/${ID}/unlock`, past.unlockForDownload],
+  ['GET', '/v1/admin/past/export/link', past.exportLink],
+  ['GET', '/v1/past-export/([A-Za-z0-9._-]{20,2000})', past.exportZip],
   ['GET', '/v1/admin/studio', studio.overview],
   ['POST', '/v1/admin/studio/jobs', studio.requestJob],
   ['POST', `/v1/admin/studio/jobs/${ID}/now`, studio.runNow],

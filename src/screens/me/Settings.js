@@ -209,7 +209,7 @@ export default function Settings({ navigation }) {
                   <V key={p.id} c="flex-row items-center justify-between bg-surface-container-low rounded-lg p-2.5">
                     <V>
                       <T c="font-label-md text-label-md text-on-surface">
-                        {p.plan === 'year' ? L('Platform charges, 1 year', 'Frais de plateforme, 1 an') : p.plan === 'month' ? L('Platform charges, 1 month', 'Frais de plateforme, 1 mois') : L('Pass', 'Pass')} · {p.amount} FCFA
+                        {p.plan === 'year' ? L('Platform charges, 1 year', 'Frais de plateforme, 1 an') : p.plan === 'month' ? L('Platform charges, 1 month', 'Frais de plateforme, 1 mois') : p.plan === 'papers' ? L('Past papers to download', 'Épreuves à télécharger') : L('Pass', 'Pass')} · {p.amount} FCFA
                       </T>
                       <T c="font-body-sm text-body-sm text-on-surface-variant">
                         {new Date(p.createdAt).toLocaleDateString('en-GB')} · {p.reference}
