@@ -10,9 +10,11 @@ export function routeAfterAuth(user) {
 // the class (the usual year for it); the study plan (target grade, daily time,
 // reminder) is set later from Me, so signing up stays short.
 export const ONBOARDING = {
-  student: ['SchoolKind', 'ClassPick', 'Series', 'Subjects', 'School', 'SetupDone'],
+  // joining a school and a class is done later, from Settings and Me
+  student: ['SchoolKind', 'ClassPick', 'Series', 'Subjects', 'SetupDone'],
   parent: ['LinkChild', 'SetupDone'],
-  teacher: ['School', 'CreateClass', 'SetupDone'],
+  // a teacher who also follows a child gets the parent features on this account
+  teacher: ['School', 'CreateClass', 'FollowChild', 'LinkChild', 'SetupDone'],
   partner: ['PartnerKind', 'SetupDone'],
 };
 

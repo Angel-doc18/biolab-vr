@@ -24,6 +24,7 @@ import * as adminAccount from './routes/adminAccount.js';
 import * as emailRoutes from './routes/email.js';
 import * as remindersAdmin from './routes/remindersAdmin.js';
 import * as past from './routes/past.js';
+import { SLOT_PATTERN } from './lib/llm.js';
 import * as studio from './routes/studio.js';
 import { runReminders } from './lib/reminders.js';
 import * as system from './routes/system.js';
@@ -178,8 +179,8 @@ const routes = [
   ['GET', '/v1/admin/system/ai-keys', keys.listAiKeys],
   ['GET', '/v1/admin/system/google', keys.getGoogleSettings],
   ['PUT', '/v1/admin/system/google', keys.putGoogleSettings],
-  ['PUT', `/v1/admin/system/ai-keys/(groq[1-6]|gemini1|gemini2|mistral)`, keys.putAiKey],
-  ['POST', `/v1/admin/system/ai-keys/(groq[1-6]|gemini1|gemini2|mistral)/test`, keys.testAiKey],
+  ['PUT', `/v1/admin/system/ai-keys/${SLOT_PATTERN}`, keys.putAiKey],
+  ['POST', `/v1/admin/system/ai-keys/${SLOT_PATTERN}/test`, keys.testAiKey],
   ['GET', '/v1/admin/system/email', keys.getEmailSettings],
   ['PUT', '/v1/admin/system/email', keys.putEmailSettings],
   ['POST', '/v1/admin/system/email/test', keys.testEmail],

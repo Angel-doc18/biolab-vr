@@ -88,7 +88,7 @@ export function Tag({ icon, text, warn }) {
 }
 
 // One child at a glance; the whole picture is a tap away.
-function ChildCard({ r, L, onOpen }) {
+export function ChildCard({ r, L, onOpen }) {
   const idle = r.lastActive ? Math.floor((Date.now() - r.lastActive) / DAY) : null;
   const { open, late, test } = workState(r);
   const due = r.access?.charging && !r.access.open;

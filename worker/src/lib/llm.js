@@ -1,5 +1,5 @@
-// One door to the AI for every feature: up to nine keys from three providers
-// (Groq x6, Google Gemini x2, Mistral x1), all spoken to the same way (the
+// One door to the AI for every feature: up to nineteen keys from three providers
+// (Groq x10, Google Gemini x5, Mistral x4), all spoken to the same way (the
 // OpenAI-compatible chat API each of them offers).
 //
 // Speed and staying up:
@@ -61,19 +61,18 @@ export const PROVIDERS = {
   },
 };
 
-// The nine places for a key. Groq counts its free allowance per organization,
-// so each Groq key adds requests only when it comes from its own organization.
-export const SLOTS = [
-  { id: 'groq1', provider: 'groq', env: 'GROQ_API_KEY', label: 'Groq, key 1' },
-  { id: 'groq2', provider: 'groq', env: 'GROQ_API_KEY_2', label: 'Groq, key 2' },
-  { id: 'groq3', provider: 'groq', env: 'GROQ_API_KEY_3', label: 'Groq, key 3' },
-  { id: 'groq4', provider: 'groq', env: 'GROQ_API_KEY_4', label: 'Groq, key 4' },
-  { id: 'groq5', provider: 'groq', env: 'GROQ_API_KEY_5', label: 'Groq, key 5' },
-  { id: 'groq6', provider: 'groq', env: 'GROQ_API_KEY_6', label: 'Groq, key 6' },
-  { id: 'gemini1', provider: 'gemini', env: 'GEMINI_API_KEY', label: 'Google Gemini, key 1' },
-  { id: 'gemini2', provider: 'gemini', env: 'GEMINI_API_KEY_2', label: 'Google Gemini, key 2' },
-  { id: 'mistral', provider: 'mistral', env: 'MISTRAL_API_KEY', label: 'Mistral' },
-];
+// The places for a key: Groq x10, Google Gemini x5, Mistral x4. Each provider
+// counts its free allowance per organization (Groq, Mistral) or per project
+// (Gemini), so a key adds requests only when it comes from its own one.
+const places = (provider, name, env, count) =>
+  Array.from({ length: count }, (_, i) => ({
+    id: provider === 'mistral' && i === 0 ? 'mistral' : `${provider}${i + 1}`,
+    provider,
+    env: i === 0 ? env : `${env}_${i + 1}`,
+    label: `${name}, key ${i + 1}`,
+  }));
+export const SLOTS = [...places('groq', 'Groq', 'GROQ_API_KEY', 10), ...places('gemini', 'Google Gemini', 'GEMINI_API_KEY', 5), ...places('mistral', 'Mistral', 'MISTRAL_API_KEY', 4)];
+export const SLOT_PATTERN = '(groq(?:10|[1-9])|gemini[1-5]|mistral[2-4]?)';
 // Which provider answers first: Groq is the fastest for text; photos and
 // documents are read best by Gemini.
 const TIERS = { text: ['groq', 'gemini', 'mistral'], vision: ['gemini', 'groq', 'mistral'] };

@@ -46,7 +46,7 @@ export async function initiatePayment(request, env) {
   // A parent can pay for their children in the same payment (and for
   // themselves or not). Only children linked to this parent can be chosen.
   const forIds = Array.isArray(b.for) ? [...new Set(b.for.map(String))].slice(0, 30) : [];
-  if (forIds.length && user.role !== 'parent') throw new HttpError(403, 'Only a parent can pay for other accounts.', 'forbidden');
+  if (forIds.length && !['parent', 'teacher'].includes(user.role)) throw new HttpError(403, 'Only a parent can pay for other accounts.', 'forbidden');
   if (forIds.length) {
     const marks = forIds.map(() => '?').join(', ');
     const { results: linked } = await env.DB.prepare(`SELECT l.student_id FROM parent_links l JOIN users u ON u.id = l.student_id WHERE l.parent_id = ? AND u.deleted_at IS NULL AND l.student_id IN (${marks})`)

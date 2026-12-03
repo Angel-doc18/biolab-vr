@@ -24,6 +24,7 @@ import School from '../screens/onboarding/School';
 import { Grade, Reminder, StudyTime } from '../screens/onboarding/PlanSteps';
 import SetupDone from '../screens/onboarding/SetupDone';
 import LinkChild from '../screens/onboarding/LinkChild';
+import FollowChild from '../screens/onboarding/FollowChild';
 import CreateClass from '../screens/onboarding/CreateClass';
 
 import Home from '../screens/tabs/Home';
@@ -149,12 +150,12 @@ const PUBLIC = ['Splash', 'Welcome', 'Language', 'Register', 'Login', 'Otp', 'Fo
 // What a student whose free month has ended (and who has not paid) can still
 // open: signing in and out, setting up the account, the platform charges and
 // settings. Anything else leads to the platform charges.
-const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit'];
+const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'FollowChild', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit'];
 
 // Parents and teachers whose time has ended keep their own tools: a parent's
 // children, reports and payments for them, a teacher's classes. The lessons,
 // practicals, papers and tutor (Learn, Lab, Exams) lead to the platform charges.
-const OPEN_FOR_PARENTS_TEACHERS = [...OPEN_WHEN_LOCKED, 'Main', 'Home', 'Me', 'Notifications', 'ParentReport', 'LinkChild', 'CreateClass', 'Legal'];
+const OPEN_FOR_PARENTS_TEACHERS = [...OPEN_WHEN_LOCKED, 'Main', 'Home', 'Me', 'Notifications', 'ParentReport', 'LinkChild', 'FollowChild', 'ChildDetail', 'CreateClass', 'Legal'];
 const PAYING_ROLES = ['student', 'parent', 'teacher'];
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C['surface-container-lowest'], primary: C['primary-container'] } };
@@ -225,6 +226,7 @@ export default function AppNavigator() {
         <Stack.Screen name="Reminder" component={Reminder} />
         <Stack.Screen name="SetupDone" component={SetupDone} options={{ gestureEnabled: false }} />
         <Stack.Screen name="LinkChild" component={LinkChild} />
+        <Stack.Screen name="FollowChild" component={FollowChild} />
         <Stack.Screen name="CreateClass" component={CreateClass} />
 
         <Stack.Screen name="Main" component={MainTabs} options={() => ({ ...fadeIn(), gestureEnabled: false })} />

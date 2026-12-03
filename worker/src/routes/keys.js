@@ -1,4 +1,4 @@
-// The CTO's keys: the nine AI keys and the email senders (Gmail, Brevo), set, replaced
+// The CTO's keys: the AI keys (Groq x10, Gemini x5, Mistral x4) and the email senders (Gmail, Brevo), set, replaced
 // ("rotated"), tested and removed from System in the app. Only the CTO (or the
 // operator token) may use these. A key is checked with its provider before it is
 // saved and is never sent back in full.
