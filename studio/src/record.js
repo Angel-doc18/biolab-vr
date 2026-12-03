@@ -112,7 +112,8 @@ export function locate(page, target, lang) {
   if (target.placeholder) return pick(page.getByPlaceholder(inLang(target.placeholder, lang)));
   return pick(page.getByText(inLang(target.text, lang), { exact: Boolean(target.exact) }));
 }
-const describe = (t, lang) => JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, inLang(v, lang)])));
+const describe = (t, lang) =>
+  JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Array.isArray(v) ? v.map((x) => inLang(x, lang)) : v && typeof v === 'object' ? inLang(v, lang) : v])));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const jitter = (a, b) => a + Math.random() * (b - a);
