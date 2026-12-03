@@ -7,7 +7,7 @@ import * as Sharing from 'expo-sharing';
 import { loadHtml2pdf } from './studyPdf';
 import { CSS } from './testPaperHtml';
 
-export { durationText, guideHtml, testHtml } from './testPaperHtml';
+export { durationText, gceGuideHtml, gcePaperHtml, guideHtml, testHtml } from './testPaperHtml';
 
 const fileName = (title) => `${String(title || 'Test').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Test'}.pdf`;
 

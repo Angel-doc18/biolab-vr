@@ -12,6 +12,9 @@ import { balance, earnFromPayment } from '../lib/partners.js';
 export const MAX_MONTHS = 11;
 // The smallest amount Fapshi takes in one payment.
 const MIN_MOMO = 100;
+// a GCE past paper to download (its solutions included), bought as credits
+export const PAPER_PRICE = 50;
+const PAPER_PACKS = [1, 2, 5, 10];
 
 // The platform charges. Prices are decided on the server, never by the client:
 // an admin sets them in the app (lib/settings.js), 350 and 3,500 FCFA until then.
@@ -37,15 +40,16 @@ export async function initiatePayment(request, env) {
   const user = await requireUser(request, env);
   await limit(env.WRITE_LIMITER, `pay:${user.id}`, 'Please wait a moment before trying again.');
   const b = await readJson(request);
-  const PLANS = currentPlans();
+  const PLANS = { ...currentPlans(), papers: { amount: PAPER_PRICE, label: 'Past papers' } };
   const planId = oneOf(b.plan, 'Plan', Object.keys(PLANS));
   const plan = PLANS[planId];
-  const months = planId === 'month' ? int(b.months ?? 1, 'Months', { min: 1, max: MAX_MONTHS }) : 1;
+  // papers: how many papers (credits); months: how many months of the plan
+  const months = planId === 'month' ? int(b.months ?? 1, 'Months', { min: 1, max: MAX_MONTHS }) : planId === 'papers' ? oneOf(Number(b.papers), 'Papers', PAPER_PACKS) : 1;
   const mode = checkoutMode(env);
   if (setting('payments_off') === 'on') throw new HttpError(503, 'Payments are paused for a short while. Please try again later; your account stays open meanwhile.', 'payments_paused');
   // A parent can pay for their children in the same payment (and for
   // themselves or not). Only children linked to this parent can be chosen.
-  const forIds = Array.isArray(b.for) ? [...new Set(b.for.map(String))].slice(0, 30) : [];
+  const forIds = planId !== 'papers' && Array.isArray(b.for) ? [...new Set(b.for.map(String))].slice(0, 30) : [];
   if (forIds.length && !['parent', 'teacher'].includes(user.role)) throw new HttpError(403, 'Only a parent can pay for other accounts.', 'forbidden');
   if (forIds.length) {
     const marks = forIds.map(() => '?').join(', ');
@@ -66,9 +70,10 @@ export async function initiatePayment(request, env) {
     if (credit < total && total - credit < MIN_MOMO) credit = Math.max(0, total - MIN_MOMO);
   }
   const cash = total - credit;
+  if (planId === 'papers' && cash > 0 && cash < MIN_MOMO) throw new HttpError(400, 'Mobile money takes at least 100 FCFA: choose 2 papers or more.', 'invalid_input');
   if (cash > 0 && !paymentsConfigured(env)) throw new HttpError(503, 'Mobile money payments are not open yet.', 'payments_unavailable');
   const id = uuid();
-  const label = `${months > 1 ? `${months} months` : plan.label}${accounts.length > 1 ? ` x ${accounts.length}` : ''}`;
+  const label = planId === 'papers' ? `${months} past paper${months > 1 ? 's' : ''}` : `${months > 1 ? `${months} months` : plan.label}${accounts.length > 1 ? ` x ${accounts.length}` : ''}`;
   await env.DB.prepare(
     `INSERT INTO payments (id, user_id, provider, reference, plan, amount, phone, operator, status, applied, created_at, updated_at, months, credit)
      VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'PENDING', 0, ?, ?, ?, ?)`
@@ -76,6 +81,7 @@ export async function initiatePayment(request, env) {
     .bind(id, user.id, cash ? 'fapshi' : 'earnings', planId, total, '', null, now(), now(), months, credit)
     .run();
   if (forIds.length) await env.DB.batch(accounts.map((uid) => env.DB.prepare('INSERT INTO payment_for (payment_id, user_id) VALUES (?, ?)').bind(id, uid)));
+  if (planId === 'papers' && typeof b.paperId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(b.paperId)) await env.DB.prepare('INSERT INTO payment_papers (payment_id, paper_id) VALUES (?, ?)').bind(id, b.paperId).run();
   if (credit) {
     await env.DB.prepare('INSERT INTO withdrawals (id, user_id, amount, phone, status, created_at, payment_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(uuid(), user.id, credit, '', cash ? 'held' : 'spent', now(), id)
@@ -155,7 +161,7 @@ function paidUntil(user, planId, months = 1) {
   return Math.max(now(), user ? accessEnd(user) : 0) + length;
 }
 
-const planText = (payment) => (payment.plan === 'month' && payment.months > 1 ? `Platform charges, ${payment.months} months` : currentPlans()[payment.plan].label);
+const planText = (payment) => (payment.plan === 'papers' ? `${payment.months} past paper${payment.months > 1 ? 's' : ''}` : payment.plan === 'month' && payment.months > 1 ? `Platform charges, ${payment.months} months` : currentPlans()[payment.plan].label);
 // The plan in words, for the receipt email.
 const planWords = (payment) => (fr) => {
   const m = Math.max(1, payment.months || 1);
@@ -176,6 +182,16 @@ async function applyPayment(env, payment, { fromEarnings = false } = {}) {
   const credit = payment.credit || 0;
   const cash = payment.amount - credit;
   const how = credit ? (cash ? ` (${fcfaText(credit)} from your earnings, ${fcfaText(cash)} by mobile money)` : ' from your earnings') : '';
+  if (payment.plan === 'papers') {
+    // the credits, and the paper it was bought for unlocked at once
+    const n = Math.max(1, months);
+    await env.DB.prepare('INSERT INTO paper_credits (user_id, credits, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET credits = credits + excluded.credits, updated_at = excluded.updated_at').bind(payment.user_id, n, now()).run();
+    const pp = await env.DB.prepare('SELECT paper_id FROM payment_papers WHERE payment_id = ?').bind(payment.id).first();
+    if (pp) await unlockPaper(env, payment.user_id, pp.paper_id);
+    await notify(env, payment.user_id, 'payment', 'Payment received', `${n} past paper${n > 1 ? 's' : ''}: ${fcfaText(payment.amount)} paid${how}.${pp ? ' The paper you chose is unlocked.' : ''} Unlock a paper from its page to download it with its solutions.`);
+    if (cash > 0) await earnFromPayment(env, { ...payment, amount: cash });
+    return;
+  }
   const { results: targets } = await env.DB.prepare('SELECT user_id FROM payment_for WHERE payment_id = ?').bind(payment.id).all();
   if (!targets.length) {
     const user = await env.DB.prepare('SELECT role, created_at, pro_until FROM users WHERE id = ?').bind(payment.user_id).first();
@@ -433,4 +449,15 @@ export async function licenceRequest(request, env) {
     )
     .run();
   return created({ received: true });
+}
+
+// ---------- past paper downloads ----------
+// Spends one credit to unlock a paper for good (nothing spent when it is
+// already unlocked). Returns true when the paper is unlocked.
+export async function unlockPaper(env, userId, paperId) {
+  if (await env.DB.prepare('SELECT 1 FROM paper_unlocks WHERE user_id = ? AND paper_id = ?').bind(userId, paperId).first()) return true;
+  const spend = await env.DB.prepare('UPDATE paper_credits SET credits = credits - 1, updated_at = ? WHERE user_id = ? AND credits > 0').bind(now(), userId).run();
+  if (spend.meta.changes !== 1) return false;
+  await env.DB.prepare('INSERT OR IGNORE INTO paper_unlocks (user_id, paper_id, created_at) VALUES (?, ?, ?)').bind(userId, paperId, now()).run();
+  return true;
 }
