@@ -35,7 +35,17 @@ export function loadCatalog() {
 const norm = (q) => String(q || '').replace(/\s+/g, ' ').trim().toLowerCase();
 // The key a kept solution is found by, whoever asks (any class, any lesson).
 export const catalogKey = (subject, lang, question) => sha256(JSON.stringify(['catalog', subject, lang, norm(question)]));
-const letterOf = (answer) => /^\s*\(?([A-D])\s*[.):-]/i.exec(String(answer || ''))?.[1]?.toUpperCase() || /\b(?:answer|option)\s*(?:is\s*)?\(?([A-D])\b/i.exec(String(answer || ''))?.[1]?.toUpperCase() || null;
+// The option a solution chose: its letter, or else the words of an option.
+function letterOf(answer, question) {
+  const a = String(answer || '');
+  const found = /^\s*\(?([A-D])\s*[.):-]/i.exec(a) || /\(([A-D])\)/.exec(a) || /\b(?:answer|option)\s*(?:is\s*)?\(?([A-D])\b/i.exec(a);
+  if (found) return found[1].toUpperCase();
+  const low = a.toLowerCase();
+  const options = [...String(question || '').matchAll(/^([A-D])\. (.+)$/gm)].map((m) => [m[1], m[2].trim().toLowerCase()]);
+  const hits = options.filter(([, t]) => t.length > 1 && low.includes(t)).sort((x, y) => y[1].length - x[1].length);
+  return hits.length && (hits.length === 1 || hits[0][1].length > hits[1][1].length) ? hits[0][0] : null;
+}
+const MCQ_NOTE = '\n\n(Multiple choice: the answer must start with the letter of the correct option, for example "B. ...")';
 const examClass = (subject) => (String(subject).startsWith('a-') ? 'Upper Sixth' : 'Form 5');
 
 export const nightOf = (t = now()) => {
@@ -51,15 +61,16 @@ export const inNight = (t = now()) => {
 // One question: solved, checked, kept (or set aside).
 export async function workOn(env, item) {
   const className = item.form || examClass(item.subject);
-  let solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: item.text, lesson: null });
+  const asked = item.key ? `${item.text}${MCQ_NOTE}` : item.text;
+  let solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: asked, lesson: null });
   const verdict = await checkSolution(env, { subject: item.subject, className, question: item.text, solution });
   if (!verdict.correct && verdict.problems) {
-    solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: item.text, lesson: null, note: verdict.problems }).catch(() => solution);
+    solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: asked, lesson: null, note: verdict.problems }).catch(() => solution);
   }
   let status = verdict.correct ? 'verified' : 'checked';
   let aiKey = null;
   if (item.key) {
-    aiKey = letterOf(solution.answer);
+    aiKey = letterOf(solution.answer, item.text);
     status = aiKey === item.key ? 'verified' : 'disagree';
   }
   if (status !== 'disagree') {
