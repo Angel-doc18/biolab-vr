@@ -147,7 +147,9 @@ function Doubt({ q, d, L, onAnswer }) {
       </V>
       <V c="flex-row items-center gap-space-xs">
         <Input c={`${FIELD} flex-1`} value={own} onChangeText={setOwn} placeholder={L('None of these: type it', 'Aucun : tapez-le')} />
-        <Cta variant="soft" icon={null} h="h-10" label="OK" disabled={!own.trim()} onPress={() => onAnswer(own.trim())} />
+        <V c="w-20">
+          <Cta variant="soft" icon={null} h="h-10" label="OK" disabled={!own.trim()} onPress={() => onAnswer(own.trim())} />
+        </V>
       </V>
     </V>
   );
