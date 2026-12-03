@@ -1,4 +1,4 @@
-// The CTO's keys: the five AI keys (Groq x2, Google Gemini x2, Mistral) that the
+// The CTO's keys: the nine AI keys (Groq x6, Google Gemini x2, Mistral) that the
 // tutor switches between when one is used up, and the email senders for the
 // password reset codes: Gmail (free, with an app password) and Brevo. Add,
 // replace (rotate), test or remove each one. A key
@@ -26,7 +26,7 @@ const ago = (t, L) => {
 };
 // Where to get a key, and what to know about a second one.
 const TIPS = {
-  groq: { en: 'A second Groq key must come from another Groq account to add free requests.', fr: 'Une deuxième clé Groq doit venir d’un autre compte Groq pour ajouter des requêtes gratuites.' },
+  groq: { en: 'Each Groq key must come from its own Groq organization to add free requests: Groq counts the free allowance per organization, not per key.', fr: 'Chaque clé Groq doit venir de sa propre organisation Groq pour ajouter des requêtes gratuites : Groq compte l’allocation gratuite par organisation, pas par clé.' },
   gemini: {
     en: 'Keys from the same Google project share one allowance: make the second key in a new project (AI Studio, Create API key, Create in new project) or with another Google account.',
     fr: 'Les clés d’un même projet Google partagent une seule allocation : créez la deuxième dans un nouveau projet (AI Studio, Create API key, nouveau projet) ou avec un autre compte Google.',

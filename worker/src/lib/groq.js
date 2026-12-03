@@ -1,5 +1,5 @@
 // The AI chat used by every feature. It used to be Groq only; it now goes
-// through llm.js, which tries up to five keys (Groq x2, Google Gemini x2,
+// through llm.js, which tries up to nine keys (Groq x6, Google Gemini x2,
 // Mistral) and moves to the next one at once when a key is used up or fails.
 // The names stay so the callers do not change.
 import { setting } from './settings.js';

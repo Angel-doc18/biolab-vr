@@ -1,5 +1,5 @@
-// One door to the AI for every feature: up to five keys from three providers
-// (Groq x2, Google Gemini x2, Mistral x1), all spoken to the same way (the
+// One door to the AI for every feature: up to nine keys from three providers
+// (Groq x6, Google Gemini x2, Mistral x1), all spoken to the same way (the
 // OpenAI-compatible chat API each of them offers).
 //
 // Speed and staying up:
@@ -61,10 +61,15 @@ export const PROVIDERS = {
   },
 };
 
-// The five places for a key.
+// The nine places for a key. Groq counts its free allowance per organization,
+// so each Groq key adds requests only when it comes from its own organization.
 export const SLOTS = [
   { id: 'groq1', provider: 'groq', env: 'GROQ_API_KEY', label: 'Groq, key 1' },
   { id: 'groq2', provider: 'groq', env: 'GROQ_API_KEY_2', label: 'Groq, key 2' },
+  { id: 'groq3', provider: 'groq', env: 'GROQ_API_KEY_3', label: 'Groq, key 3' },
+  { id: 'groq4', provider: 'groq', env: 'GROQ_API_KEY_4', label: 'Groq, key 4' },
+  { id: 'groq5', provider: 'groq', env: 'GROQ_API_KEY_5', label: 'Groq, key 5' },
+  { id: 'groq6', provider: 'groq', env: 'GROQ_API_KEY_6', label: 'Groq, key 6' },
   { id: 'gemini1', provider: 'gemini', env: 'GEMINI_API_KEY', label: 'Google Gemini, key 1' },
   { id: 'gemini2', provider: 'gemini', env: 'GEMINI_API_KEY_2', label: 'Google Gemini, key 2' },
   { id: 'mistral', provider: 'mistral', env: 'MISTRAL_API_KEY', label: 'Mistral' },
