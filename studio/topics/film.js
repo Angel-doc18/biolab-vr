@@ -68,7 +68,7 @@ export const FILM_CLIPS = {
     account: 'student',
     max: 14,
     setup: [LEARN, { op: 'tap', target: { anyText: [t('3D models', 'Modèles 3D')] } }],
-    ops: [w(700), { op: 'tap', target: { anyText: ['Mammalian Heart: Chambers & Great Vessels'] } }, w(7000)],
+    ops: [w(700), { op: 'tap', target: { anyText: [t('Mammalian Heart: Chambers & Great Vessels', 'Cœur des mammifères : cavités et gros vaisseaux')] } }, w(7000)],
   },
   search: {
     account: 'student',
