@@ -181,7 +181,7 @@ const fileName = (title) => `${String(title || 'Study').replace(/[\\/:*?"<>|]+/g
 // the screen.
 const HTML2PDF = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
 let loading = null;
-function loadHtml2pdf() {
+export function loadHtml2pdf() {
   if (window.html2pdf) return Promise.resolve(window.html2pdf);
   loading =
     loading ||

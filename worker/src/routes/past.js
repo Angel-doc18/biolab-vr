@@ -53,17 +53,17 @@ const titleFor = (subject, year, paper, session) => `${subjectTitle(subject)} Pa
 // A published paper that changes gets a new version: phones fetch it again.
 const touch = (env, p) => env.DB.prepare(`UPDATE past_papers SET updated_at = ?${p.status === 'published' ? ', version = version + 1' : ''} WHERE id = ?`).bind(now(), p.id).run();
 
-async function fullPaper(env, p) {
+async function fullPaper(env, p, { solutions = false } = {}) {
   const { results: qs } = await env.DB.prepare('SELECT * FROM past_questions WHERE paper_id = ? ORDER BY n').bind(p.id).all();
   const { results: pages } = await env.DB.prepare('SELECT n FROM past_pages WHERE paper_id = ? ORDER BY n').bind(p.id).all();
   const { results: sources } = await env.DB.prepare('SELECT id, name, LENGTH(text) AS chars FROM past_sources WHERE paper_id = ? ORDER BY created_at').bind(p.id).all();
-  const questions = qs.map((q) => questionOut(q));
+  const questions = qs.map((q) => questionOut(q, { solution: solutions }));
   return {
     ...paperOut(p, { classIds: parse(p.class_ids, []), rights: parse(p.rights), job: jobOf(p) }),
     questions,
     pages: pages.map((x) => x.n),
     sources,
-    counts: { questions: questions.length, solved: questions.filter((q) => q.solved).length, mcqWithoutKey: questions.filter((q) => q.kind === 'mcq' && !q.key).length },
+    counts: { questions: questions.length, solved: questions.filter((q) => q.solved).length, mcqWithoutKey: questions.filter((q) => q.kind === 'mcq' && !q.key).length, doubts: questions.reduce((a, q) => a + (q.doubts?.length || 0), 0) },
   };
 }
 
@@ -71,10 +71,11 @@ async function fullPaper(env, p) {
 const EDIT = {
   // GET .../past : the papers this person added
   async list(request, env, who) {
+    const tests = new URL(request.url).searchParams.get('kind') === 'test';
     const { results } = await env.DB.prepare(
       `SELECT p.*, (SELECT COUNT(*) FROM past_questions q WHERE q.paper_id = p.id) AS questions,
          (SELECT COUNT(*) FROM past_questions q WHERE q.paper_id = p.id AND q.solution IS NOT NULL) AS solved
-       FROM past_papers p WHERE p.owner_kind = ?${who.kind === 'teacher' ? ' AND p.owner_id = ?' : ''} ORDER BY p.updated_at DESC LIMIT 300`
+       FROM past_papers p WHERE p.owner_kind = ?${who.kind === 'teacher' ? ' AND p.owner_id = ?' : ''} AND p.kind ${tests ? "= 'test'" : "!= 'test'"} ORDER BY p.updated_at DESC LIMIT 300`
     )
       .bind(who.kind, ...(who.kind === 'teacher' ? [who.id] : []))
       .all();
@@ -86,6 +87,20 @@ const EDIT = {
     const b = await readJson(request);
     const subject = str(b.subject, 'Subject', { max: 32 });
     if (!isSubjectId(subject)) throw new HttpError(400, 'Choose a subject.', 'invalid_input');
+    if (b.kind === 'test' && who.kind === 'teacher') {
+      const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM past_papers WHERE owner_kind = 'teacher' AND owner_id = ? AND kind = 'test' AND created_at > ?").bind(who.id, now() - 86_400_000).first();
+      if (r.n >= TEACHER_TESTS_A_DAY) throw new HttpError(429, `You can start ${TEACHER_TESTS_A_DAY} test papers a day. Try again tomorrow.`, 'limit');
+      const header = cleanHeader({ school: who.user?.school_name || '', subjectName: subjectTitle(subject).replace(/^GCE (Ordinary|Advanced) Level /, ''), ...(b.header || {}) });
+      const id = uuid();
+      const t = now();
+      await env.DB.prepare(
+        `INSERT INTO past_papers (id, subject, level, year, paper, session, title, minutes, owner_kind, owner_id, class_ids, rights, status, job, version, created_at, updated_at, kind, header)
+         VALUES (?, ?, ?, ?, 0, NULL, ?, ?, 'teacher', ?, NULL, NULL, 'draft', NULL, 1, ?, ?, 'test', ?)`
+      )
+        .bind(id, subject, levelOf(subject), new Date().getUTCFullYear(), testTitle(header), header.minutes || null, who.id, t, t, JSON.stringify(header))
+        .run();
+      return created({ paper: await fullPaper(env, await ownPaper(env, who, id)) });
+    }
     const year = int(b.year, 'Year', { min: 1990, max: new Date().getUTCFullYear() + 1 });
     const paper = int(b.paper, 'Paper', { min: 1, max: 3 });
     const session = str(b.session, 'Session', { max: 20, optional: true }) || null;
@@ -108,7 +123,9 @@ const EDIT = {
 
   // GET .../past/:id
   async get(request, env, who, id) {
-    return ok({ paper: await fullPaper(env, await ownPaper(env, who, id)) });
+    // ?solutions=1: with every solution (a teacher's test, for its marking guide)
+    const solutions = new URL(request.url).searchParams.get('solutions') === '1';
+    return ok({ paper: await fullPaper(env, await ownPaper(env, who, id), { solutions }) });
   },
 
   // GET .../past/:id/pages/:n  the photo, to check it
@@ -125,6 +142,24 @@ const EDIT = {
     const b = await readJson(request);
     const f = {};
     if ('title' in b) f.title = str(b.title, 'Title', { min: 3, max: 160 });
+    if (p.kind === 'test' && 'header' in b) {
+      const header = cleanHeader(b.header || {});
+      f.header = JSON.stringify(header);
+      f.minutes = header.minutes || null;
+      f.title = testTitle(header);
+      f.approved_at = null; // a change is approved again
+    }
+    if (p.kind === 'test' && 'approved' in b) {
+      if (b.approved) {
+        const info = await fullPaper(env, p);
+        const h = parse(p.header, {});
+        if (!info.counts.questions) throw new HttpError(400, 'Add the questions first.', 'invalid_input');
+        if (info.counts.doubts) throw new HttpError(400, `Answer the ${info.counts.doubts} question${info.counts.doubts > 1 ? 's' : ''} Klass8 asked about first.`, 'invalid_input');
+        if (info.counts.mcqWithoutKey) throw new HttpError(400, `Give the correct letter for the ${info.counts.mcqWithoutKey} multiple-choice question${info.counts.mcqWithoutKey > 1 ? 's' : ''} without one.`, 'invalid_input');
+        if (!h.school || !h.subjectName || !h.minutes) throw new HttpError(400, 'Fill in the school, the subject and the duration first.', 'invalid_input');
+      }
+      f.approved_at = b.approved ? now() : null;
+    }
     if ('year' in b) f.year = int(b.year, 'Year', { min: 1990, max: new Date().getUTCFullYear() + 1 });
     if ('paper' in b) f.paper = int(b.paper, 'Paper', { min: 1, max: 3 });
     if ('session' in b) f.session = str(b.session, 'Session', { max: 20, optional: true }) || null;
@@ -264,8 +299,9 @@ const EDIT = {
     const q = questionFields(b);
     const r = await env.DB.prepare('SELECT COALESCE(MAX(n), 0) AS n FROM past_questions WHERE paper_id = ?').bind(id).first();
     await env.DB.prepare('INSERT INTO past_questions (id, paper_id, n, label, kind, body, answer_key, solution, solved_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)')
-      .bind(uuid(), id, r.n + 1, q.label || String(r.n + 1), q.kind, JSON.stringify(q.body), q.key, now())
+      .bind(uuid(), id, r.n + 1, q.label || String(r.n + 1), q.kind, JSON.stringify(p.kind === 'test' ? { ...q.body, source: 'typed' } : q.body), q.key, now())
       .run();
+    if (p.kind === 'test' && p.approved_at) await env.DB.prepare('UPDATE past_papers SET approved_at = NULL WHERE id = ?').bind(id).run();
     await touch(env, p);
     return created({ paper: await fullPaper(env, await ownPaper(env, who, id)) });
   },
@@ -281,9 +317,11 @@ const EDIT = {
     const old = questionOut(row);
     const q = questionFields({ ...old, ...b, key: 'key' in b ? b.key : old.key });
     const changed = q.kind !== old.kind || q.body.text !== old.text || JSON.stringify(q.body.options) !== JSON.stringify(old.options) || JSON.stringify(q.body.parts) !== JSON.stringify(old.parts);
+    const doubts = 'doubts' in b ? cleanDoubts(b.doubts) : old.doubts;
     await env.DB.prepare(`UPDATE past_questions SET label = ?, kind = ?, body = ?, answer_key = ?, updated_at = ?${changed ? ', solution = NULL, solved_at = NULL' : ''} WHERE id = ?`)
-      .bind(q.label || old.label, q.kind, JSON.stringify({ ...q.body, page: old.page, figure: 'figure' in b ? Boolean(b.figure) : old.figure }), q.key, now(), qid)
+      .bind(q.label || old.label, q.kind, JSON.stringify({ ...q.body, page: old.page, figure: 'figure' in b ? Boolean(b.figure) : old.figure, ...(old.source ? { source: old.source } : {}), ...(doubts.length ? { doubts } : {}) }), q.key, now(), qid)
       .run();
+    if (p.kind === 'test' && p.approved_at && changed) await env.DB.prepare('UPDATE past_papers SET approved_at = NULL WHERE id = ?').bind(id).run();
     await touch(env, p);
     return ok({ paper: await fullPaper(env, await ownPaper(env, who, id)) });
   },
@@ -305,6 +343,34 @@ const EDIT = {
     return ok({ question: questionOut(row, { solution: true }) });
   },
 };
+
+// ---------- a teacher's test ----------
+const TEACHER_TESTS_A_DAY = 10;
+const DEFAULT_INSTRUCTIONS = 'Answer all the questions. Write your answers clearly.';
+function cleanHeader(h) {
+  const t = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const n = (v, min, max) => {
+    const x = Math.round(Number(v));
+    return Number.isFinite(x) && x >= min && x <= max ? x : null;
+  };
+  return {
+    school: t(h.school, 120),
+    subjectName: t(h.subjectName, 60),
+    className: t(h.className, 40),
+    term: n(h.term, 1, 3),
+    sequence: n(h.sequence, 1, 6),
+    minutes: n(h.minutes, 10, 300),
+    instructions: t(h.instructions, 600) || DEFAULT_INSTRUCTIONS,
+  };
+}
+const testTitle = (h) => [h.subjectName || 'Test', h.className, h.sequence ? `Sequence ${h.sequence}` : h.term ? `Term ${h.term}` : null].filter(Boolean).join(', ').slice(0, 160);
+function cleanDoubts(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .slice(0, 12)
+    .map((d) => ({ where: String(d?.where || '').slice(0, 80), read: String(d?.read || '').slice(0, 300), choices: (Array.isArray(d?.choices) ? d.choices : []).map((c) => String(c).slice(0, 300)).slice(0, 4) }))
+    .filter((d) => d.read);
+}
 
 function questionFields(b) {
   const kind = oneOf(b.kind, 'Kind', ['mcq', 'structured']);

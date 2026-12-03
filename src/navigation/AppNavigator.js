@@ -52,6 +52,8 @@ import PastQuestion from '../screens/past/PastQuestion';
 import PastSit from '../screens/past/PastSit';
 import PastEdit from '../screens/past/PastEdit';
 import PastEditor from '../screens/past/PastEditor';
+import TestPapers from '../screens/past/TestPapers';
+import TestPaper from '../screens/past/TestPaper';
 import Results from '../screens/exams/Results';
 import Tutor from '../screens/ai/Tutor';
 import MarkAnswer from '../screens/ai/MarkAnswer';
@@ -255,6 +257,8 @@ export default function AppNavigator() {
         <Stack.Screen name="PastSit" component={PastSit} options={{ gestureEnabled: false }} />
         <Stack.Screen name="PastEdit" component={PastEdit} />
         <Stack.Screen name="PastEditor" component={PastEditor} />
+        <Stack.Screen name="TestPapers" component={TestPapers} />
+        <Stack.Screen name="TestPaper" component={TestPaper} />
         <Stack.Screen name="Results" component={Results} />
         <Stack.Screen name="Tutor" component={Tutor} />
         <Stack.Screen name="Workspace" component={Workspace} />

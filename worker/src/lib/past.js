@@ -63,6 +63,8 @@ export const questionOut = (q, { solution = false } = {}) => {
     page: b.page ?? null,
     figure: Boolean(b.figure),
     diagram: b.diagram || null, // one of the app's own diagrams (practice papers)
+    doubts: b.doubts || [], // a teacher's test: what the reading was not sure of
+    source: b.source || null, // a teacher's test: 'typed' | 'read'
     key: q.answer_key || null,
     solved: Boolean(sol),
     ...(solution ? { solution: sol } : sol ? { answer: sol.answer } : {}),
@@ -90,6 +92,19 @@ const PAPER_SYSTEM = (subject) => `You copy pages of a ${subjectTitle(subject)} 
 - "title", "year" and "paper": as printed on the page, when shown.
 Reply with JSON only: {"title": string, "year": number | null, "paper": number | null, "questions": [{"number": string, "type": "mcq" | "structured", "stem": string, "options": [string], "parts": [{"label": string, "text": string, "marks": number | null}], "marks": number | null, "figure": boolean}]}`;
 
+// A teacher's own test: typed or handwritten pages, copied exactly, with
+// every word the reading is not sure of listed with its likely readings, so
+// the teacher is asked instead of a wrong word being printed.
+const TEST_SYSTEM = (subject) => `You copy the pages of a ${subjectTitle(subject)} test written by a teacher in Cameroon (typed, printed or handwritten) into data, exactly as written, so it can be printed cleanly.
+- Copy every word, number, unit, symbol and formula exactly as written. Do not correct, reword, add or answer anything. Write powers and indices properly (cm³, m s⁻², H₂O).
+- One item per numbered question. The text before its parts goes in "stem"; its parts (a), (b), (i) ... in "parts", each with its label and its marks when written.
+- Multiple choice: the question in "stem" and every option in "options", each starting with its letter ("A. ..."). If the teacher marked the right option (ticked, circled, underlined or written as the answer), give its letter in "answer"; otherwise leave it empty.
+- Marks: the marks written for the question or each part, else null.
+- "unsure": every word, number or symbol you cannot read with certainty (smudged, unclear handwriting, cut off). For each one: "where" (for example "question 3", "option B", "part (b)"), "read" (exactly what you wrote in the data for it) and "choices" (two or three likely readings, the most likely first). Leave it empty when everything is clear.
+- "figure": true when the question uses a drawing, diagram, table or graph on the page.
+- Leave out headers with the school name, instructions, page numbers and answer lines.
+Reply with JSON only: {"title": string, "year": null, "paper": null, "questions": [{"number": string, "type": "mcq" | "structured", "stem": string, "options": [string], "answer": string, "parts": [{"label": string, "text": string, "marks": number | null}], "marks": number | null, "figure": boolean, "unsure": [{"where": string, "read": string, "choices": [string]}]}]}`;
+
 const s = (n) => z.coerce.string().transform((v) => v.slice(0, n));
 const Read = z.object({
   title: s(200).default(''),
@@ -105,6 +120,8 @@ const Read = z.object({
         parts: z.array(z.object({ label: s(20).default(''), text: s(4000), marks: z.coerce.number().nullable().catch(null).default(null) })).default([]),
         marks: z.coerce.number().nullable().catch(null).default(null),
         figure: z.coerce.boolean().catch(false).default(false),
+        answer: s(4).catch('').default(''),
+        unsure: z.array(z.object({ where: s(80).default(''), read: s(300).default(''), choices: z.array(s(300)).default([]) })).catch([]).default([]),
       })
     )
     .default([]),
@@ -130,9 +147,9 @@ function pieces(text, size = 20_000) {
   return out;
 }
 
-async function readPaper(env, subject, { text, image }) {
+async function readPaper(env, subject, { text, image }, test = false) {
   const r = await task(env, {
-    system: PAPER_SYSTEM(subject),
+    system: test ? TEST_SYSTEM(subject) : PAPER_SYSTEM(subject),
     prompt: text ? `The paper's text:\n\"\"\"\n${text}\n\"\"\"` : 'The page is in the photo.',
     images: image ? [image] : [],
     schema: Read,
@@ -157,10 +174,12 @@ function joinQuestions(list) {
       prev.parts.push(...q.parts);
       prev.options.push(...q.options);
       prev.figure = prev.figure || q.figure;
+      prev.unsure = [...(prev.unsure || []), ...(q.unsure || [])];
+      if (q.answer && !prev.answer) prev.answer = q.answer;
       if (q.marks && !prev.marks) prev.marks = q.marks;
       continue;
     }
-    out.push({ ...q, number: num || String(out.length + 1), parts: [...q.parts], options: [...q.options] });
+    out.push({ ...q, number: num || String(out.length + 1), parts: [...q.parts], options: [...q.options], unsure: [...(q.unsure || [])] });
   }
   return out;
 }
@@ -209,7 +228,7 @@ export function startExtract(env, paper) {
     await setJob(env, paper.id, { kind: 'extract', done, total });
     const read = async (args, page) => {
       try {
-        for (const q of await readPaper(env, paper.subject, args)) found.push({ ...q, page });
+        for (const q of await readPaper(env, paper.subject, args, paper.kind === 'test')) found.push({ ...q, page });
       } catch (e) {
         failed.push(page ? `page ${page}` : 'a file');
         console.error('past_extract', e?.message);
@@ -225,7 +244,10 @@ export function startExtract(env, paper) {
     }
     const t = now();
     const joined = joinQuestions(found).slice(0, 120);
-    const stmts = [env.DB.prepare('DELETE FROM past_questions WHERE paper_id = ?').bind(paper.id)];
+    const test = paper.kind === 'test';
+    // a test keeps the questions the teacher typed; what was read before is read again
+    const stmts = [env.DB.prepare(test ? "DELETE FROM past_questions WHERE paper_id = ? AND json_extract(body, '$.source') = 'read'" : 'DELETE FROM past_questions WHERE paper_id = ?').bind(paper.id)];
+    const after = test ? (await env.DB.prepare("SELECT COALESCE(MAX(n), 0) AS n FROM past_questions WHERE paper_id = ? AND COALESCE(json_extract(body, '$.source'), '') != 'read'").bind(paper.id).first()).n : 0;
     joined.forEach((q, i) => {
       const kind = q.type === 'mcq' && q.options.length >= 2 ? 'mcq' : 'structured';
       const partMarks = q.parts.reduce((a, pt) => a + (Number(pt.marks) || 0), 0);
@@ -236,8 +258,10 @@ export function startExtract(env, paper) {
         marks: q.marks ?? (kind === 'mcq' ? 1 : partMarks || null),
         page: q.page ?? null,
         figure: Boolean(q.figure),
+        ...(test ? { source: 'read', doubts: (q.unsure || []).filter((d) => d.read && d.choices.length).slice(0, 12) } : {}),
       };
-      stmts.push(env.DB.prepare('INSERT INTO past_questions (id, paper_id, n, label, kind, body, answer_key, solution, solved_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?)').bind(uuid(), paper.id, i + 1, q.number || String(i + 1), kind, JSON.stringify(body), t));
+      const key = test && kind === 'mcq' && /^[A-E]$/i.test(q.answer || '') ? q.answer.toUpperCase() : null;
+      stmts.push(env.DB.prepare('INSERT INTO past_questions (id, paper_id, n, label, kind, body, answer_key, solution, solved_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)').bind(uuid(), paper.id, after + i + 1, test ? String(after + i + 1) : q.number || String(i + 1), kind, JSON.stringify(body), key, t));
     });
     await env.DB.batch(stmts);
     await setJob(env, paper.id, { kind: 'extract', done, total, found: joined.length, ...(failed.length ? { error: `Some pages could not be read (${failed.join(', ')}). Check the questions and add any that are missing.` } : {}) });
@@ -268,9 +292,9 @@ export function startSolve(env, paper) {
         const sol = await solveOne(env, {
           question: `${q.label ? `Question ${q.label}${q.marks ? ` (${q.marks} mark${q.marks > 1 ? 's' : ''})` : ''}\n` : ''}${questionText(q)}${q.kind === 'mcq' ? '\n\n(Multiple choice: the answer must start with the letter of the correct option, for example "B. ...")' : ''}`,
           subject: paper.subject,
-          className: examClass(paper.subject),
+          className: (paper.kind === 'test' && parse(paper.header, {})?.className) || examClass(paper.subject),
           lang: 'en',
-          mode: 'student',
+          mode: paper.kind === 'test' ? 'teacher' : 'student',
           images: page ? [{ mediaType: page.mime, data: page.data }] : [],
           guide: q.kind === 'structured',
         });
@@ -298,16 +322,16 @@ export function startSolve(env, paper) {
 export async function visiblePapers(env, user, { subject } = {}) {
   const bySubject = subject ? ' AND subject = ?' : '';
   const sub = subject ? [subject] : [];
-  const { results: mine } = await env.DB.prepare(`SELECT * FROM past_papers WHERE status = 'published' AND owner_kind = 'klass8'${bySubject}`).bind(...sub).all();
+  const { results: mine } = await env.DB.prepare(`SELECT * FROM past_papers WHERE status = 'published' AND owner_kind = 'klass8' AND kind != 'test'${bySubject}`).bind(...sub).all();
   let theirs = [];
   if (user.role === 'teacher') {
-    theirs = (await env.DB.prepare(`SELECT * FROM past_papers WHERE owner_kind = 'teacher' AND owner_id = ? AND status = 'published'${bySubject}`).bind(user.id, ...sub).all()).results;
+    theirs = (await env.DB.prepare(`SELECT * FROM past_papers WHERE owner_kind = 'teacher' AND owner_id = ? AND status = 'published' AND kind != 'test'${bySubject}`).bind(user.id, ...sub).all()).results;
   } else if (user.role === 'student') {
     const { results: classes } = await env.DB.prepare('SELECT class_id FROM class_members WHERE student_id = ?').bind(user.id).all();
     const ids = new Set(classes.map((c) => c.class_id));
     if (ids.size) {
       const { results } = await env.DB.prepare(
-        `SELECT p.* FROM past_papers p WHERE p.owner_kind = 'teacher' AND p.status = 'published'${bySubject.replace('subject', 'p.subject')}
+        `SELECT p.* FROM past_papers p WHERE p.owner_kind = 'teacher' AND p.status = 'published' AND p.kind != 'test'${bySubject.replace('subject', 'p.subject')}
            AND p.owner_id IN (SELECT c.teacher_id FROM class_members m JOIN classes c ON c.id = m.class_id WHERE m.student_id = ?)`
       )
         .bind(...sub, user.id)
@@ -328,7 +352,8 @@ export const paperOut = (p, extra = {}) => ({
   title: p.title,
   minutes: p.minutes || null,
   owner: p.owner_kind,
-  kind: p.kind || 'past', // 'past' (free) | 'practice' (with full access)
+  kind: p.kind || 'past', // 'past' (free) | 'practice' (with full access) | 'test' (a teacher's own)
+  ...(p.kind === 'test' ? { header: parse(p.header, {}), approvedAt: p.approved_at || null } : {}),
   status: p.status,
   version: p.version,
   updatedAt: p.updated_at,

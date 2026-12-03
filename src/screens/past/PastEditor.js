@@ -37,7 +37,7 @@ function Step({ n, title, done, children }) {
 }
 
 // One question: shown as read, and editable.
-function QuestionRow({ q, L, onSave, onDelete, onSolution, disabled }) {
+export function QuestionRow({ q, L, onSave, onDelete, onSolution, disabled }) {
   const [edit, setEdit] = useState(null);
   const start = () => setEdit({ label: q.label, kind: q.kind, text: q.text, parts: (q.parts || []).map((pt) => ({ ...pt, marks: pt.marks == null ? '' : String(pt.marks) })), options: q.options.length ? [...q.options] : ['A. ', 'B. ', 'C. ', 'D. '], key: q.key, marks: q.marks == null ? '' : String(q.marks) });
   if (!edit) {
@@ -54,7 +54,7 @@ function QuestionRow({ q, L, onSave, onDelete, onSolution, disabled }) {
             ))}
             {q.kind === 'mcq' && q.options.map((o, i) => <T key={i} c="font-body-sm text-body-sm text-on-surface-variant">{o}</T>)}
             <T c="font-label-sm text-label-sm text-on-surface-variant">
-              {[q.kind === 'mcq' ? `${L('Answer', 'Réponse')}: ${q.key || L('not set', 'non définie')}` : null, q.marks ? `${q.marks} ${L('marks', 'points')}` : null, q.page ? `${L('page', 'page')} ${q.page}` : null, q.figure ? L('figure', 'figure') : null, q.solved ? L('solved', 'résolue') : L('not solved', 'non résolue')].filter(Boolean).join(', ')}
+              {[q.kind === 'mcq' ? `${L('Answer', 'Réponse')}: ${q.key || L('not set', 'non définie')}` : null, q.marks ? `${q.marks} ${q.marks === 1 ? L('mark', 'point') : L('marks', 'points')}` : null, q.page ? `${L('page', 'page')} ${q.page}` : null, q.figure ? L('figure', 'figure') : null, q.solved ? L('solved', 'résolue') : L('not solved', 'non résolue')].filter(Boolean).join(', ')}
             </T>
             {q.solved && !!q.answer && <T c="font-body-sm text-body-sm text-secondary" numberOfLines={2}>{`${L('Solution', 'Solution')}: ${q.answer}`}</T>}
           </V>
@@ -148,7 +148,7 @@ function QuestionRow({ q, L, onSave, onDelete, onSolution, disabled }) {
   );
 }
 
-function PageThumb({ load, n, onRemove, disabled }) {
+export function PageThumb({ load, n, onRemove, disabled }) {
   const [src, setSrc] = useState(null);
   useEffect(() => {
     let live = true;
