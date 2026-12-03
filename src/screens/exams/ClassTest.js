@@ -131,7 +131,7 @@ function Score({ result, L }) {
 }
 
 // The four options: chosen before handing in; after, the right one in green.
-function Choices({ q, chosen, done, onPick, L }) {
+export function Choices({ q, chosen, done, onPick, L }) {
   return (
     <V c="gap-1.5">
       {q.options.map((o) => {
@@ -169,7 +169,7 @@ function Choices({ q, chosen, done, onPick, L }) {
 
 // A written answer after marking: what was written, the marks, the feedback
 // and the point-by-point marking, then the model answer.
-function Written({ q, answer, mark, L }) {
+export function Written({ q, answer, mark, L }) {
   return (
     <V c="gap-1.5">
       <V c="rounded-xl bg-surface-container-low px-space-sm py-2">

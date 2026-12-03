@@ -24,6 +24,7 @@ import * as adminAccount from './routes/adminAccount.js';
 import * as emailRoutes from './routes/email.js';
 import * as remindersAdmin from './routes/remindersAdmin.js';
 import * as past from './routes/past.js';
+import * as timetable from './routes/timetable.js';
 import { SLOT_PATTERN } from './lib/llm.js';
 import * as studio from './routes/studio.js';
 import { runReminders } from './lib/reminders.js';
@@ -89,6 +90,13 @@ const routes = [
   ['POST', '/v1/parent/link-code', school.createLinkCode],
   ['POST', '/v1/parent/link', school.linkChild],
   ['GET', '/v1/parent/children', school.myChildren],
+  // study timetables (routes/timetable.js)
+  ['GET', `/v1/parent/children/${ID}/timetable`, timetable.getTimetable],
+  ['PUT', `/v1/parent/children/${ID}/timetable`, timetable.putTimetable],
+  ['GET', '/v1/me/timetable', timetable.myTimetable],
+  ['POST', '/v1/me/study-sessions', timetable.startSession],
+  ['GET', `/v1/me/study-sessions/${ID}`, timetable.getSession],
+  ['POST', `/v1/me/study-sessions/${ID}/finish`, timetable.finishSession],
   ['GET', '/v1/billing/plans', billing.plans],
   ['POST', '/v1/billing/pay', billing.initiatePayment],
   ['GET', '/v1/billing/payments', billing.listPayments],

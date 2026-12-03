@@ -16,6 +16,7 @@ import worker from '../src/index.js';
 import { autoRenewFromEarnings, reconcilePayments } from '../src/routes/billing.js';
 import { tick } from '../src/lib/monitor.js';
 import { studioWatch } from '../src/routes/studio.js';
+import { studyWatch } from '../src/routes/timetable.js';
 import { D1 } from './d1.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -171,6 +172,8 @@ if (!DEMO) {
   setInterval(() => tick(env, DATA).catch((e) => console.error('monitor', e?.message)), 60_000);
   // the Video Studio: tell the owners when a video is ready
   setInterval(() => studioWatch(env).catch((e) => console.error('studio', e?.message)), 2 * 60_000);
+  // study timetables: the child told when study time starts, the parents when it is missed
+  setInterval(() => studyWatch(env).catch((e) => console.error('study', e?.message)), 5 * 60_000);
 }
 
 server.listen(PORT, () => console.log(`Klass8 API${DEMO ? ' (demo)' : ''} on port ${PORT}, data in ${DATA}`));

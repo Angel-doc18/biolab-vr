@@ -320,6 +320,49 @@ export const MAIL = {
     button: open(fr, fr ? 'Voir ses progrès' : 'See their progress'),
   }),
 
+  // the study timetable a parent set: a session finished, or not started
+  studyReport: ({ child, subject, score, minutes, weak, strong }) => ({ fr }) => ({
+    subject: fr ? `${child} a terminé ${subject} : ${score} %` : `${child} finished ${subject}: ${score}%`,
+    title: fr ? `Séance de ${subject} : ${score} %` : `${subject} session: ${score}%`,
+    lines: [
+      fr ? `${child} a étudié ${subject} pendant ${minutes} min et a obtenu ${score} %.` : `${child} studied ${subject} for ${minutes} min and scored ${score}%.`,
+      weak.length ? (fr ? `À retravailler : ${weak.slice(0, 4).join(', ')}.` : `To work on: ${weak.slice(0, 4).join(', ')}.`) : fr ? 'Aucun thème faible dans cette séance.' : 'No weak topic in this session.',
+      strong.length ? (fr ? `Bien maîtrisé : ${strong.slice(0, 4).join(', ')}.` : `Done well: ${strong.slice(0, 4).join(', ')}.`) : null,
+    ].filter(Boolean),
+    button: open(fr, fr ? 'Voir le rapport' : 'See the report'),
+  }),
+
+  studyMissed: ({ child, subject, start, minutes }) => ({ fr }) => ({
+    subject: fr ? `${child} n’a pas commencé sa séance de ${subject}` : `${child} has not started studying ${subject}`,
+    title: fr ? 'La séance n’a pas commencé' : 'Study time has not started',
+    lines: [
+      fr ? `${child} devait étudier ${subject} à ${start} pendant ${minutes} minutes, et n’a pas encore commencé.` : `${child} was to study ${subject} at ${start} for ${minutes} minutes, and has not started yet.`,
+      fr ? 'Un petit rappel suffit souvent. La séance se lance depuis l’accueil de son application.' : 'A short reminder is often enough. The session starts from Home in their app.',
+    ],
+    button: open(fr, fr ? 'Voir son emploi du temps' : 'See their timetable'),
+  }),
+
+  // a linked child's full access ending or ended: the parent can pay for them
+  childAccessEnding: ({ child, days, until }) => ({ fr }) => ({
+    subject: fr ? `L’accès de ${child} se termine dans ${days} jour${days > 1 ? 's' : ''}` : `${child}'s access ends in ${days} day${days > 1 ? 's' : ''}`,
+    title: fr ? `L’accès de ${child} se termine bientôt` : `${child}'s access ends soon`,
+    lines: [
+      fr ? `L’accès complet de ${child} se termine le ${dayText(until, true)}. Ses progrès restent enregistrés.` : `${child}'s full access ends on ${dayText(until, false)}. Their progress stays saved.`,
+      fr ? 'Vous pouvez payer pour lui depuis l’accueil de votre application, par mobile money.' : 'You can pay for them from Home in your app, by mobile money.',
+    ],
+    button: open(fr, fr ? 'Payer pour mon enfant' : 'Pay for my child'),
+  }),
+
+  childAccessEnded: ({ child, until }) => ({ fr }) => ({
+    subject: fr ? `L’accès de ${child} est terminé` : `${child}'s access has ended`,
+    title: fr ? `L’accès de ${child} est terminé` : `${child}'s access has ended`,
+    lines: [
+      fr ? `L’accès complet de ${child} s’est terminé le ${dayText(until, true)}. Ses progrès restent enregistrés.` : `${child}'s full access ended on ${dayText(until, false)}. Their progress is saved.`,
+      fr ? 'Payez pour lui depuis l’accueil de votre application pour qu’il continue à apprendre.' : 'Pay for them from Home in your app so they keep learning.',
+    ],
+    button: open(fr, fr ? 'Payer pour mon enfant' : 'Pay for my child'),
+  }),
+
   parentWeekly: ({ children }) => ({ fr }) => ({
     subject: fr ? `Cette semaine sur Klass8 : ${children.map((c) => c.first).join(', ')}` : `This week on Klass8: ${children.map((c) => c.first).join(', ')}`,
     title: fr ? 'Le bilan de la semaine' : 'Your weekly summary',

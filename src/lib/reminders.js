@@ -19,6 +19,7 @@ import * as Notifications from 'expo-notifications';
 import { studyTimeLabel } from './studyTime';
 import { get } from '../api/client';
 import { iso } from '../state/progress';
+import { subjectName } from '../data/subjects';
 
 const ID = 'daily-revision';
 const PREFIX = 'k8-';
@@ -174,6 +175,18 @@ const IDLE = {
   ],
 };
 
+// The study timetable a parent set, kept on the phone so its reminders are
+// planned even offline (Home saves it each time it loads).
+const TIMETABLE = 'k8:timetable';
+export const keepTimetable = (slots) => AsyncStorage.setItem(TIMETABLE, JSON.stringify(slots || [])).catch(() => {});
+const keptTimetable = async () => {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(TIMETABLE)) || '[]');
+  } catch {
+    return [];
+  }
+};
+
 // Plans every reminder for this person on this phone, when notifications are
 // allowed (it never asks: askIfNeeded and Settings do).
 // plan: { user, days (study days, 'YYYY-MM-DD'), streak, lang }
@@ -246,6 +259,17 @@ export async function armReminders({ user, days = [], streak = 0, lang = 'en' } 
         content: { title, body, data: { to: 'Home' } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, hour, minute, channelId: 'reminders' },
       });
+    // the study timetable: each study time, every week on its days (1 = Monday;
+    // the phone counts 1 = Sunday)
+    if (user.role === 'student') {
+      for (const s of (await keptTimetable()).slice(0, 21)) {
+        const [sh, sm] = String(s.start || '18:00').split(':').map(Number);
+        const what = [s.mcq ? L(`${s.mcq} multiple choice`, `${s.mcq} QCM`) : null, s.written ? L(`${s.written} written`, `${s.written} rédigées`) : null].filter(Boolean).join(L(' and ', ' et '));
+        for (const d of s.days || []) {
+          await weekly(`tt-${s.id}-${d}`, d === 7 ? 1 : d + 1, sh, sm, L(`Study time: ${subjectName(s.subject, 'en')}`, `Heure d’étude : ${subjectName(s.subject, 'fr')}`), L(`${s.minutes} minutes, ${what}. Open Klass8 and press Start.`, `${s.minutes} minutes, ${what}. Ouvrez Klass8 et appuyez sur Commencer.`)).catch(() => {});
+        }
+      }
+    }
     if (user.role === 'parent') await weekly('parent-week', 6, 18, 30, L('Your weekly report is ready', 'Votre rapport de la semaine est prêt'), L('See how your child revised this week.', 'Voyez comment votre enfant a révisé cette semaine.'));
     if (user.role === 'teacher') await weekly('teacher-week', 2, 7, 30, L('Plan your week on Klass8', 'Préparez votre semaine sur Klass8'), L('See who is keeping up, and prepare your lessons with the Assistant.', 'Voyez qui suit, et préparez vos leçons avec l’Assistant.'));
   } catch {
