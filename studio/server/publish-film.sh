@@ -20,7 +20,15 @@ for pair in "en:$EN" "fr:$FR"; do
   v=$(ls $d/klass8-*-$l-youtube.mp4 | head -1)
   test -f "$v"
   stem=${v%-youtube.mp4}
-  cp "$v" $MEDIA/klass8-everything-$l.mp4.new && mv $MEDIA/klass8-everything-$l.mp4.new $MEDIA/klass8-everything-$l.mp4
+  # a lighter copy for the website (same 1080p picture, about 3 Mbit/s, fast
+  # start) so it plays on mobile data; the master stays in the job folder
+  mkdir -p /opt/klass8-studio/work/web-film
+  docker run --rm --cpus 1 -v $d:/in:ro -v /opt/klass8-studio/work/web-film:/out klass8-studio:latest \
+    ffmpeg -hide_banner -loglevel error -y -i "/in/$(basename $v)" \
+    -c:v libx264 -preset slow -crf 24 -profile:v high -pix_fmt yuv420p -maxrate 3000k -bufsize 6000k \
+    -c:a aac -b:a 128k -movflags +faststart /out/klass8-everything-$l.mp4
+  test -s /opt/klass8-studio/work/web-film/klass8-everything-$l.mp4
+  cp /opt/klass8-studio/work/web-film/klass8-everything-$l.mp4 $MEDIA/klass8-everything-$l.mp4.new && mv $MEDIA/klass8-everything-$l.mp4.new $MEDIA/klass8-everything-$l.mp4
   cp "$stem-youtube-thumbnail.jpg" $MEDIA/klass8-everything-$l.jpg
   docker run --rm -v $d:/in:ro -v $MEDIA:/out klass8-studio:latest ffmpeg -hide_banner -loglevel error -y -i "/in/$(basename $stem).srt" /out/klass8-everything-$l.vtt
 done
