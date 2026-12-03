@@ -9,6 +9,7 @@ import { lessonIdsFor } from '../data/lessons';
 import { OPEN_IDS, chosenSubjects } from '../data/subjects';
 import { setVoice } from '../lib/voice';
 import { armReminders, askIfNeeded, cancelAllReminders } from '../lib/reminders';
+import { applyKeptContent, syncContent } from '../lib/contentPacks';
 
 const PREFS = 'bs:prefs';
 const USER = 'bs:user';
@@ -34,6 +35,8 @@ export function AppProvider({ children }) {
   const [progress, setProgress] = useState(EMPTY);
   const [quota, setQuota] = useState(null);
   const [unread, setUnread] = useState(0);
+  // bumped when lessons from the lesson engine are merged, so screens redraw
+  const [contentVersion, setContentVersion] = useState(0);
   const [avatar, setAvatarUri] = useState(null);
   const loadedFor = useRef(null);
   const syncTimer = useRef(null);
@@ -274,6 +277,23 @@ export function AppProvider({ children }) {
     };
   }, [progress, subjects, subject, user?.className]);
 
+  // Lessons written by Klass8 after this app version (lib/contentPacks): the
+  // packs kept on the phone at once, then newer ones from the server.
+  useEffect(() => {
+    applyKeptContent()
+      .then((n) => n && setContentVersion((v) => v + 1))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!authed || !user?.onboarded) return undefined;
+    const t = setTimeout(() => {
+      syncContent(user)
+        .then((changed) => changed && setContentVersion((v) => v + 1))
+        .catch(() => {});
+    }, 6000);
+    return () => clearTimeout(t);
+  }, [authed, user?.id, user?.onboarded, user?.subjects?.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The phone's own reminders (lib/reminders), always on: planned once setup
   // is done, and again each time the app is left, so they follow what was
   // done today. While the phone blocks notifications, the app asks again (at
@@ -447,9 +467,10 @@ export function AppProvider({ children }) {
       unread,
       setUnread,
       refreshUnread,
+      contentVersion,
       ...actions,
     }),
-    [ready, prefs, savePrefs, auth, user, subjects, subject, setSubject, applyUser, avatar, saveAvatar, removeAvatar, register, login, logout, updateMe, refreshMe, startSession, progress, stats, quota, refreshQuota, unread, refreshUnread, actions]
+    [contentVersion, ready, prefs, savePrefs, auth, user, subjects, subject, setSubject, applyUser, avatar, saveAvatar, removeAvatar, register, login, logout, updateMe, refreshMe, startSession, progress, stats, quota, refreshQuota, unread, refreshUnread, actions]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

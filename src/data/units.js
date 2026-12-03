@@ -38,7 +38,7 @@ import * as aGeography from './a-geography/units';
 import * as aEconomics from './a-economics/units';
 import * as aGeology from './a-geology/units';
 import * as aPhilosophy from './a-philosophy/units';
-import { CLASSES, classById, classLevel, subjectById } from './subjects';
+import { CLASSES, classById, classFrById, classLevel, subjectById } from './subjects';
 
 const MODULES = { biology, chemistry, physics, humanbio, 'a-biology': aBiology, 'a-chemistry': aChemistry, 'a-physics': aPhysics, computer, geography, homeec, maths, english, french, literature, history, economics, commerce, citizenship, geology, logic, 'a-maths-mech': aMathsMech, 'a-maths-stat': aMathsStat, 'a-further-maths': aFurtherMaths, 'a-computer': aComputer, 'a-ict': aIct, 'a-english': aEnglish, 'a-french': aFrench, 'a-literature': aLiterature, 'a-history': aHistory, 'a-geography': aGeography, 'a-economics': aEconomics, 'a-geology': aGeology, 'a-philosophy': aPhilosophy };
 
@@ -107,7 +107,13 @@ export function formsShown(subject, className) {
   if (forms.includes(className)) return [className];
   return [formFor(subject, className)];
 }
+// Whether any topic is written for this class (a francophone class has only
+// the topics the lesson engine wrote for its programme).
+export const hasClassUnits = (className) => Boolean(className) && units.some((u) => u.form === className);
+
 export function unitsShown(subject, className) {
+  // a francophone class sees only the topics of its own programme
+  if (classFrById(className)) return unitsFor(subject).filter((u) => u.form === className);
   const forms = formsShown(subject, className);
   if (!forms.length) return unitsFor(subject);
   const seen = new Set();

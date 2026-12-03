@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { isFrancophone } from '../data/subjects';
+import { hasClassUnits } from '../data/units';
 import { createNavigationContainerRef, NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { onReminderTap } from '../lib/reminders';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -73,6 +74,7 @@ import AdminTeam from '../screens/admin/Team';
 import AdminCommunity from '../screens/admin/Community';
 import AdminKeys from '../screens/admin/Keys';
 import AdminNight from '../screens/admin/Night';
+import AdminLessons from '../screens/admin/Lessons';
 import StudyChat from '../screens/study/StudyChat';
 import AdminProblems from '../screens/admin/Problems';
 import AdminAccount from '../screens/admin/Account';
@@ -124,7 +126,8 @@ function MainTabs() {
   const { user } = useApp();
   const partner = user?.role === 'partner';
   const teacher = user?.role === 'teacher';
-  const fr = isFrancophone(user);
+  // francophone, with no lessons of their programme yet: the AI tools only
+  const fr = isFrancophone(user) && !hasClassUnits(user?.className);
   return (
     <Tabs.Navigator
       key={`${user?.role || 'all'}-${fr ? 'fr' : 'en'}`}
@@ -150,7 +153,7 @@ function MainTabs() {
 }
 
 // The admin console is here too: it follows the admin's own session, not the user's.
-const ADMIN = ['Admin', 'AdminPerson', 'AdminPrices', 'AdminStudio', 'AdminMessages', 'AdminReports', 'AdminAnnounce', 'AdminTeam', 'AdminCommunity', 'AdminKeys', 'AdminNight', 'AdminProblems', 'AdminAccount', 'AdminNotices', 'AdminPartners', 'AdminPartner', 'AdminSecurity', 'AdminSchoolsPage', 'PastEdit', 'PastEditor', ...ADMIN_TABS.map((t) => t.name)];
+const ADMIN = ['Admin', 'AdminPerson', 'AdminPrices', 'AdminStudio', 'AdminMessages', 'AdminReports', 'AdminAnnounce', 'AdminTeam', 'AdminCommunity', 'AdminKeys', 'AdminNight', 'AdminLessons', 'AdminProblems', 'AdminAccount', 'AdminNotices', 'AdminPartners', 'AdminPartner', 'AdminSecurity', 'AdminSchoolsPage', 'PastEdit', 'PastEditor', ...ADMIN_TABS.map((t) => t.name)];
 const PUBLIC = ['Splash', 'Welcome', 'Language', 'Register', 'Login', 'Otp', 'Forgot', 'Reset', 'Legal', ...ADMIN];
 // What a student whose free month has ended (and who has not paid) can still
 // open: signing in and out, setting up the account, the platform charges and
@@ -284,6 +287,7 @@ export default function AppNavigator() {
         <Stack.Screen name="AdminCommunity" component={AdminCommunity} />
         <Stack.Screen name="AdminKeys" component={AdminKeys} />
         <Stack.Screen name="AdminNight" component={AdminNight} />
+        <Stack.Screen name="AdminLessons" component={AdminLessons} />
         <Stack.Screen name="StudyChat" component={StudyChat} />
         <Stack.Screen name="AdminTeam" component={AdminTeam} />
         <Stack.Screen name="AdminProblems" component={AdminProblems} />
