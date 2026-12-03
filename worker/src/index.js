@@ -25,6 +25,7 @@ import * as emailRoutes from './routes/email.js';
 import * as remindersAdmin from './routes/remindersAdmin.js';
 import * as past from './routes/past.js';
 import * as timetable from './routes/timetable.js';
+import * as night from './routes/night.js';
 import { SLOT_PATTERN } from './lib/llm.js';
 import * as studio from './routes/studio.js';
 import { runReminders } from './lib/reminders.js';
@@ -94,6 +95,12 @@ const routes = [
   ['GET', `/v1/parent/children/${ID}/timetable`, timetable.getTimetable],
   ['PUT', `/v1/parent/children/${ID}/timetable`, timetable.putTimetable],
   ['GET', '/v1/me/timetable', timetable.myTimetable],
+  // the night engine (routes/night.js)
+  ['GET', '/v1/admin/night', night.report],
+  ['PUT', '/v1/admin/night', night.settings],
+  ['POST', '/v1/admin/night/run', night.runNow],
+  ['POST', '/v1/admin/night/items/([a-f0-9]{20})', night.decide],
+  ['GET', '/v1/night/pack', night.pack],
   ['POST', '/v1/me/study-sessions', timetable.startSession],
   ['GET', `/v1/me/study-sessions/${ID}`, timetable.getSession],
   ['POST', `/v1/me/study-sessions/${ID}/finish`, timetable.finishSession],

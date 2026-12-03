@@ -60,3 +60,6 @@ studio/**/*.mp4
 studio/**/*.webm
 studio/**/*.wav
 studio/demo/build/
+
+# built at deploy time by worker/tools/build-catalog.cjs
+worker/assets/question-catalog.json

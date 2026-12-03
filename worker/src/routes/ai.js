@@ -5,6 +5,7 @@ import { sha256, uuid } from '../lib/crypto.js';
 import { checkSolution, explainItems, markAnswer, readQuestion, solveQuestion, tutorReply, writeScheme } from '../lib/ai.js';
 import { today } from '../lib/notify.js';
 import { subjectOr } from '../lib/subjects.js';
+import { catalogKey } from '../lib/night.js';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -108,6 +109,9 @@ export async function solve(request, env) {
     const key = solveKey(subject, lang, className, question, lesson);
     const hit = await env.DB.prepare('SELECT body FROM ai_explanations WHERE key = ?').bind(await key).first();
     if (hit) return ok({ solution: JSON.parse(hit.body), cached: true, ...left(used) });
+    // a question of the app solved and checked by the night engine (any class)
+    const kept = await env.DB.prepare('SELECT body FROM ai_explanations WHERE key = ?').bind(await catalogKey(subject, lang, question)).first();
+    if (kept) return ok({ solution: JSON.parse(kept.body), cached: true, ...left(used) });
   }
   await limit(env.AI_LIMITER, `ai:${user.id}`, 'You are sending questions too quickly. Wait a moment.');
   if (used[kind] >= AI_LIMITS[tier][kind]) {
