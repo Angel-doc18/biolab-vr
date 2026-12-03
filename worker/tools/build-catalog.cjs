@@ -70,6 +70,30 @@ for (const u of units.filter((x) => open.has(x.subject))) {
   }
 }
 const list = [...items.values()];
+
+// every lesson, for the lesson writer: its text, and how complete it is
+const lessons = [];
+for (const u of units.filter((x) => open.has(x.subject))) {
+  for (const l of lessonsFor(u.id)) {
+    if (lessons.some((x) => x.id === l.id)) continue;
+    const body = (l.body || []).map(plain);
+    lessons.push({
+      id: l.id,
+      unit: u.id,
+      unitTitle: u.title?.en || u.title || u.id,
+      subject: u.subject,
+      form: u.form || null,
+      title: l.title,
+      paragraphs: body.length,
+      chars: body.join(' ').length,
+      examples: (l.examples || []).length,
+      terms: (l.terms || []).length,
+      lesson: l,
+    });
+  }
+}
+fs.writeFileSync(path.join(path.dirname(process.argv[2]), 'lesson-catalog.json'), JSON.stringify({ built: new Date().toISOString(), lessons }));
+console.log(`lessons: ${lessons.length}, of which short (under 1,800 characters or no worked example): ${lessons.filter((x) => x.chars < 1800 || !x.examples).length}`);
 fs.mkdirSync(path.dirname(process.argv[2]), { recursive: true });
 fs.writeFileSync(process.argv[2], JSON.stringify({ built: new Date().toISOString(), items: list }));
 const by = list.reduce((a, x) => ((a[x.kind] = (a[x.kind] || 0) + 1), a), {});

@@ -62,10 +62,13 @@ export const inNight = (t = now()) => {
 export async function workOn(env, item) {
   const className = item.form || examClass(item.subject);
   const asked = item.key ? `${item.text}${MCQ_NOTE}` : item.text;
-  let solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: asked, lesson: null });
-  const verdict = await checkSolution(env, { subject: item.subject, className, question: item.text, solution });
+  // one key at a time; multiple choice (checked against the bank's answer
+  // anyway) at medium depth, worked examples at full depth
+  const thrift = { reasoning: item.key ? 'medium' : 'high' };
+  let solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: asked, lesson: null, thrift });
+  const verdict = await checkSolution(env, { subject: item.subject, className, question: item.text, solution, thrift });
   if (!verdict.correct && verdict.problems) {
-    solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: asked, lesson: null, note: verdict.problems }).catch(() => solution);
+    solution = await solveQuestion(env, { subject: item.subject, lang: 'en', className, question: asked, lesson: null, note: verdict.problems, thrift: { reasoning: 'high' } }).catch(() => solution);
   }
   let status = verdict.correct ? 'verified' : 'checked';
   let aiKey = null;

@@ -64,6 +64,7 @@ export default function AdminMore({ navigation }) {
             <Card>
               <Row first icon="bug_report" title={L('Problems on phones and the server', 'Problèmes sur téléphones et serveur')} sub={L('Most repeated first, copy in one tap', 'Les plus fréquents d’abord, copie en un geste')} onPress={() => go('AdminProblems')} />
               <Row icon="key" title={L('AI keys and email', 'Clés IA et e-mail')} sub={L('19 AI keys with automatic switching, Brevo for reset emails', '19 clés IA avec relais automatique, Brevo pour les e-mails')} onPress={() => go('AdminKeys')} />
+              <Row icon="history_edu" title={L('Lesson engine', 'Moteur de leçons')} sub={L('Lessons written at night: approve them, add programmes and official sites', 'Leçons écrites la nuit : approuvez-les, ajoutez programmes et sites officiels')} onPress={() => go('AdminLessons')} />
               <Row icon="bedtime" title={L('Night engine', 'Moteur de nuit')} sub={L('Every question solved, checked and kept, each night', 'Chaque question résolue, vérifiée et gardée, chaque nuit')} onPress={() => go('AdminNight')} />
               <Row icon="shield" title={L('Security', 'Sécurité')} sub={L('Sign-in attempts, blocked addresses', 'Tentatives de connexion, adresses bloquées')} onPress={() => go('AdminSecurity')} />
               <Row icon="system_update" title={L('Tell everyone about an update', 'Annoncer une mise à jour')} sub={L('What a new version changed', 'Ce qu’une nouvelle version change')} onPress={() => go('AdminAnnounce', { mode: 'update' })} />

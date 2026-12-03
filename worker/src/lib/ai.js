@@ -436,7 +436,8 @@ export const plainBoard = (t) =>
     .join('\n');
 const spoken = (t) => clean(t).replace(/\*\*|[#`$]/g, '').replace(/\s+/g, ' ').trim();
 
-export async function solveQuestion(env, { subject, lang, className, question, lesson, note }) {
+// thrift (the night engine): one key at a time, and the given reasoning depth
+export async function solveQuestion(env, { subject, lang, className, question, lesson, note, thrift = null }) {
   const provider = aiProvider(env);
   if (!provider) throw new HttpError(503, 'The tutor is not available yet.', 'ai_unavailable');
   const prompt = [
@@ -452,7 +453,7 @@ export async function solveQuestion(env, { subject, lang, className, question, l
   for (const temperature of [0.2, 0]) {
     let text;
     if (provider === 'groq') {
-      ({ text } = await groqChat(env, { json: true, maxTokens: 6000, temperature, reasoning: 'high', messages: [{ role: 'system', content: SOLVE_SYSTEM }, { role: 'user', content: prompt }] }));
+      ({ text } = await groqChat(env, { json: true, maxTokens: 6000, temperature, reasoning: thrift?.reasoning || 'high', ...(thrift ? { hedge: false } : {}), messages: [{ role: 'system', content: SOLVE_SYSTEM }, { role: 'user', content: prompt }] }));
     } else {
       const response = await client(env).beta.messages.create({ model: MODEL, max_tokens: 8000, system: SOLVE_SYSTEM, output_config: { effort: 'high' }, ...FALLBACK, messages: [{ role: 'user', content: prompt }] });
       if (response.stop_reason === 'refusal') throw new HttpError(422, 'The tutor can only solve secondary school questions.', 'solve_refused');
@@ -510,14 +511,15 @@ const Checked = z.object({ correct: z.coerce.boolean(), problems: z.coerce.strin
 
 // A second, independent pass over a solution. Returns { correct, problems };
 // a check that cannot be done never blocks the solution.
-export async function checkSolution(env, { subject, className, question, solution }) {
+export async function checkSolution(env, { subject, className, question, solution, thrift = null }) {
   const provider = aiProvider(env);
   const written = solution.steps.map((s, i) => `Step ${i + 1}: ${s.board}`).join('\n') + `\nFinal answer: ${solution.answer}`;
   const prompt = [subjectLine(subject), classGuide(className), `Question:\n"""\n${question}\n"""`, `Worked solution to check:\n"""\n${written}\n"""`].filter(Boolean).join('\n\n');
   try {
     let text;
     if (provider === 'groq') {
-      ({ text } = await groqChat(env, { json: true, maxTokens: 4000, temperature: 0, reasoning: 'high', messages: [{ role: 'system', content: CHECK_SYSTEM }, { role: 'user', content: prompt }] }));
+      ({ text } = await groqChat(env, {
+      ...(thrift ? { hedge: false } : {}), json: true, maxTokens: 4000, temperature: 0, reasoning: 'high', messages: [{ role: 'system', content: CHECK_SYSTEM }, { role: 'user', content: prompt }] }));
     } else if (provider === 'anthropic') {
       const response = await client(env).beta.messages.create({ model: MODEL, max_tokens: 6000, system: CHECK_SYSTEM, output_config: { effort: 'high' }, ...FALLBACK, messages: [{ role: 'user', content: prompt }] });
       text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');

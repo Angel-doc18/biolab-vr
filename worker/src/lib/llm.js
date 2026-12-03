@@ -417,7 +417,9 @@ async function tryKeyInner(env, { slot, key, st }, opts, signal) {
 // One chat completion. messages: OpenAI format (images as image_url data URIs).
 // Options: vision, json, maxTokens, temperature, reasoning, fast (a quick
 // routing task: each provider's quickest model), patience (how long to wait
-// for a briefly busy key before giving up). Returns { text, model, provider, slot }.
+// for a briefly busy key before giving up), hedge (false: never ask a second
+// key at the same time; the night engine saves the free allowance this way).
+// Returns { text, model, provider, slot }.
 export async function aiChat(env, opts, until = null) {
   const { maxTokens = 2000, patience = 25_000, vision = false } = opts;
   const deadline = until ?? Date.now() + patience;
@@ -429,7 +431,7 @@ export async function aiChat(env, opts, until = null) {
   // When the first key is slow, the next one is asked too and the first good
   // answer wins: after about twice the key's usual time (or a few seconds for
   // a short answer, longer for a long one).
-  const hedgeAfter = (c) => Math.min(25_000, Math.max(maxTokens <= 1500 ? 3500 : 9000, (c.st.ewma || 0) * 2));
+  const hedgeAfter = (c) => (opts.hedge === false ? 2_000_000_000 : Math.min(25_000, Math.max(maxTokens <= 1500 ? 3500 : 9000, (c.st.ewma || 0) * 2)));
   const outcome = await new Promise((resolve) => {
     const queue = [...ready];
     const ctrls = [];

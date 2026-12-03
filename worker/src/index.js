@@ -26,6 +26,7 @@ import * as remindersAdmin from './routes/remindersAdmin.js';
 import * as past from './routes/past.js';
 import * as timetable from './routes/timetable.js';
 import * as night from './routes/night.js';
+import * as lessons from './routes/lessons.js';
 import { SLOT_PATTERN } from './lib/llm.js';
 import * as studio from './routes/studio.js';
 import { runReminders } from './lib/reminders.js';
@@ -101,6 +102,18 @@ const routes = [
   ['POST', '/v1/admin/night/run', night.runNow],
   ['POST', '/v1/admin/night/items/([a-f0-9]{20})', night.decide],
   ['GET', '/v1/night/pack', night.pack],
+  // the lesson engine (routes/lessons.js)
+  ['GET', '/v1/content/manifest', lessons.manifest],
+  ['GET', '/v1/content/pack', lessons.pack],
+  ['GET', '/v1/admin/lessons', lessons.overview],
+  ['PUT', '/v1/admin/lessons', lessons.settings],
+  ['POST', '/v1/admin/lessons/run', lessons.runNow],
+  ['GET', `/v1/admin/lessons/drafts/${ID}`, lessons.draft],
+  ['POST', `/v1/admin/lessons/drafts/${ID}`, lessons.decide],
+  ['POST', '/v1/admin/lessons/programmes', lessons.addProgramme],
+  ['POST', '/v1/admin/lessons/sources', lessons.addSource],
+  ['POST', '/v1/admin/lessons/sources/check', lessons.checkSources],
+  ['DELETE', `/v1/admin/lessons/sources/${ID}`, lessons.removeSource],
   ['POST', '/v1/me/study-sessions', timetable.startSession],
   ['GET', `/v1/me/study-sessions/${ID}`, timetable.getSession],
   ['POST', `/v1/me/study-sessions/${ID}/finish`, timetable.finishSession],
