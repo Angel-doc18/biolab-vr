@@ -18,6 +18,7 @@ import { focusUnit } from '../../state/selectors';
 import { subjectName } from '../../data/subjects';
 import { NeedsInternet } from '../../ui/Offline';
 import { pickAnswerPhoto } from '../../lib/photo';
+import { keptSolution } from '../../lib/keptSolutions';
 
 const BOARD = '#fbfaf5';
 const INK = '#1f2a37';
@@ -185,7 +186,9 @@ export default function Workspace({ navigation, route }) {
     setAskingStep(null);
     setShowAll(false);
     try {
-      const r = await post('/v1/ai/solve', { subject, lang, question: q.slice(0, 1500), lesson: ctx ? { title: ctx.title, text: ctx.text } : undefined }, { timeout: 120000 });
+      // solved and checked at night, kept on this phone: no request needed
+      const kept = lang === 'en' ? await keptSolution(subject, q.slice(0, 1500)) : null;
+      const r = kept ? { solution: kept } : await post('/v1/ai/solve', { subject, lang, question: q.slice(0, 1500), lesson: ctx ? { title: ctx.title, text: ctx.text } : undefined }, { timeout: 120000 });
       if (typeof r.asksLeft === 'number') setQuota((x) => (x ? { ...x, asksLeft: r.asksLeft } : x));
       setAsked(q);
       setFromPhoto(false);

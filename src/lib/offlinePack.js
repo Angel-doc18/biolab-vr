@@ -12,6 +12,7 @@ import { fetchExplanation, keptExplanation } from './explain';
 import { diagramRequest, lessonRequest, practicalRequest } from './teach';
 import { knownOffline, onWifi } from './online';
 import { UNIT_MODEL, keepModel } from '../three/anatomy';
+import { downloadSolutions } from './keptSolutions';
 
 const STATE_KEY = 'bs:offlinePack';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -115,6 +116,17 @@ export async function downloadPack({ user, lang, wifiOnly, models = true, onProg
     }
     done += 1;
     report();
+  }
+  // the worked solutions of the app's questions, solved and checked at night
+  for (const subject of chosenSubjects(user)) {
+    if (control.stop) return finish('stopped');
+    if (knownOffline()) return finish('offline');
+    if (wifiOnly && !(await onWifi())) return finish('wifi');
+    try {
+      await downloadSolutions(subject);
+    } catch (e) {
+      if (e.code === 'offline') return finish('offline');
+    }
   }
   for (const name of modelList) {
     if (control.stop) return finish('stopped');
