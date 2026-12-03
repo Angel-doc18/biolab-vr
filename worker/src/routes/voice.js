@@ -133,7 +133,7 @@ async function ownVoice(env, text) {
 // come back at once and cost nothing; with `make` false it gives only a kept
 // clip. A new sentence takes about as long to make as it does to say, so the
 // wait allows for the longest piece the app sends.
-async function kokoroVoice(env, text, lang, make = true) {
+export async function kokoroVoice(env, text, lang, make = true) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 55_000);
   try {
