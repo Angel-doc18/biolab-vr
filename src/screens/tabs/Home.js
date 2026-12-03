@@ -12,6 +12,8 @@ import { firstName, focusUnit, greeting, nextLesson } from '../../state/selector
 import { hasModel, topicLabel, unitsShown } from '../../data/units';
 import { examLabel, isFrancophone, subjectName } from '../../data/subjects';
 import ChargesCard from '../../ui/ChargesCard';
+import StudyTimeCard from '../../ui/StudyTimeCard';
+import { keepTimetable } from '../../lib/reminders';
 import ParentHome from './ParentHome';
 import PartnerHome from './PartnerHome';
 import TeacherHome from './TeacherHome';
@@ -56,11 +58,15 @@ function StudentHome({ navigation }) {
   const L = useL();
   const lang = useLang();
   const [assignments, setAssignments] = useState([]);
+  const [study, setStudy] = useState(null); // today's study times from a parent's timetable
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     refreshUnread();
     refreshQuota();
+    get('/v1/me/timetable')
+      .then((r) => (setStudy(r.today), keepTimetable(r.slots)))
+      .catch(() => {});
     try {
       const r = await get('/v1/me/assignments');
       setAssignments(r.items.filter((a) => !a.doneAt && a.dueAt > Date.now() - 86400000));
@@ -99,6 +105,8 @@ function StudentHome({ navigation }) {
         </V>
 
         <ChargesCard user={user} quiet onPress={() => navigation.navigate('Paywall')} />
+
+        <StudyTimeCard today={study} navigation={navigation} />
 
         {!!lesson && (
           <V c="bg-surface-container-lowest rounded-2xl border border-surface-container overflow-hidden">

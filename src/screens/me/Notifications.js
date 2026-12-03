@@ -73,7 +73,11 @@ export default function Notifications({ navigation }) {
       setUnread((u) => Math.max(0, u - 1));
       post('/v1/notifications/read', { ids: [n.id] }).catch(() => {});
     }
-    if (n.kind === 'assignment') navigation.navigate('Main', { screen: 'Exams' });
+    const d = n.data || {};
+    if (n.kind === 'study' && d.sessionId && user?.role !== 'student') navigation.navigate('StudySession', { sessionId: d.sessionId });
+    else if (n.kind === 'study' && d.studentId && user?.role !== 'student') navigation.navigate('ChildDetail', { studentId: d.studentId });
+    else if (n.kind === 'payment' && d.payFor) navigation.navigate('Paywall', { for: [d.payFor] });
+    else if (n.kind === 'assignment') navigation.navigate('Main', { screen: 'Exams' });
     else if (n.kind === 'payment') navigation.navigate('Main', { screen: 'Me' });
     else if (n.kind === 'report') navigation.navigate(user?.role === 'parent' ? 'Main' : 'ParentReport');
     else if (n.kind === 'class' && user?.role === 'teacher') navigation.navigate('Main', { screen: 'Home' });

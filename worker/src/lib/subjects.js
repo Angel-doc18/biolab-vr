@@ -55,6 +55,12 @@ export const subjectTitle = (id) => {
   return `GCE ${s.level === 'A' ? 'Advanced' : 'Ordinary'} Level ${s.en}`;
 };
 
+// The short name people use: "Biology", "A Level Physics".
+export const subjectShort = (id) => {
+  const s = nameOf(subjectOr(id));
+  return s.level === 'A' && s.gce !== false ? `A Level ${s.en}` : s.en;
+};
+
 // A clean list of subject ids: well-formed, without repeats, in the order given.
 export const cleanSubjects = (list) => [...new Set(list.filter(isSubjectId))].slice(0, MAX_SUBJECTS);
 

@@ -41,6 +41,8 @@ import Workbook from '../screens/lab/Workbook';
 import Quiz from '../screens/exams/Quiz';
 import ClassTest from '../screens/exams/ClassTest';
 import ChildDetail from '../screens/tabs/ChildDetail';
+import Timetable from '../screens/tabs/Timetable';
+import StudySession from '../screens/study/StudySession';
 import TestResults from '../screens/exams/TestResults';
 import Paper1 from '../screens/exams/Paper1';
 import Paper2 from '../screens/exams/Paper2';
@@ -155,7 +157,7 @@ const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'FollowChild', 'SchoolKind', 'Class
 // Parents and teachers whose time has ended keep their own tools: a parent's
 // children, reports and payments for them, a teacher's classes. The lessons,
 // practicals, papers and tutor (Learn, Lab, Exams) lead to the platform charges.
-const OPEN_FOR_PARENTS_TEACHERS = [...OPEN_WHEN_LOCKED, 'Main', 'Home', 'Me', 'Notifications', 'ParentReport', 'LinkChild', 'FollowChild', 'ChildDetail', 'CreateClass', 'Legal'];
+const OPEN_FOR_PARENTS_TEACHERS = [...OPEN_WHEN_LOCKED, 'Main', 'Home', 'Me', 'Notifications', 'ParentReport', 'LinkChild', 'FollowChild', 'ChildDetail', 'Timetable', 'StudySession', 'CreateClass', 'Legal'];
 const PAYING_ROLES = ['student', 'parent', 'teacher'];
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C['surface-container-lowest'], primary: C['primary-container'] } };
@@ -242,6 +244,8 @@ export default function AppNavigator() {
         <Stack.Screen name="Quiz" component={Quiz} />
         <Stack.Screen name="ClassTest" component={ClassTest} />
         <Stack.Screen name="ChildDetail" component={ChildDetail} />
+        <Stack.Screen name="Timetable" component={Timetable} />
+        <Stack.Screen name="StudySession" component={StudySession} />
         <Stack.Screen name="TestResults" component={TestResults} />
         <Stack.Screen name="Paper1" component={Paper1} options={{ gestureEnabled: false }} />
         <Stack.Screen name="Paper2" component={Paper2} options={{ gestureEnabled: false }} />

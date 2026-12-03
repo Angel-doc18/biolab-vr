@@ -78,6 +78,9 @@ export async function runReminders(env, { at } = {}) {
     out.app += 1;
     return true;
   };
+  const parentsOf = async (studentId) =>
+    (await env.DB.prepare(`SELECT u.* FROM parent_links l JOIN users u ON u.id = l.parent_id WHERE l.student_id = ? AND ${LIVE}`).bind(studentId).all()).results;
+  const firstOf = (name) => String(name || '').trim().split(/\s+/)[0] || name;
   const gce = gceInfo(T);
   const gceDays = daysTo(gce.at, T);
 
@@ -108,9 +111,17 @@ export async function runReminders(env, { at } = {}) {
         const days = Math.max(1, daysTo(end, T));
         if (await app(u.id, 'access_ending', end, 'payment', `Your full access ends in ${days} day${days > 1 ? 's' : ''}`, `Your full access ends on ${dayText(end, false)}. Your progress stays saved.`)) out.accessEnding += 1;
         await mail(u, 'access_ending', MAIL.accessEnding({ days, until: end }), { ref: String(end), reminder: true });
+        for (const p of u.role === 'student' ? await parentsOf(u.id) : []) {
+          await app(p.id, 'child_access_ending', `${u.id}:${end}`, 'payment', `${firstOf(u.name)}'s access ends in ${days} day${days > 1 ? 's' : ''}`, `Pay for ${firstOf(u.name)} from Home so they keep learning.`, { payFor: u.id });
+          await mail(p, 'child_access_ending', MAIL.childAccessEnding({ child: firstOf(u.name), days, until: end }), { ref: `${u.id}:${end}`, reminder: true });
+        }
       } else if (end <= T && end > T - 2 * DAY) {
         if (await app(u.id, 'access_ended', end, 'payment', 'Your full access has ended', `Your full access ended on ${dayText(end, false)}. Your progress is saved.`)) out.accessEnded += 1;
         await mail(u, 'access_ended', MAIL.accessEnded({ until: end }), { ref: String(end), reminder: true });
+        for (const p of u.role === 'student' ? await parentsOf(u.id) : []) {
+          await app(p.id, 'child_access_ended', `${u.id}:${end}`, 'payment', `${firstOf(u.name)}'s access has ended`, `Pay for ${firstOf(u.name)} from Home so they keep learning. Their progress is saved.`, { payFor: u.id });
+          await mail(p, 'child_access_ended', MAIL.childAccessEnded({ child: firstOf(u.name), until: end }), { ref: `${u.id}:${end}`, reminder: true });
+        }
       }
     }
   }

@@ -14,6 +14,7 @@ import { firstName } from '../../state/selectors';
 import { shareReportPdf } from '../../lib/report';
 import { Section } from './Home';
 import { ChildAccess, Tag, lastRevised, overall, workState } from './ParentHome';
+import { daysLabel } from '../../lib/studySession';
 
 const DAY = 86400000;
 
@@ -22,6 +23,7 @@ export default function ChildDetail({ navigation, route }) {
   const lang = useLang();
   const { studentId, name } = route.params || {};
   const [r, setR] = useState(null);
+  const [plan, setPlan] = useState(null); // { slots, sessions }
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,6 +33,7 @@ export default function ChildDetail({ navigation, route }) {
       const res = await get('/v1/parent/children');
       setR(res.items.find((x) => x.student.id === studentId) || null);
       setError(null);
+      get(`/v1/parent/children/${studentId}/timetable`).then(setPlan).catch(() => {});
     } catch (e) {
       setError(e);
     }
@@ -60,6 +63,8 @@ export default function ChildDetail({ navigation, route }) {
     <Screen header={header} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}>
       <V c="pt-space-md pb-space-xl gap-space-lg">
         <ChildAccess r={r} L={L} onPay={() => navigation.navigate('Paywall', { for: [r.student.id] })} />
+
+        <StudyPlan plan={plan} first={first} L={L} lang={lang} onEdit={() => navigation.navigate('Timetable', { studentId: r.student.id, name: r.student.name, subjects })} onOpen={(id) => navigation.navigate('StudySession', { sessionId: id })} />
 
         <V c="rounded-2xl bg-surface-container-low p-space-md gap-space-sm">
           <V c="flex-row">
@@ -201,5 +206,57 @@ function Big({ value, label }) {
       </T>
       <T c="font-body-sm text-body-sm text-on-surface-variant">{label}</T>
     </V>
+  );
+}
+
+// The study timetable a parent set, and the reports of the latest sessions.
+function StudyPlan({ plan, first, L, lang, onEdit, onOpen }) {
+  if (!plan) return null;
+  const { slots, sessions } = plan;
+  return (
+    <Section title={L('Study timetable', 'Emploi du temps d’étude')} action={slots.length ? L('Change', 'Modifier') : null} onAction={onEdit}>
+      {slots.length ? (
+        <V c="rounded-2xl border border-surface-container overflow-hidden">
+          {slots.map((s, i) => (
+            <V key={s.id} c={`px-space-md py-space-sm ${i ? 'border-t border-surface-container' : ''}`}>
+              <T c="font-label-lg text-label-lg text-on-surface">
+                {subjectName(s.subject, lang)}, {s.start}
+              </T>
+              <T c="font-body-sm text-body-sm text-on-surface-variant">
+                {daysLabel(s.days, L)}, {s.minutes} min
+              </T>
+            </V>
+          ))}
+        </V>
+      ) : (
+        <V c="rounded-2xl bg-surface-container-low p-space-md gap-space-sm">
+          <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
+            {L(`Set when ${first} studies and how many questions to answer. You get the score and the topics to work on after each session.`, `Choisissez quand ${first} étudie et combien de questions répondre. Vous recevez la note et les thèmes à retravailler après chaque séance.`)}
+          </T>
+          <Cta variant="dark" icon={null} label={L('Set a study timetable', 'Créer un emploi du temps')} onPress={onEdit} />
+        </V>
+      )}
+      {sessions.length > 0 && (
+        <V c="rounded-2xl border border-surface-container overflow-hidden mt-space-sm">
+          {sessions.slice(0, 6).map((x, i) => (
+            <P key={x.id} c={`px-space-md py-space-sm flex-row items-center gap-space-sm ${i ? 'border-t border-surface-container' : ''}`} onPress={() => x.finishedAt && onOpen(x.id)} disabled={!x.finishedAt}>
+              <V c="flex-1 gap-0.5">
+                <T c="font-label-lg text-label-lg text-on-surface">
+                  {subjectName(x.subject, lang)}, {new Date(x.startedAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                </T>
+                <T c="font-body-sm text-body-sm text-on-surface-variant" numberOfLines={1}>
+                  {x.finishedAt ? (x.report?.weak?.length ? `${L('To work on', 'À retravailler')}: ${x.report.weak.join(', ')}` : L('No weak topic', 'Aucun thème faible')) : L('Started, not handed in', 'Commencée, non rendue')}
+                </T>
+              </V>
+              {x.finishedAt ? (
+                <T c="font-headline-sm text-headline-sm text-primary-container" style={{ fontWeight: '800' }}>
+                  {x.score}%
+                </T>
+              ) : null}
+            </P>
+          ))}
+        </V>
+      )}
+    </Section>
   );
 }
