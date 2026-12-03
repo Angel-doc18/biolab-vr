@@ -47,6 +47,26 @@ const byId = new Map(LESSONS.map((l) => [l.id, l]));
 const byUnit = new Map();
 for (const l of LESSONS) byUnit.set(l.unit, [...(byUnit.get(l.unit) || []), l]);
 
+// Lessons written or completed by Klass8 after this version of the app came
+// out (approved, then downloaded: src/lib/contentPacks.js). One with the id of
+// a built-in lesson replaces it (a fuller version); a new one is added to its
+// topic, after the topic's own lessons.
+export function addLessons(list) {
+  for (const raw of list || []) {
+    if (!raw?.id || !raw.unit || !Array.isArray(raw.body)) continue;
+    const l = withQuestions(raw);
+    const old = byId.get(l.id);
+    if (old) {
+      LESSONS[LESSONS.indexOf(old)] = l;
+      byUnit.set(old.unit, (byUnit.get(old.unit) || []).map((x) => (x.id === l.id ? l : x)));
+    } else {
+      LESSONS.push(l);
+      byUnit.set(l.unit, [...(byUnit.get(l.unit) || []), l]);
+    }
+    byId.set(l.id, l);
+  }
+}
+
 export const lessonById = (id) => byId.get(id);
 
 export function lessonsFor(unitId) {

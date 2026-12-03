@@ -46,6 +46,17 @@ export const units = Object.entries(MODULES).flatMap(([subject, m]) => m.units.m
 
 const byId = new Map(units.map((u) => [u.id, u]));
 export const unitById = (id) => byId.get(id);
+
+// Topics added by Klass8 after this version of the app came out (with the
+// lessons of src/lib/contentPacks.js): a new subject's or class's topics.
+export function addUnits(list) {
+  for (const u of list || []) {
+    if (!u?.id || !u.subject || byId.has(u.id)) continue;
+    const unit = { quiz: [], ...u };
+    units.push(unit);
+    byId.set(unit.id, unit);
+  }
+}
 export const unitsFor = (subject) => units.filter((u) => u.subject === subject);
 export const groupsFor = (subject) => MODULES[subject]?.GROUPS || [];
 
