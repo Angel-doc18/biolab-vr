@@ -1,4 +1,4 @@
-// The CTO's keys: the nine AI keys (Groq x6, Google Gemini x2, Mistral) that the
+// The CTO's keys: the AI keys (Groq x10, Google Gemini x5, Mistral x4) that the
 // tutor switches between when one is used up, and the email senders for the
 // password reset codes: Gmail (free, with an app password) and Brevo. Add,
 // replace (rotate), test or remove each one. A key
