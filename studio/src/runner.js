@@ -63,7 +63,8 @@ export function planDaily(all, topics, { now = Date.now(), lang = 'en' } = {}) {
   const today = new Date(now).toISOString().slice(0, 10);
   // the night window crosses midnight: "once a day" means none in the last 20 hours
   if (all.some((j) => j.requestedBy === 'planner' && now - j.createdAt < 20 * 3600_000)) return null;
-  const choices = Object.values(topics).filter((t) => t.kind !== 'commercial');
+  // a walkthrough is made with its AI passes first (server/walkthrough.sh), never by the planner
+  const choices = Object.values(topics).filter((t) => t.kind !== 'commercial' && t.kind !== 'walkthrough');
   if (!choices.length) return null;
   const last = (id) => Math.max(0, ...all.filter((j) => j.topic === id && j.status === 'ready').map((j) => j.finishedAt || 0));
   const pick = choices.sort((a, b) => last(a.id) - last(b.id))[0];
@@ -117,7 +118,7 @@ async function tick() {
   let state = { ...job, status: 'running', startedAt: Date.now(), stage: 'starting', progress: 0, note: null };
   writeJob(state);
   // the complete film (about 5 minutes, two formats) may take longer than a commercial
-  const hours = job.topic === 'film' ? 6 : job.topic === 'student-tour' ? 16 : MAX_HOURS;
+  const hours = job.topic === 'film' ? 6 : /-tour$/.test(job.topic) ? 16 : MAX_HOURS;
   const timer = setTimeout(() => {
     say(`over ${hours} hours: stopped`);
     writeJob({ ...state, status: 'failed', error: `The video took more than ${hours} hours.`, finishedAt: Date.now() });

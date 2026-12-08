@@ -174,6 +174,12 @@ const clips = {
   settings: { ...FILM_CLIPS.settings, max: 30, ops: [...FILM_CLIPS.settings.ops, scroll(500), w(2000)] },
   parents: { account: 'student', max: 35, setup: [ME], ops: [w(800), any('Parent reports'), w(2500), any('Link a parent account'), w(3000), scroll(500), w(2500)] },
   joinclass: { account: 'student', max: 25, setup: [ME], ops: [w(800), any('Join a class'), w(2500), scroll(300), w(2000)] },
+  invite: {
+    account: 'student',
+    max: 50,
+    setup: [ME],
+    ops: [w(800), { op: 'tap', target: { text: 'Invite friends, earn', exact: false } }, w(3500), scroll(450), w(3500), scroll(500), w(3000), scroll(600), w(3000), scroll(600), w(3500)],
+  },
   me: { account: 'student', max: 30, ops: [w(800), ME, w(2000), scroll(500), w(2000), scroll(500), w(2000), scroll(500), w(2000)] },
 };
 
@@ -218,6 +224,7 @@ export default {
     S('settings', 'Settings', 'A study plan that fits', 'In settings: the target grade, the minutes a day, the reminders and the account.'),
     S('parents', 'Parents', 'Parents follow along', 'A parent links their account with a code from here, and receives the reports.'),
     S('joinclass', 'Classes', 'Join your class', 'And with the code from a teacher, the student joins their class.'),
+    S('invite', 'Invite and earn', 'Earn with your promo code', 'Students can earn with Klass8 too. Every account has its own promo code. Share it with classmates and friends. When someone joins with your code and pays for Klass8, you earn a share of what they pay, shown at the top of this page. After a short refund window, withdraw it to MTN MoMo or Orange Money, or let your earnings pay for your own Klass8. Below, everyone who joined with your code.'),
     S('me', 'Me', 'Everything about the account', 'Me gathers the week, the subjects, the school and the account.'),
   ],
   cta: { headline: t('Klass8: learn, practise, excel'), url: 'klass8.com', say: t('That is Klass8, from Form 1 to Upper Sixth. Available on Google Play and the App Store, and on the web at klass8.com.') },
