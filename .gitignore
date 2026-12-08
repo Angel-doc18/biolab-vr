@@ -64,3 +64,4 @@ studio/demo/build/
 # built at deploy time by worker/tools/build-catalog.cjs
 worker/assets/question-catalog.json
 worker/assets/lesson-catalog.json
+worker/assets/pronounce.mjs

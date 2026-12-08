@@ -19,6 +19,7 @@ import { studioWatch } from '../src/routes/studio.js';
 import { studyWatch } from '../src/routes/timetable.js';
 import { nightTick } from '../src/lib/night.js';
 import { lessonTick, researchTick } from '../src/lib/lessonEngine.js';
+import { audioTick } from '../src/lib/audioWarm.js';
 import { D1 } from './d1.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -181,6 +182,8 @@ if (!DEMO) {
   // the lesson engine (one lesson every 15 minutes at night) and the weekly look at official sites
   setInterval(() => lessonTick(env).catch((e) => console.error('lessons', e?.message)), 5 * 60_000);
   setInterval(() => researchTick(env).catch((e) => console.error('research', e?.message)), 30 * 60_000);
+  // the voice of the kept solutions, recorded ahead at night (no AI tokens)
+  setInterval(() => audioTick(env).catch((e) => console.error('audio', e?.message)), 5 * 60_000);
 }
 
 server.listen(PORT, () => console.log(`Klass8 API${DEMO ? ' (demo)' : ''} on port ${PORT}, data in ${DATA}`));

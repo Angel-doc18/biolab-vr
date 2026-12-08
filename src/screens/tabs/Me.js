@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Avatar, Bar, Ic, P, T, V } from '../../ui/kit';
 import { Screen, TabHeader } from '../../ui/chrome';
 import { useApp } from '../../state/store';
+import { isFrancophone } from '../../data/subjects';
 import ChargesCard from '../../ui/ChargesCard';
 import InviteCard from '../../ui/InviteCard';
 import { useL, useLang } from '../../i18n';
@@ -209,28 +210,36 @@ export default function Me({ navigation }) {
           </Section>
         )}
 
-        <V c="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        {/* your school: class, teacher's class, parents (or your own children and classes) */}
+        <Section title={student ? L('Your school', 'Votre école') : user?.role === 'teacher' ? L('Classes and family', 'Classes et famille') : L('Your children', 'Vos enfants')}>
+          <V c="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+          {student && <MenuRow first title={L('Your class', 'Votre classe')} sub={[user?.className, user?.schoolName].filter(Boolean).join(', ') || L('Not set', 'Non indiquée')} onPress={() => navigation.navigate('ClassPick', { flow: 'changeClass' })} />}
+          {student && <MenuRow title={L('Join a class', 'Rejoindre une classe')} sub={L('With the code from your teacher', 'Avec le code de votre enseignant')} onPress={() => navigation.navigate('JoinClass')} />}
           {student && (
             <MenuRow
-              first
               title={L('Parent reports', 'Rapports au parent')}
               sub={user?.parentPhone ? `${L('Sent to', 'Envoyés au')} +237 ${user.parentPhone.slice(3, 6)} ••• ${user.parentPhone.slice(-3)}` : L('Share your progress with a parent', 'Partagez vos progrès avec un parent')}
               onPress={() => navigation.navigate('ParentReport')}
             />
           )}
-          {student && <MenuRow title={L('Your class', 'Votre classe')} sub={[user?.className, user?.schoolName].filter(Boolean).join(', ') || L('Not set', 'Non indiquée')} onPress={() => navigation.navigate('ClassPick', { flow: 'changeClass' })} />}
-          {student && <MenuRow title={L('Lab workbook', 'Cahier de TP')} sub={`${progress.workbook.length} ${L('recorded results and drawings', 'résultats et dessins notés')}`} onPress={() => navigation.navigate('Workbook')} />}
-          {student && <MenuRow title={L('Join a class', 'Rejoindre une classe')} sub={L('With the code from your teacher', 'Avec le code de votre enseignant')} onPress={() => navigation.navigate('JoinClass')} />}
+          {student && !isFrancophone(user) && <MenuRow title={L('Lab workbook', 'Cahier de TP')} sub={`${progress.workbook.length} ${L('recorded results and drawings', 'résultats et dessins notés')}`} onPress={() => navigation.navigate('Workbook')} />}
+          {user?.role === 'teacher' && <MenuRow first title={L('My classes', 'Mes classes')} sub={L('Codes, students and work set', 'Codes, élèves et travaux')} onPress={() => navigation.navigate('Main', { screen: 'Home' })} />}
           {user?.role === 'teacher' && <MenuRow title={L('Follow my child', 'Suivre mon enfant')} sub={L('Adds the parent features to this account', 'Ajoute les fonctions parent à ce compte')} onPress={() => navigation.navigate('LinkChild', { fromHome: true })} />}
           {user?.role === 'parent' && <MenuRow first title={L('Link a child', 'Lier un enfant')} sub={L('With the code shown in your child’s app', 'Avec le code affiché dans l’application de l’enfant')} onPress={() => navigation.navigate('LinkChild', { fromHome: true })} />}
-          {user?.role === 'teacher' && <MenuRow first title={L('My classes', 'Mes classes')} sub={L('Codes, students and work set', 'Codes, élèves et travaux')} onPress={() => navigation.navigate('Main', { screen: 'Home' })} />}
-          {['student', 'parent', 'teacher'].includes(user?.role) && <MenuRow title={STORE_BUILD ? L('Access and vouchers', 'Accès et codes') : L('Platform charges', 'Frais de plateforme')} sub={until ? `${STORE_BUILD ? L('Full access until', 'Accès complet jusqu’au') : L('Paid until', 'Payé jusqu’au')} ${until}` : user?.role === 'parent' ? L('For you and your children', 'Pour vous et vos enfants') : null} onPress={() => navigation.navigate('Paywall')} />}
+          </V>
+        </Section>
+
+        {/* your account: charges, downloads, language, voice, settings, help */}
+        <Section title={L('Your account', 'Votre compte')}>
+          <V c="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+          {['student', 'parent', 'teacher'].includes(user?.role) && <MenuRow first title={STORE_BUILD ? L('Access and vouchers', 'Accès et codes') : L('Platform charges', 'Frais de plateforme')} sub={until ? `${STORE_BUILD ? L('Full access until', 'Accès complet jusqu’au') : L('Paid until', 'Payé jusqu’au')} ${until}` : user?.role === 'parent' ? L('For you and your children', 'Pour vous et vos enfants') : null} onPress={() => navigation.navigate('Paywall')} />}
           {student && <MenuRow title={L('Downloads and storage', 'Téléchargements et stockage')} sub={L('3D models and data kept on this phone', '3D et données gardées sur ce téléphone')} onPress={() => navigation.navigate('Offline')} />}
           <MenuRow title={L('Language', 'Langue')} sub={prefs.lang === 'fr' ? 'Français' : 'English'} onPress={() => navigation.navigate('Language', { fromSettings: true })} />
           {voiceChoice && prefs.lang !== 'fr' && <MenuRow title={L('Tutor voice', 'Voix du tuteur')} sub={`${(VOICES.en.find((v) => v.id === prefs.voice) || VOICES.en[0])[prefs.lang === 'fr' ? 'fr' : 'en']}. ${L('Tap to hear the other voice', 'Touchez pour entendre l’autre voix')}`} onPress={changeVoice} />}
           <MenuRow title={L('Account and settings', 'Compte et réglages')} sub={L('Profile, reminders, password, deleting your account', 'Profil, rappels, mot de passe, suppression du compte')} onPress={() => navigation.navigate('Settings')} />
           <MenuRow title={L('Help, terms and privacy', 'Aide, conditions et confidentialité')} onPress={() => navigation.navigate('Legal', { doc: 'help' })} />
-        </V>
+          </V>
+        </Section>
 
         <CommunityLinks />
 

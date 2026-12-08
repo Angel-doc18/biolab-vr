@@ -16,6 +16,8 @@ case "${1:-}" in
   api)
     # the question catalogue for the night engine, from the app's own data
     (cd .. && NODE_PATH=node_modules node worker/tools/build-catalog.cjs worker/assets/question-catalog.json) >&2
+    # the app's own speech rules, so clips recorded ahead match what phones ask for
+    cp ../src/lib/pronounce.js assets/pronounce.mjs
     tar czf - Dockerfile .dockerignore package.json package-lock.json src server migrations assets |
       ssh "$HOST" 'set -eu
         mkdir -p /opt/klass8-api/data/backups && chown -R 1000:1000 /opt/klass8-api/data
