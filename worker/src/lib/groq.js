@@ -6,7 +6,7 @@ import { setting } from './settings.js';
 import { SLOTS, aiChat } from './llm.js';
 
 // True when at least one key is set, on the server or in the CTO's System page.
-export const groqConfigured = (env) => SLOTS.some((s) => Boolean(env[s.env]) || String(setting(`secret_ai_${s.id}`) || '').startsWith('v1:'));
+export const groqConfigured = (env) => env.DEMO_MODE === '1' || SLOTS.some((s) => Boolean(env[s.env]) || String(setting(`secret_ai_${s.id}`) || '').startsWith('v1:'));
 
 // Removes hidden reasoning some models emit, and em dashes and special
 // hyphens from all output.

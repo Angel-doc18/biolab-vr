@@ -6,7 +6,7 @@
 // Each sentence is cached by its text and voice, so nothing is spoken twice.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { duration, run } from './ff.js';
 
@@ -97,4 +97,37 @@ export async function speak(text, lang, { kind = 'tutorial', dir = join(CACHE, '
     rmSync(raw, { force: true });
   }
   return { file, duration: await duration(file), text: String(text).trim() };
+}
+
+// The app's own tutor voice, as the live API serves it (the school's Kokoro
+// server at its usual speed), for the walkthrough: the demo app's voice
+// requests are answered with these clips while it is filmed, so the tutor in
+// the video speaks exactly as it does for students. Without the voice server,
+// Piper stands in. Returns { file, bytes, type }.
+export async function appVoiceClip(text, lang, dir) {
+  mkdirSync(dir, { recursive: true });
+  const key = createHash('sha1').update(`app|${engine()}|${lang}|${text}`).digest('hex').slice(0, 16);
+  if (engine() === 'kokoro') {
+    const file = join(dir, `${key}.mp3`);
+    if (!existsSync(file)) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 150_000);
+      try {
+        const r = await fetch(`${KOKORO_URL.replace(/\/+$/, '')}/tts`, {
+          method: 'POST',
+          signal: ctrl.signal,
+          headers: { 'x-voice-key': KOKORO_KEY, 'x-voice-priority': 'low', 'content-type': 'application/json' },
+          body: JSON.stringify({ text, lang }),
+        });
+        if (!r.ok) throw new Error(`voice server ${r.status}`);
+        writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return { file, bytes: readFileSync(file), type: 'audio/mpeg' };
+  }
+  const file = join(dir, `${key}.wav`);
+  if (!existsSync(file)) await piper(speakable(text, lang), lang, 'tutorial', file);
+  return { file, bytes: readFileSync(file), type: 'audio/wav' };
 }

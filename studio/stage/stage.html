@@ -47,6 +47,7 @@ html, body { margin: 0; padding: 0; overflow: hidden; background: #02287B; }
 .chip { position: absolute; display: flex; line-height: 1.15; align-items: center; gap: .55em; padding: .55em .9em .55em .6em; border-radius: 999px; background: rgba(255,255,255,.96); color: #02287B; font-weight: 700; white-space: nowrap; box-shadow: 0 14px 34px rgba(0,8,45,.38); transform-origin: 20% 50%; }
 .chip .ck { flex: none; width: 1.45em; height: 1.45em; border-radius: 50%; background: #FBAC02; display: grid; place-items: center; }
 .chip .ck svg { width: 62%; height: 62%; }
+.speed { position: absolute; padding: .35em .8em; border-radius: 999px; background: #FBAC02; color: #02287B; font-weight: 800; letter-spacing: .04em; box-shadow: 0 10px 26px rgba(0,8,45,.35); }
 .role { position: absolute; padding: .5em 1em; border-radius: 999px; background: rgba(255,255,255,.95); color: #02287B; font-weight: 800; white-space: nowrap; box-shadow: 0 14px 34px rgba(0,8,45,.38); }
 .pill { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #FBAC02; color: #02287B; font-weight: 800; letter-spacing: -0.01em; box-shadow: 0 18px 44px rgba(251,172,2,.28); }
 .ring { position: absolute; border-radius: 50%; border: 3px solid rgba(251,172,2,.7); }
@@ -326,6 +327,9 @@ function featureScene(sc) {
   const col = el('div', '', root, { position: 'absolute', left: px(F.text.x), top: px(F.text.y), width: px(F.text.w) });
   const tag = el('div', 'tag', col, { fontSize: px(F.tagSize) });
   tag.innerHTML = `<i></i>${esc(sc.tagText)}`;
+  // a walkthrough's sped-up part says so, beside the phone
+  const speed = sc.rate > 1 ? el('div', 'speed', root, { fontSize: px(F.tagSize * 1.15), left: px(F.front.x - F.front.sw * 0.5), top: px(Math.max(24, F.front.y - F.front.sw * 1.15)), opacity: 0 }) : null;
+  if (speed) speed.textContent = `${sc.rate}x`;
   const pw = el('div', '', col, { marginTop: px(F.tagSize * 0.7), fontSize: px(F.problemSize), lineHeight: 1.25, display: sc.problem ? 'block' : 'none' });
   const prob = el('span', 'problem', pw);
   prob.textContent = sc.problem || '';
@@ -379,7 +383,10 @@ function featureScene(sc) {
       const pin = spring(t - 0.05, 7.5, 0.55);
       const Fr = F.front;
       place(front, { x: Fr.x + (1 - pin) * W * 0.28 + Math.sin(t * 0.3) * 6, y: Fr.y + (1 - pin) * 120 + fl.y, z: Fr.z || 0, rx: 3 + fl.rx, ry: Fr.ry + (1 - pin) * -30 + fl.ry, rz: (1 - pin) * 6, s: 1, o: clamp(pin * 2.5), lift: 0.3 + 0.3 * Math.sin(t * 1.05 + 2) });
-      show(front, sc.clip, Math.max(0, t - 0.45));
+      // the clip starts once the narration has introduced it (clipFrom), and
+      // a sped-up part plays `rate` times faster
+      show(front, sc.clip, Math.max(0, (t - (sc.clipFrom ?? 0.45)) * (sc.rate || 1)));
+      if (speed) speed.style.opacity = clamp((t - (sc.clipFrom ?? 0.45)) / 0.3).toFixed(3);
       if (back) {
         const pb = spring(t - 0.22, 7.5, 0.55);
         const B = F.back;

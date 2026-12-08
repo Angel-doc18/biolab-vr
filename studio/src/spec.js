@@ -18,7 +18,7 @@
 //       { op: 'expect', target }      (must be visible, or the study fails)
 //       { op: 'login', account }      (signs a demo account in)
 //       { op: 'goto', path }
-export const OPS = ['tap', 'type', 'scroll', 'wait', 'expect', 'login', 'goto'];
+export const OPS = ['tap', 'type', 'scroll', 'wait', 'expect', 'until', 'login', 'goto'];
 export const LANGS = ['en', 'fr'];
 
 const isText = (v) => typeof v === 'string' && v.trim().length > 0;
@@ -30,13 +30,15 @@ export const stepsOf = (topic) => (topic.kind === 'commercial' ? topic.beats || 
 
 // Returns a list of problems (empty when the topic is valid).
 // Checks one op (returns problems).
-function opProblems(o, it) {
+function opProblems(o, it, long = false) {
   const out = [];
   if (!OPS.includes(o?.op)) return [`${it}: unknown op ${o?.op}`];
-  if (['tap', 'type', 'expect'].includes(o.op) && !targetOk(o.target)) out.push(`${it}: target`);
+  if (['tap', 'type', 'expect', 'until'].includes(o.op) && !targetOk(o.target)) out.push(`${it}: target`);
   if (o.op === 'type' && !localized(o.value)) out.push(`${it}: value`);
   if (o.op === 'scroll' && !Number.isFinite(o.by)) out.push(`${it}: by`);
-  if (o.op === 'wait' && !(o.ms >= 0 && o.ms <= 15000)) out.push(`${it}: ms 0 to 15000`);
+  // a walkthrough waits as long as the tutor takes (up to 2 minutes)
+  if (o.op === 'wait' && !(o.ms >= 0 && o.ms <= (long ? 120000 : 15000))) out.push(`${it}: ms 0 to ${long ? 120000 : 15000}`);
+  if (o.op === 'until' && !(o.timeout == null || (o.timeout > 0 && o.timeout <= 180000))) out.push(`${it}: timeout up to 180000`);
   if (o.op === 'login' && !['student', 'teacher', 'parent'].includes(o.account)) out.push(`${it}: account`);
   if (o.op === 'goto' && !/^\//.test(o.path || '')) out.push(`${it}: path starts with /`);
   return out;
@@ -50,7 +52,7 @@ export function validate(topic) {
   const out = [];
   if (!topic || typeof topic !== 'object') return ['not a topic'];
   if (!/^[a-z0-9-]{3,40}$/.test(topic.id || '')) out.push('id: 3 to 40 of a-z, 0-9, -');
-  if (!['tutorial', 'commercial'].includes(topic.kind)) out.push('kind: tutorial or commercial');
+  if (!['tutorial', 'commercial', 'walkthrough'].includes(topic.kind)) out.push('kind: tutorial, commercial or walkthrough');
   if (!localized(topic.title)) out.push('title: en and fr');
   if (!localized(topic.summary)) out.push('summary: en and fr');
   const clips = topic.clips && typeof topic.clips === 'object' ? topic.clips : {};
@@ -59,7 +61,7 @@ export function validate(topic) {
     if (c.account != null && !['student', 'teacher', 'parent'].includes(c.account)) out.push(`clip ${id}: account`);
     if (ci === 0 && c.continue) out.push(`clip ${id}: the first clip cannot continue another`);
     if (!Array.isArray(c.ops) || !c.ops.length) out.push(`clip ${id}: ops`);
-    [...(c.setup || []), ...(c.ops || [])].forEach((o, oi) => out.push(...opProblems(o, `clip ${id} op ${oi + 1}`)));
+    [...(c.setup || []), ...(c.ops || [])].forEach((o, oi) => out.push(...opProblems(o, `clip ${id} op ${oi + 1}`, topic.kind === 'walkthrough')));
   });
   const clipOk = (id, where) => (clips[id] ? null : out.push(`${where}: no clip ${id}`));
   if (!topic.cta || !localized(topic.cta.headline) || !localized(topic.cta.say) || !/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/.test(topic.cta.url || '')) out.push('cta: headline, say (en and fr) and url');

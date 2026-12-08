@@ -15,6 +15,9 @@
 // failures, speed, the provider's own limits when it reports them), for the
 // CTO's System page. Keys come from that page (encrypted in the database) or
 // from the server's environment.
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { HttpError } from './http.js';
 import { secret } from './secrets.js';
 
@@ -253,6 +256,7 @@ async function modelsFor(env, slot, key, { vision = false, fast = false } = {}) 
 
 // Is any key set (in the app or on the server)?
 export async function aiConfigured(env) {
+  if (env.DEMO_MODE === '1') return true;
   for (const slot of SLOTS) if ((await keyOf(env, slot)).value) return true;
   return false;
 }
@@ -420,7 +424,36 @@ async function tryKeyInner(env, { slot, key, st }, opts, signal) {
 // for a briefly busy key before giving up), hedge (false: never ask a second
 // key at the same time; the night engine saves the free allowance this way).
 // Returns { text, model, provider, slot }.
+// The Video Studio's demo has no AI keys. Every AI request it makes is
+// answered from real answers stored for it (made once by the live API with
+// worker/tools/ai-fill.mjs); a request with no stored answer is written down
+// (ai-misses.jsonl) and refused, so the next fill answers it.
+let demoReplies = { at: 0, map: {} };
+const demoKey = (opts) => createHash('sha256').update(JSON.stringify({ m: opts.messages, j: Boolean(opts.json), v: Boolean(opts.vision), f: Boolean(opts.fast) })).digest('hex');
+function demoChat(env, opts) {
+  const key = demoKey(opts);
+  const file = env.DEMO_AI_REPLIES;
+  try {
+    if (file && existsSync(file)) {
+      const at = statSync(file).mtimeMs;
+      if (at !== demoReplies.at) demoReplies = { at, map: JSON.parse(readFileSync(file, 'utf8')) };
+    }
+  } catch {
+    // no stored replies
+  }
+  const text = demoReplies.map[key];
+  if (typeof text === 'string') return { text, model: 'demo', provider: 'demo', slot: 'demo' };
+  try {
+    const { messages, json, vision, fast, maxTokens, temperature, reasoning } = opts;
+    appendFileSync(join(env.DATA_DIR || '/data', 'ai-misses.jsonl'), `${JSON.stringify({ route: 'chat', key, params: { messages, json, vision, fast, maxTokens, temperature, reasoning } })}\n`);
+  } catch {
+    // nothing to log to
+  }
+  throw new HttpError(503, 'The AI is not available in the demo.', 'ai_unavailable');
+}
+
 export async function aiChat(env, opts, until = null) {
+  if (env.DEMO_MODE === '1') return demoChat(env, opts);
   const { maxTokens = 2000, patience = 25_000, vision = false } = opts;
   const deadline = until ?? Date.now() + patience;
   await restore(env);

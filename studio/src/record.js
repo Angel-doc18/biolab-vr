@@ -142,8 +142,11 @@ async function failure(page, consoleErrors, message, shotDir) {
 }
 
 // ---------- the session ----------
-export async function openApp({ baseUrl, hosts, lang = 'en', record = false, framesDir, chrome = process.env.STUDIO_CHROME }) {
-  const browser = await chromium.launch({ headless: true, executablePath: chrome || undefined, args: ['--disable-dev-shm-usage', '--no-first-run', '--disable-background-networking', `--force-device-scale-factor=${VIEW.scale}`] });
+// appVoice (a folder): the app's voice requests are answered with the tutor's
+// real voice (voice.js appVoiceClip) and each clip's start is logged, so the
+// walkthrough's soundtrack carries the tutor exactly when the app spoke.
+export async function openApp({ baseUrl, hosts, lang = 'en', record = false, framesDir, chrome = process.env.STUDIO_CHROME, appVoice = null }) {
+  const browser = await chromium.launch({ headless: true, executablePath: chrome || undefined, args: ['--disable-dev-shm-usage', '--no-first-run', '--disable-background-networking', `--force-device-scale-factor=${VIEW.scale}`, ...(appVoice ? ['--autoplay-policy=no-user-gesture-required'] : [])] });
   const context = await browser.newContext({
     viewport: { width: VIEW.width, height: VIEW.height },
     deviceScaleFactor: VIEW.scale,
@@ -155,6 +158,38 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
   });
   const blocked = await guardContext(context, hosts);
   await context.addInitScript(OVERLAY);
+  const served = []; // { text, lang, size, file }
+  if (appVoice) {
+    const { appVoiceClip } = await import('./voice.js');
+    // registered after the guard, so it answers before the guard sees it
+    await context.route(/\/v1\/voice$/, async (route) => {
+      try {
+        const body = JSON.parse(route.request().postData() || '{}');
+        const c = await appVoiceClip(String(body.text || ''), body.lang === 'fr' ? 'fr' : 'en', appVoice);
+        served.push({ text: body.text, lang: body.lang, size: c.bytes.length, file: c.file });
+        await route.fulfill({ status: 200, contentType: c.type, headers: { 'x-voice-cache': 'hit', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-voice-cache' }, body: c.bytes });
+      } catch {
+        await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'The natural voice is busy.', code: 'voice_busy' }) });
+      }
+    });
+    // each clip the app plays: when, and which (by its size)
+    await context.addInitScript(() => {
+      window.__k8plays = [];
+      const sizes = new Map();
+      const make = URL.createObjectURL.bind(URL);
+      URL.createObjectURL = (b) => {
+        const u = make(b);
+        if (b && typeof b.size === 'number') sizes.set(u, b.size);
+        return u;
+      };
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function (...a) {
+        const size = sizes.get(this.src);
+        if (size) window.__k8plays.push([Date.now(), size]);
+        return play.apply(this, a);
+      };
+    });
+  }
   const page = await context.newPage();
   const consoleErrors = [];
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text().slice(0, 200)));
@@ -197,7 +232,7 @@ export async function openApp({ baseUrl, hosts, lang = 'en', record = false, fra
     if (cdp) await cdp.send('Page.stopScreencast').catch(() => {});
   };
   // `at(ms)`: a wall-clock moment (Date.now) on the take's clock
-  return { browser, context, page, blocked, consoleErrors, frames, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0), at: (ms) => (t0Wall ? ms / 1000 - t0Wall : 0) };
+  return { browser, context, page, blocked, consoleErrors, frames, served, startFrames, stopFrames, now: () => (t0Wall ? Date.now() / 1000 - t0Wall : 0), at: (ms) => (t0Wall ? ms / 1000 - t0Wall : 0) };
 }
 
 export async function settle(page, ms = 600) {
@@ -212,6 +247,13 @@ export async function runOp(s, op, { lang, fast, accounts, baseUrl, shotDir }) {
   if (op.op === 'goto') {
     await page.goto(new URL(op.path, baseUrl).toString(), { waitUntil: 'domcontentloaded' });
     await settle(page, fast ? 600 : 1200);
+    return null;
+  }
+  // waits until the target shows (up to op.timeout ms), and carries on either way
+  if (op.op === 'until') {
+    await locate(page, op.target, lang)
+      .waitFor({ state: 'visible', timeout: op.timeout || 60000 })
+      .catch(() => {});
     return null;
   }
   if (op.op === 'wait') {

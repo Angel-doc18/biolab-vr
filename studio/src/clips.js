@@ -133,16 +133,24 @@ export function cutFrames(all, t0, t1) {
 // Records every clip of a topic in one language into outDir/<clip>/.
 // Returns { [clipId]: { dur, frames: [{ t, f }], focus: [...] } }.
 export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDir, shotDir, onClip, only }) {
+  const voiceDir = topic.appVoice ? join(outDir, '_voice') : null;
   const ids = Object.keys(topic.clips).filter((id) => !only || only.includes(id));
   const framesDir = join(outDir, '_raw');
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(framesDir, { recursive: true });
-  const s = await openApp({ baseUrl, hosts, lang, record: true, framesDir });
+  const s = await openApp({ baseUrl, hosts, lang, record: true, framesDir, appVoice: voiceDir ? join(outDir, '..', `voice-cache-${lang}`) : null });
   const result = {};
   try {
     await s.startFrames();
+    const skipped = {};
+    let lastFailed = false;
     for (const [n, id] of ids.entries()) {
       const clip = topic.clips[id];
+      if (topic.kind === 'walkthrough' && clip.continue && lastFailed) {
+        skipped[id] = 'the step before it failed';
+        continue;
+      }
+      try {
       if (!clip.continue) {
         if (clip.account) await signIn(s, accountFor(clip.account, lang), { lang, accounts, baseUrl, shotDir });
         else await signedOut(s, { lang, baseUrl });
@@ -160,12 +168,13 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
         window.__k8busy = [];
         window.__k8busyOn = false;
         window.__k8busyCheck?.();
+        window.__k8plays = [];
       });
       const samples = async () => {
         const ev = await s.page.evaluate(() => window.__k8busy || []).catch(() => []);
         return ev.map(([ms, b]) => ({ t: s.at(ms) - t0, b })).concat([{ t: s.now() - t0, b: false }]);
       };
-      const want = clip.min ?? (topic.kind === 'tutorial' ? 3 : MIN_CLIP);
+      const want = clip.min ?? (topic.kind === 'tutorial' || topic.kind === 'walkthrough' ? 3 : MIN_CLIP);
       const loading = async () => busySpans(await samples(), 0.05).reduce((a, [x, y]) => a + (y - x), 0);
       for (const op of clip.ops) {
         const box = await runOp(s, op, { lang, fast: false, accounts, baseUrl, shotDir });
@@ -176,9 +185,16 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
       await sleep(300);
       const spans = busySpans(await samples(), 0.05);
       const cutTotal = spans.reduce((a, [x, y]) => a + (y - x), 0);
-      const t1 = Math.min(s.now(), t0 + (clip.max ?? (topic.kind === 'tutorial' ? 30 : MAX_CLIP)) + cutTotal);
-      const sq = squeeze(cutFrames(s.frames, t0, t1), spans, focus.map((f) => f.t));
-      sq.times.forEach((t, i) => (focus[i].t = t));
+      const t1 = Math.min(s.now(), t0 + (clip.max ?? (topic.kind === 'walkthrough' ? 300 : topic.kind === 'tutorial' ? 30 : MAX_CLIP)) + cutTotal);
+      // the tutor's clips played in this take (matched by size to what was served)
+      const plays = voiceDir
+        ? (await s.page.evaluate(() => window.__k8plays || []).catch(() => []))
+            .map(([ms, size]) => ({ t: s.at(ms) - t0, c: [...s.served].reverse().find((x) => x.size === size) }))
+            .filter((p) => p.c && p.t >= 0 && p.t <= t1 - t0)
+        : [];
+      const sq = squeeze(cutFrames(s.frames, t0, t1), spans, [...focus.map((f) => f.t), ...plays.map((p) => p.t)]);
+      sq.times.slice(0, focus.length).forEach((t, i) => (focus[i].t = t));
+      const voices = plays.map((p, i) => ({ t: Number(sq.times[focus.length + i].toFixed(3)), file: p.c.file, text: p.c.text }));
       const frames = sq.frames;
       if (frames.length < 3) throw Object.assign(new Error(`Clip ${id} (${lang}) has only ${frames.length} frames: the screen did not change.`), { studio: true });
       const dir = join(outDir, id);
@@ -188,10 +204,23 @@ export async function recordClips(topic, { lang, baseUrl, hosts, accounts, outDi
         copyFileSync(f.file, join(dir, name));
         return { t: Number(f.t.toFixed(3)), f: name };
       });
-      result[id] = { id, lang, dur: Number((t1 - t0 - sq.removed).toFixed(3)), frames: index, focus, cutLoading: Number(sq.removed.toFixed(2)) };
+      const voiceList = voices.map((v, i) => {
+        const name = `voice-${String(i).padStart(3, '0')}${v.file.endsWith('.wav') ? '.wav' : '.mp3'}`;
+        copyFileSync(v.file, join(dir, name));
+        return { t: v.t, f: name, text: v.text };
+      });
+      result[id] = { id, lang, dur: Number((t1 - t0 - sq.removed).toFixed(3)), frames: index, focus, cutLoading: Number(sq.removed.toFixed(2)), voices: voiceList };
       writeFileSync(join(dir, 'clip.json'), JSON.stringify(result[id]));
+      lastFailed = false;
+      } catch (e) {
+        // a walkthrough goes on without this step; anything else stops here
+        if (topic.kind !== 'walkthrough') throw e;
+        skipped[id] = String(e?.message || e).slice(0, 600);
+        lastFailed = true;
+      }
       onClip?.(id, n + 1, ids.length);
     }
+    if (Object.keys(skipped).length) writeFileSync(join(outDir, 'skipped.json'), JSON.stringify(skipped, null, 1));
     await s.stopFrames();
     if (s.blocked.length) throw Object.assign(new Error(`The request guard blocked ${s.blocked.length} request(s), for example ${s.blocked[0]}.`), { studio: true });
   } finally {

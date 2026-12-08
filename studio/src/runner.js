@@ -117,7 +117,7 @@ async function tick() {
   let state = { ...job, status: 'running', startedAt: Date.now(), stage: 'starting', progress: 0, note: null };
   writeJob(state);
   // the complete film (about 5 minutes, two formats) may take longer than a commercial
-  const hours = job.topic === 'film' ? 6 : MAX_HOURS;
+  const hours = job.topic === 'film' ? 6 : job.topic === 'student-tour' ? 16 : MAX_HOURS;
   const timer = setTimeout(() => {
     say(`over ${hours} hours: stopped`);
     writeJob({ ...state, status: 'failed', error: `The video took more than ${hours} hours.`, finishedAt: Date.now() });
