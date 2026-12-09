@@ -16,7 +16,7 @@ const daysBetween = (from, to) => Math.ceil((to - from) / 86_400_000);
 // The prices an admin set, from the server; the last ones seen are kept while
 // the app is open, and the built-in prices are used until the first answer.
 let lastPlans = null;
-function usePlans() {
+export function usePlans() {
   const [plans, setPlans] = useState(lastPlans || PLANS);
   useEffect(() => {
     let live = true;
