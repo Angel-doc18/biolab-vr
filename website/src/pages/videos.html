@@ -19,30 +19,52 @@
         <p class="vids__for" data-v-for></p>
         <h2 class="vids__title" data-v-title></h2>
         <p class="vids__stats" data-v-stats></p>
-        <div class="vids__acts">
-          <button class="vbtn" type="button" aria-pressed="false" data-v-like>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-            <span data-v-like-text>Like</span>
+        <div class="vacts" role="group" aria-label="This video" data-v-acts>
+          <button class="vact" type="button" aria-pressed="false" data-v-like>
+            <span class="vact__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="vact__n" data-v-like-n hidden></span></span>
+            <span class="vact__l" data-v-like-text>Like</span>
           </button>
-          <a class="vbtn" href="#" download data-v-download>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span data-v-download-text>Download</span>
+          <button class="vact" type="button" aria-expanded="false" aria-controls="v-talk" data-v-open="talk">
+            <span class="vact__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="vact__n" data-v-talk-n hidden></span></span>
+            <span class="vact__l">Comments</span>
+          </button>
+          <button class="vact" type="button" aria-expanded="false" aria-controls="v-about" data-v-open="about">
+            <span class="vact__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5.5M12 7.6v.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+            <span class="vact__l">Details</span>
+          </button>
+          <a class="vact" href="#" download data-v-download>
+            <span class="vact__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span class="vact__l">Download</span>
           </a>
-          <button class="vbtn" type="button" data-v-share>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-            <span data-v-share-text>Copy the link</span>
+          <button class="vact" type="button" data-v-share>
+            <span class="vact__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8.3 10.8 7.4-4.1M8.3 13.2l7.4 4.1" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+            <span class="vact__l" data-v-share-text>Share</span>
           </button>
         </div>
         <p class="vids__note" data-v-note hidden></p>
-        <p class="vids__sum" data-v-sum></p>
-        <details class="vids__chap" data-v-chap-box open>
-          <summary>Chapters</summary>
-          <ol data-v-chapters></ol>
-        </details>
       </div>
 
-      <div class="vids__talk" data-v-talk hidden>
-        <h2 class="vids__h" data-v-count>Comments</h2>
+      <div class="vpanel" id="v-about" data-v-panel="about" hidden>
+        <div class="vpanel__head">
+          <h3 class="vids__h">About this video</h3>
+          <button class="vpanel__x" type="button" data-v-close aria-label="Close the details">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p class="vids__sum" data-v-sum></p>
+        <div class="vids__chap" data-v-chap-box>
+          <h4 class="vids__sub">Chapters</h4>
+          <ol data-v-chapters></ol>
+        </div>
+      </div>
+
+      <div class="vpanel" id="v-talk" data-v-panel="talk" hidden>
+        <div class="vpanel__head">
+          <h3 class="vids__h" data-v-count>Comments</h3>
+          <button class="vpanel__x" type="button" data-v-close aria-label="Close the comments">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
         <form class="cmt-form" data-v-form novalidate>
           <label>Your name
             <input name="name" maxlength="40" autocomplete="nickname" required>
