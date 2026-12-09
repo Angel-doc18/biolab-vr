@@ -13,6 +13,8 @@ import { useL, useLang } from '../../i18n';
 import { subjectName } from '../../data/subjects';
 import { pickAnswerPhoto } from '../../lib/photo';
 import { NeedsInternet } from '../../ui/Offline';
+import PdfButton from '../../ui/PdfButton';
+import { shareStudyPdf } from '../../lib/studyPdf';
 
 function PhotoButtons({ onPick, busy, L, again }) {
   return (
@@ -55,7 +57,7 @@ function Preview({ photo }) {
 }
 
 export default function MarkAny({ navigation, route }) {
-  const { pro, quota, setQuota, refreshQuota, subject: current } = useApp();
+  const { user, pro, quota, setQuota, refreshQuota, subject: current } = useApp();
   const L = useL();
   const lang = useLang();
   const subject = route.params?.subject || current;
@@ -239,6 +241,18 @@ export default function MarkAny({ navigation, route }) {
             </V>
             <VoiceFeedback text={result.result.feedback} L={L} lang={lang} />
             <ModelAnswer text={result.result.modelAnswer} L={L} />
+            <PdfButton
+              label={L('Download the marking as PDF', 'Télécharger la correction en PDF')}
+              onError={setError}
+              make={() =>
+                shareStudyPdf({
+                  title: L('Marked answer', 'Réponse corrigée'),
+                  messages: [{ role: 'assistant', kind: 'mark', body: { ...result.result, question: result.question, answer: aMode === 'type' ? aText.trim() : undefined } }],
+                  who: user?.name,
+                  lang,
+                })
+              }
+            />
             <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 18 }}>
               {L('The mark scheme was written by the AI tutor for this question, as an examiner would. Check it with your teacher for important work.', 'Le barème a été rédigé par le tuteur IA pour cette question, comme le ferait un examinateur. Vérifiez-le avec votre enseignant pour un travail important.')}
             </T>

@@ -12,11 +12,13 @@ import { topicLabel, unitById } from '../../data/units';
 import { subjectLabel } from '../../data/subjects';
 import { pickAnswerPhoto } from '../../lib/photo';
 import { NeedsInternet } from '../../ui/Offline';
+import PdfButton from '../../ui/PdfButton';
+import { shareStudyPdf } from '../../lib/studyPdf';
 
 const partsFor = (subject) => bankFor(subject).flatMap((q) => q.parts.filter((p) => p.kind === 'text').map((p) => ({ q, p, key: `${q.id}:${p.label}` })));
 
 export default function MarkAnswer({ navigation, route }) {
-  const { pro, quota, setQuota, refreshQuota, subject: current } = useApp();
+  const { user, pro, quota, setQuota, refreshQuota, subject: current } = useApp();
   const L = useL();
   const lang = useLang();
   const subject = route.params?.subject || current;
@@ -226,6 +228,18 @@ export default function MarkAnswer({ navigation, route }) {
             </V>
             <VoiceFeedback text={result.feedback} L={L} lang={lang} />
             <ModelAnswer text={result.modelAnswer} L={L} />
+            <PdfButton
+              label={L('Download the marking as PDF', 'Télécharger la correction en PDF')}
+              onError={setError}
+              make={() =>
+                shareStudyPdf({
+                  title: `${L('Marked answer', 'Réponse corrigée')} ${item.p.label}`,
+                  messages: [{ role: 'assistant', kind: 'mark', body: { ...result, question: `${item.q.stem}\n\n(${item.p.label}) ${item.p.prompt}`, answer: mode === 'type' ? text.trim() : undefined } }],
+                  who: user?.name,
+                  lang,
+                })
+              }
+            />
             <V c="flex-row gap-space-sm pb-space-lg">
               <P c="flex-1 h-11 rounded-lg bg-surface-container items-center justify-center" onPress={() => (setPicking(true), reset())}>
                 <T c="font-label-md text-label-md text-on-surface">{L('Another question', 'Autre question')}</T>

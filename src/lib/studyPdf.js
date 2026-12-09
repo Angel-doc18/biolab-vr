@@ -1,6 +1,9 @@
-// The downloadable PDF of a study chat: every question solved (what it asks,
-// the working step by step, graphs, the answer), notes explained and revision
-// quizzes with their answers at the end. Clean and printable, in Klass8 colours.
+// The downloadable PDF of what the AI gives, wherever it gives it: a study
+// chat (every question solved, with what it asks, the working step by step,
+// graphs and the answer; notes explained; revision quizzes with their answers
+// at the end; written answers with the question they answer; marked work), a
+// board solution from the Workspace, the tutor's answers and a marked answer.
+// Clean and printable, in Klass8 colours.
 import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -27,7 +30,15 @@ h2{font-size:15px;color:#02287b;margin:22px 0 6px;border-bottom:2px solid #e5ebf
 .graph{margin:6px 0;page-break-inside:avoid}
 table{border-collapse:collapse;width:100%;margin:6px 0}td,th{border:1px solid #dfe5ee;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f5f7fb}
 ul{margin:4px 0 8px 18px;padding:0}.foot{margin-top:26px;color:#4e5b77;font-size:10.5px;border-top:1px solid #e5ebf7;padding-top:8px}
-.block{page-break-inside:avoid}`;
+.block{page-break-inside:avoid}
+.asked{border-left:3px solid #fbac02;background:#fffaf0;border-radius:0 8px 8px 0;padding:8px 12px;margin:18px 0 8px;page-break-inside:avoid}
+.asked .lbl{margin-top:0;color:#8a5a00}
+.prose p{margin:0 0 8px}.prose h3{font-size:13.5px;color:#02287b;margin:14px 0 4px}.prose ol{margin:4px 0 8px 20px;padding:0}.prose li{margin:2px 0}
+.prose code{font-family:'Courier New',monospace;background:#f5f7fb;border-radius:4px;padding:0 3px}
+.score{display:flex;align-items:baseline;gap:8px;background:#f5f7fb;border-radius:8px;padding:10px 12px;margin:8px 0 10px}
+.score b{font-size:20px;color:#02287b}.score span{color:#4e5b77}
+.ok{color:#1b7a3d;font-weight:700}.part{color:#8a5a00;font-weight:700}.no{color:#b3261e;font-weight:700}
+td.m{width:64px;text-align:center;white-space:nowrap}`;
 
 function solutionHtml(b, L) {
   const steps = (b.steps || [])
@@ -50,6 +61,91 @@ ${b.realLife ? `<div class="tip"><b>${L('In real life', 'Dans la vie courante')}
 ${b.check ? `<div class="tip"><b>${L('Check', 'Vérification')}:</b> ${esc(b.check.replace(/^check[:,]?\s*/i, ''))}</div>` : ''}
 ${guide}
 ${b.similar ? `<div class="tip"><b>${L('Practice', 'Entraînement')}:</b> ${esc(b.similar)}</div>` : ''}`;
+}
+
+// Inline marks the AI may use: **bold** and `code` (the text is escaped first).
+const inline = (t) =>
+  esc(t)
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+const BULLET = /^\s*([-•*])\s+/;
+const NUMBER = /^\s*\d+[.)]\s+/;
+
+// A written answer, with its structure kept: headings ("# Title" or a short
+// line ending with a colon), bulleted and numbered lists, tables and paragraphs.
+function proseHtml(text) {
+  const out = [];
+  for (const block of String(text || '').replace(/\r/g, '').split(/\n{2,}/)) {
+    const rows = block.split('\n').filter((l) => l.trim());
+    let i = 0;
+    while (i < rows.length) {
+      const l = rows[i];
+      if (/^\s*#{1,4}\s+/.test(l)) {
+        out.push(`<h3>${inline(l.replace(/^\s*#{1,4}\s+/, ''))}</h3>`);
+        i += 1;
+      } else if (/^\s*\|.*\|\s*$/.test(l)) {
+        const t = [];
+        while (i < rows.length && /^\s*\|.*\|\s*$/.test(rows[i])) t.push(rows[i++]);
+        const cells = t.filter((r) => !/^\s*\|[\s:|-]+\|\s*$/.test(r)).map((r) => r.trim().replace(/^\||\|$/g, '').split('|'));
+        out.push(`<table>${cells.map((c, k) => `<tr>${c.map((x) => (k === 0 && t.length > 1 ? `<th>${inline(x.trim())}</th>` : `<td>${inline(x.trim())}</td>`)).join('')}</tr>`).join('')}</table>`);
+      } else if (BULLET.test(l) || NUMBER.test(l)) {
+        const numbered = NUMBER.test(l);
+        const re = numbered ? NUMBER : BULLET;
+        const items = [];
+        while (i < rows.length && re.test(rows[i])) items.push(rows[i++].replace(re, ''));
+        out.push(`<${numbered ? 'ol' : 'ul'}>${items.map((x) => `<li>${inline(x)}</li>`).join('')}</${numbered ? 'ol' : 'ul'}>`);
+      } else if (l.trim().length <= 80 && /:\s*$/.test(l) && i + 1 < rows.length) {
+        out.push(`<h3>${inline(l.trim().replace(/:\s*$/, ''))}</h3>`);
+        i += 1;
+      } else {
+        const para = [];
+        while (i < rows.length && !BULLET.test(rows[i]) && !NUMBER.test(rows[i]) && !/^\s*(#{1,4}\s|\|)/.test(rows[i])) para.push(rows[i++]);
+        out.push(`<p>${para.map(inline).join('<br/>')}</p>`);
+      }
+    }
+  }
+  return `<div class="prose">${out.join('')}</div>`;
+}
+
+// What the person asked, above the answer it got.
+const askedHtml = (text, L) => (String(text || '').trim() ? `<div class="asked"><div class="lbl">${L('Question', 'Question')}</div>${lines(String(text).slice(0, 2500))}</div>` : '');
+
+function textHtml(b, L, asked) {
+  return `${askedHtml(asked, L)}${proseHtml(b.text)}`;
+}
+
+const fmt = (x) => (Number.isInteger(Number(x)) ? String(Number(x)) : Number(x).toFixed(1));
+const scoreHtml = (got, total, L) => `<div class="score"><b>${fmt(got)} / ${fmt(total)}</b><span>${total ? Math.round((got / total) * 100) : 0}%</span><span>${L('Your mark', 'Votre note')}</span></div>`;
+const markClass = (a, t) => (a >= t ? 'ok' : a > 0 ? 'part' : 'no');
+
+// Answers to the revision questions of a chat, marked.
+function markedAllHtml(b, L, asked) {
+  const rows = (b.marks || [])
+    .map((m) => {
+      const said =
+        m.type === 'mcq'
+          ? `${m.answer ? `${L('You chose', 'Vous avez choisi')} ${esc(m.answer)}. ` : ''}${m.answer === m.correct ? L('Correct.', 'Correct.') : `${L('The answer is', 'La réponse est')} ${esc(m.correct)}.`} ${esc(m.explanation || '')}`
+          : `${m.answer ? `<i>${esc(m.answer)}</i><br/>` : ''}${esc(m.feedback || '')}`;
+      return `<tr class="block"><td class="m"><b>${m.n}</b></td><td>${said}</td><td class="m ${markClass(m.awarded, m.total)}">${fmt(m.awarded)}/${fmt(m.total)}</td></tr>`;
+    })
+    .join('');
+  return `<h2>${L('Your answers, marked', 'Vos réponses, corrigées')}</h2>${askedHtml(asked, L)}${scoreHtml(b.got, b.total, L)}<table><tr><th>${L('No.', 'N°')}</th><th>${L('Marking', 'Correction')}</th><th>${L('Marks', 'Points')}</th></tr>${rows}</table>`;
+}
+
+// One answer marked against its scheme: the chat's older answers, and a
+// marked answer from "Mark my answer" (question, the answer, each point).
+function markedHtml(b, L) {
+  const total = b.total ?? b.maxMarks;
+  const criteria = (b.criteria || [])
+    .map((c) => `<tr class="block"><td>${esc(c.point)}${c.comment && c.awarded < c.max ? `<div class="tip">${esc(c.comment)}</div>` : ''}</td><td class="m ${markClass(c.awarded, c.max)}">${fmt(c.awarded)}/${fmt(c.max)}</td></tr>`)
+    .join('');
+  return `<h2>${b.n ? `${L('Question', 'Question')} ${b.n}` : L('Your answer, marked', 'Votre réponse, corrigée')}</h2>
+${b.question ? `<div class="q">${lines(b.question)}</div>` : ''}
+${b.answer || b.transcription ? `<div class="lbl">${L('Your answer', 'Votre réponse')}</div><div>${lines(b.answer || b.transcription)}</div>` : ''}
+${scoreHtml(b.awarded, total, L)}
+${criteria ? `<div class="lbl">${L('Mark scheme', 'Barème')}</div><table><tr><th>${L('Point', 'Point')}</th><th>${L('Marks', 'Points')}</th></tr>${criteria}</table>` : ''}
+${b.feedback ? `<div class="lbl">${L('What to improve', 'Ce qu’il faut améliorer')}</div>${proseHtml(b.feedback)}` : ''}
+${b.modelAnswer ? `<div class="lbl">${L('Model answer', 'Réponse modèle')}</div><div class="concept">${lines(b.modelAnswer)}</div>` : ''}`;
 }
 
 function notesHtml(b, L) {
@@ -152,16 +248,24 @@ function testHtml(m, L, k) {
   return '';
 }
 
-const ONE = { solution: solutionHtml, notes: notesHtml, quiz: quizHtml, lessonNotes: lessonNotesHtml, lessonPlan: lessonPlanHtml, summary: summaryHtml };
+const ONE = { solution: solutionHtml, notes: notesHtml, quiz: quizHtml, lessonNotes: lessonNotesHtml, lessonPlan: lessonPlanHtml, summary: summaryHtml, text: textHtml, marked_all: markedAllHtml, marked: markedHtml, mark: markedHtml };
+// a greeting or a one line reply has nothing worth keeping in a document
+const worthKeeping = (m) => m.kind !== 'text' || String(m.body?.text || '').trim().length > 160;
 
 // variant: 'full' (everything), 'guide' (answers and marks only),
 // 'test' (the questions only, for the students).
 export function studyHtml({ title, messages, who, lang = 'en', variant = 'full' }) {
   const L = (en, fr) => (lang === 'fr' ? fr : en);
   let k = 0;
+  // the person's message just before a written answer is the question it answers
+  const askedBefore = (m) => {
+    const at = messages.indexOf(m);
+    const prev = at > 0 ? messages[at - 1] : null;
+    return prev?.role === 'user' ? prev.body?.text : '';
+  };
   const body = messages
-    .filter((m) => m.role === 'assistant' && ONE[m.kind])
-    .map((m) => (variant === 'guide' ? guideHtml(m, L) : variant === 'test' ? testHtml(m, L, m.kind === 'solution' ? ++k : k) : ONE[m.kind](m.body, L)))
+    .filter((m) => m.role === 'assistant' && ONE[m.kind] && (messages.length <= 2 || worthKeeping(m)))
+    .map((m) => (variant === 'guide' ? guideHtml(m, L) : variant === 'test' ? testHtml(m, L, m.kind === 'solution' ? ++k : k) : ONE[m.kind](m.body, L, askedBefore(m))))
     .filter(Boolean)
     .join('');
   if (variant !== 'full') title = `${title}: ${variant === 'guide' ? L('marking guide', 'guide de correction') : L('questions', 'questions')}`;

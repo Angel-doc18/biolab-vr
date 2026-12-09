@@ -9,9 +9,12 @@ export function useNarrator(lang = 'en') {
   const [index, setIndex] = useState(-1);
   const [saying, setSaying] = useState(null);
   const run = useRef(0);
+  // the text being said and the sentence in it, to carry on from after a pause
+  const spot = useRef(null); // { index, piece, quick }
 
   const stop = useCallback(() => {
     run.current += 1;
+    spot.current = null;
     stopVoice();
     setIndex(-1);
     setSaying(null);
@@ -21,9 +24,11 @@ export function useNarrator(lang = 'en') {
   // session: the voice of an explanation this one carries on from (for example
   // the lesson before its diagram), so the voice stays the same. after: the
   // text spoken next (or a function giving it), asked for ahead of time.
-  // Returns the session, for whatever follows.
+  // Returns the session, for whatever follows. fromPiece and quickFirst start
+  // the first text at a sentence (as where() gave it), to carry on after a
+  // pause or a question.
   const play = useCallback(
-    (segments, { from = 0, onEnd, session = voiceSession(), after } = {}) => {
+    (segments, { from = 0, fromPiece = 0, quickFirst, onEnd, session = voiceSession(), after } = {}) => {
       stopVoice();
       run.current += 1;
       const mine = run.current;
@@ -31,17 +36,23 @@ export function useNarrator(lang = 'en') {
       const say = (i) => {
         if (mine !== run.current) return;
         if (i >= segments.length) {
+          spot.current = null;
           setIndex(-1);
           onEnd?.();
           return;
         }
         setIndex(i);
         const next = i + 1 < segments.length ? segments[i + 1].text : typeof after === 'function' ? after() : after;
+        const first = i === from;
+        // The first words of a new explanation start with a short piece.
+        const quick = first ? (quickFirst ?? !session.heard) : false;
+        spot.current = { index: i, piece: first ? fromPiece : 0, quick };
         speak(segments[i].text, {
           lang,
           session,
-          // The first words of a new explanation start with a short piece.
-          quick: i === from && !session.heard,
+          quick,
+          fromPiece: first ? fromPiece : 0,
+          onPiece: (k) => mine === run.current && spot.current && (spot.current.piece = k),
           next,
           onDone: () => say(i + 1),
           // Another part of the screen started speaking.
@@ -77,5 +88,8 @@ export function useNarrator(lang = 'en') {
     };
   }, []);
 
-  return { index, playing: index >= 0, saying, play, stop, say };
+  // Where the reading is: { index, piece, quick }, or null when nothing plays.
+  const where = useCallback(() => (spot.current ? { ...spot.current } : null), []);
+
+  return { index, playing: index >= 0, saying, play, stop, say, where };
 }

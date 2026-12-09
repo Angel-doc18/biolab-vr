@@ -13,6 +13,7 @@ import { unitById } from '../../data/units';
 import { lessonLocked } from '../../data/plan';
 import { lessonQuiz } from '../../lib/lessonQuiz';
 import { useNarrator } from '../../lib/narrator';
+import { backTo, forget, placeOf, remember } from '../../lib/explainMemory';
 import { calmMotion } from '../../lib/device';
 import { fetchExplanation, segmentsOf } from '../../lib/explain';
 import { lessonTeaching } from '../../lib/teach';
@@ -219,6 +220,9 @@ export default function Lesson({ navigation, route }) {
   const [teachNote, setTeachNote] = useState(null);
   const [segs, setSegs] = useState([]);
   const resumeAt = useRef(0);
+  // the sentence the teacher stopped on (paused, or a question asked)
+  const resumeSpot = useRef(null);
+  const placeKey = `lesson:${lesson.id}`;
   const nBody = lesson.body.length;
   // The same request the offline download makes, so they share one kept copy.
   const teaching = useMemo(() => lessonTeaching(lesson), [lesson]);
@@ -263,7 +267,9 @@ export default function Lesson({ navigation, route }) {
   const teach = async () => {
     chain.current += 1;
     if (voice.playing) {
+      const w = voice.where();
       resumeAt.current = voice.index;
+      resumeSpot.current = w && w.index === voice.index ? w : null;
       voice.stop();
       return;
     }
@@ -292,15 +298,52 @@ export default function Lesson({ navigation, route }) {
     setSegs(list);
     figRefs.current[0]?.prime();
     const mine = chain.current;
+    const from = resumeAt.current < list.length ? resumeAt.current : 0;
+    const at = resumeSpot.current && resumeSpot.current.index === from ? resumeSpot.current : null;
+    resumeSpot.current = null;
+    forget(placeKey);
     const session = voice.play(list, {
-      from: resumeAt.current < list.length ? resumeAt.current : 0,
+      from,
+      fromPiece: at?.piece || 0,
+      quickFirst: at ? at.quick : undefined,
       after: () => figRefs.current[0]?.firstText(),
       onEnd: () => {
         resumeAt.current = 0;
+        resumeSpot.current = null;
         if (mine === chain.current) explainFigures(0, session);
       },
     });
   };
+
+  // A question in the middle of the lesson: the teacher stops, the place is
+  // kept (the part and the sentence), the tutor gets the question with what
+  // the teacher was saying, and when the student comes back the teacher says
+  // so and carries on from that sentence.
+  const askNow = () => {
+    const w = voice.where();
+    let during = '';
+    if (voice.playing && w) {
+      chain.current += 1;
+      resumeAt.current = w.index;
+      resumeSpot.current = w;
+      during = Speech.piecesOf(segs[w.index]?.text || '', { lang, quick: w.quick })[w.piece] || '';
+      remember(placeKey, { ...w, asked: [] });
+      voice.stop();
+    }
+    navigation.navigate('Tutor', { lessonId: lesson.id, unitId: unit.id, subject: unit.subject, ...(during ? { during } : {}) });
+  };
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        const p = placeOf(placeKey);
+        if (!p || Date.now() - p.at > 30 * 60_000 || !taught) return;
+        forget(placeKey);
+        const go = () => teach();
+        Speech.speak(backTo(L('the lesson', 'la leçon'), lang), { lang, onDone: go, onError: go });
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [navigation, taught, placeKey]
+  );
 
   // Reading the notes word for word, paragraph by paragraph, for students who
   // want that (and when the teacher is not available).
@@ -529,7 +572,7 @@ export default function Lesson({ navigation, route }) {
             <Ic n="co_present" s={24} c="primary-container" />
           </P>
 
-          <P c="self-start py-1" onPress={() => navigation.navigate('Tutor', { lessonId: lesson.id, unitId: unit.id, subject: unit.subject })} hitSlop={8}>
+          <P c="self-start py-1" onPress={askNow} hitSlop={8}>
             <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
               {L('Ask the tutor about this lesson', 'Poser une question au tuteur')}
             </T>
@@ -552,6 +595,14 @@ export default function Lesson({ navigation, route }) {
               {teachBusy ? L('Preparing', 'Préparation') : voice.playing || playing ? L('Pause', 'Pause') : L('Listen', 'Écouter')}
             </T>
           </P>
+          {voice.playing && (
+            <P c="h-11 px-3 rounded-lg bg-surface-container flex-row items-center gap-1.5" onPress={askNow} accessibilityRole="button" accessibilityLabel={L('Ask a question: the teacher waits, then carries on', 'Poser une question : le professeur attend, puis reprend')}>
+              <Ic n="help" s={20} c="primary-container" />
+              <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
+                {L('Ask', 'Question')}
+              </T>
+            </P>
+          )}
           {done ? (
             <P c="flex-1 h-11 rounded-lg bg-primary-container items-center justify-center" onPress={goNext}>
               <T c="font-label-lg text-label-lg text-on-primary" style={{ fontWeight: '700' }}>

@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { speak, stop as stopVoice, voiceSession } from '../../lib/voice';
+import { piecesOf, speak, stop as stopVoice, voiceSession } from '../../lib/voice';
+import { backTo, contextFor as whereWeAre, forget, memoryReady, noteQuestion, placeOf, remember, stepLabels } from '../../lib/explainMemory';
+import { shareStudyPdf } from '../../lib/studyPdf';
 import { C, Ic, Input, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { post } from '../../api/client';
@@ -99,6 +101,20 @@ export default function Workspace({ navigation, route }) {
   const run = useRef(0);
   const timer = useRef(null);
   const scroller = useRef(null);
+  // Where the explanation is: the step and the sentence being said. When a
+  // question is asked in the middle, the place is kept (also on the phone,
+  // with the questions asked, for this question) and the explanation goes back
+  // to it after the answer.
+  const spot = useRef(null); // { step, piece, quick }
+  const kept = useRef(null);
+  const [keptStep, setKeptStep] = useState(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const boardKey = (q) => `board:${subject}:${String(q || '').slice(0, 120)}`;
+  const keepPlace = (p) => {
+    kept.current = p;
+    setKeptStep(p ? p.step : null);
+    if (asked && p) remember(boardKey(asked), { ...p, title: asked });
+  };
 
   useEffect(() => {
     AsyncStorage.getItem(recentKey)
@@ -124,11 +140,12 @@ export default function Workspace({ navigation, route }) {
 
   // Writes and explains the steps from `from` to the end, one after another, then
   // shows and reads the answer.
-  const playFrom = (from, s = sol, voice = voiceOn) => {
+  const playFrom = (from, s = sol, voice = voiceOn, at = null) => {
     if (!s) return;
     run.current += 1;
     clearTimeout(timer.current);
     stopVoice();
+    keepPlace(null); // carrying on (or starting again): nothing left to go back to
     const mine = run.current;
     const n = s.steps.length;
     // One voice for every step of this walkthrough.
@@ -140,8 +157,14 @@ export default function Workspace({ navigation, route }) {
     const go = (i) => {
       if (mine !== run.current) return;
       setCursor(i);
+      const first = i === from && at;
+      spot.current = { step: i, piece: first ? at.piece || 0 : 0, quick: false };
       if (i >= n) {
-        const end = () => mine === run.current && setPlaying(false);
+        const end = () => {
+          if (mine !== run.current) return;
+          setPlaying(false);
+          if (asked) forget(boardKey(asked)); // explained to the end
+        };
         if (voice && s.answer) {
           later(end, Math.max(10000, s.answer.length * 150));
           speak(`${L('So the answer is:', 'Donc la réponse est :')} ${s.answer}`, { lang, session, onDone: end, onError: end, onStopped: end });
@@ -161,7 +184,18 @@ export default function Workspace({ navigation, route }) {
         };
         const watch = setTimeout(() => mine === run.current && move(0), Math.max(15000, say.length * 120));
         const next = i + 1 < n ? s.steps[i + 1].say : null;
-        speak(say, { lang, session, quick: !session.heard, next, onDone: () => move(450), onError: () => move(readTime(say)) });
+        const quick = first ? !!at.quick : !session.heard;
+        spot.current.quick = quick;
+        speak(say, {
+          lang,
+          session,
+          quick,
+          fromPiece: spot.current.piece,
+          onPiece: (k) => mine === run.current && spot.current && (spot.current.piece = k),
+          next,
+          onDone: () => move(450),
+          onError: () => move(readTime(say)),
+        });
       } else {
         later(() => go(i + 1), readTime(say || s.steps[i].board));
       }
@@ -242,8 +276,9 @@ export default function Workspace({ navigation, route }) {
     }
   };
 
-  const reopen = (x) => {
+  const reopen = async (x) => {
     halt();
+    keepPlace(null);
     setAsked(x.q);
     setSol(x.s);
     setReply(null);
@@ -251,10 +286,19 @@ export default function Workspace({ navigation, route }) {
     setError(null);
     setCursor(x.s.steps.length);
     scroller.current?.scrollTo?.({ y: 0, animated: true });
+    // stopped by a question last time: offered to go back to that step
+    await memoryReady();
+    const p = placeOf(boardKey(x.q));
+    if (p && p.step < x.s.steps.length) {
+      kept.current = { step: p.step, piece: p.piece || 0, quick: !!p.quick };
+      setKeptStep(p.step);
+      setCursor(p.step);
+    }
   };
 
   const clearBoard = () => {
     halt();
+    keepPlace(null);
     setSol(null);
     setAsked(null);
     setReply(null);
@@ -262,17 +306,52 @@ export default function Workspace({ navigation, route }) {
     setCursor(-1);
   };
 
+  const labels = sol ? stepLabels(sol.steps.length, lang) : [];
+  // Opens (or closes) the question box of a step; while the board is being
+  // explained, the explanation stops and its place is kept.
+  const openAsk = (i) => {
+    if (askingStep === i) return setAskingStep(null);
+    if (playing && spot.current) {
+      keepPlace({ ...spot.current });
+      halt();
+    }
+    setAskingStep(i);
+    setReply(null);
+  };
+  // Back to where the explanation stopped, from the sentence it was on.
+  const goBack = (sayIt = true) => {
+    const k = kept.current;
+    if (!k || !sol) return;
+    run.current += 1;
+    const mine = run.current;
+    const s = sol;
+    const go = () => mine === run.current && playFrom(k.step, s, voiceOn, k);
+    setAskingStep(null);
+    if (sayIt && voiceOn) speak(backTo(labels[k.step], lang), { lang, onDone: go, onError: go });
+    else go();
+  };
   const askStep = async () => {
     const q = stepDraft.trim();
     if (!q || replyBusy || askingStep == null) return;
     const st = sol.steps[askingStep];
+    const k = kept.current;
+    const sentence = k && k.step === askingStep && st.say ? piecesOf(st.say, { lang, quick: k.quick })[k.piece] || '' : '';
+    const where = whereWeAre({
+      title: asked,
+      parts: [...sol.steps.map((x) => `${x.board}${x.say ? ` (${x.say})` : ''}`), sol.answer ? `Answer: ${sol.answer}` : ''],
+      part: askingStep,
+      sentence,
+      labels,
+      asked: placeOf(boardKey(asked))?.asked || [],
+      lang,
+    });
     setReplyBusy(true);
     try {
       const r = await post(
         '/v1/ai/ask',
         {
           subject,
-          question: `I am working through this question on the board: "${asked.slice(0, 600)}". In step ${askingStep + 1} the tutor wrote: "${st.board.slice(0, 400)}" and explained: "${st.say.slice(0, 500)}". My question about this step: ${q.slice(0, 400)}`,
+          question: `I am working through this question on the board: "${asked.slice(0, 600)}". In step ${askingStep + 1} the tutor wrote: "${st.board.slice(0, 400)}" and explained: "${st.say.slice(0, 500)}".\n${where}\nAnswer my question about this step clearly and briefly, building on what was already explained. Do not explain the later steps: the explanation goes on from where it stopped after your answer.\nMy question about this step: ${q.slice(0, 400)}`,
           history: [],
           context: ctx?.short,
           lesson: ctx ? { title: ctx.title, text: ctx.text } : undefined,
@@ -281,11 +360,39 @@ export default function Workspace({ navigation, route }) {
       );
       setReply({ step: askingStep, text: r.text });
       setStepDraft('');
+      if (k) {
+        noteQuestion(boardKey(asked), q, r.text);
+        // with the sound on: the answer is read, then back to the board
+        if (voiceOn) {
+          run.current += 1;
+          const mine = run.current;
+          const back = () => mine === run.current && goBack();
+          speak(r.text.replace(/\*\*|#+/g, ''), { lang, quick: true, onDone: back, onError: back });
+        }
+      }
       if (typeof r.asksLeft === 'number') setQuota((x) => (x ? { ...x, asksLeft: r.asksLeft } : x));
     } catch (e) {
       setReply({ step: askingStep, error: e });
     } finally {
       setReplyBusy(false);
+    }
+  };
+
+  // The board as a PDF: the question, each step with its explanation, the
+  // answer, and the questions asked about the steps with their answers.
+  const boardPdf = async () => {
+    if (!sol || pdfBusy) return;
+    setPdfBusy(true);
+    try {
+      const qa = (placeOf(boardKey(asked))?.asked || []).flatMap((x) => [
+        { role: 'user', kind: 'text', body: { text: x.q } },
+        { role: 'assistant', kind: 'text', body: { text: x.a } },
+      ]);
+      await shareStudyPdf({ title: String(asked || name).slice(0, 70), messages: [{ role: 'assistant', kind: 'solution', body: { ...sol, question: asked } }, ...qa], who: user?.name, lang });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setPdfBusy(false);
     }
   };
 
@@ -346,18 +453,14 @@ export default function Workspace({ navigation, route }) {
                           {st.say}
                         </T>
                       )}
-                      {!(i === cursor && playing) && (
+                      {(
                         <V c="flex-row gap-space-md">
-                          <P onPress={() => playFrom(i)} hitSlop={6}>
-                            <T c="font-label-md text-label-md text-primary-container">{L('Explain again', 'Réexpliquer')}</T>
-                          </P>
-                          <P
-                            onPress={() => {
-                              setAskingStep(askingStep === i ? null : i);
-                              setReply(null);
-                            }}
-                            hitSlop={6}
-                          >
+                          {!(i === cursor && playing) && (
+                            <P onPress={() => playFrom(i)} hitSlop={6}>
+                              <T c="font-label-md text-label-md text-primary-container">{L('Explain again', 'Réexpliquer')}</T>
+                            </P>
+                          )}
+                          <P onPress={() => openAsk(i)} hitSlop={6}>
                             <T c="font-label-md text-label-md text-primary-container">{askingStep === i ? L('Close', 'Fermer') : L('Ask about this step', 'Question sur cette étape')}</T>
                           </P>
                         </V>
@@ -375,9 +478,19 @@ export default function Workspace({ navigation, route }) {
                               <T c="font-body-md text-body-md text-on-surface" style={{ lineHeight: 22 }}>
                                 {reply.text.replace(/\*\*/g, '')}
                               </T>
-                              <P c="self-start" onPress={() => speak(reply.text, { lang })} hitSlop={6}>
-                                <T c="font-label-md text-label-md text-primary-container">{L('Listen', 'Écouter')}</T>
-                              </P>
+                              <V c="flex-row gap-space-md flex-wrap">
+                                <P c="self-start" onPress={() => speak(reply.text, { lang })} hitSlop={6}>
+                                  <T c="font-label-md text-label-md text-primary-container">{L('Listen', 'Écouter')}</T>
+                                </P>
+                                {keptStep != null && (
+                                  <P c="self-start flex-row items-center gap-1" onPress={() => goBack()} hitSlop={6}>
+                                    <Ic n="replay" s={16} c="primary-container" />
+                                    <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
+                                      {`${L('Back to', 'Revenir à')} ${labels[keptStep]}`}
+                                    </T>
+                                  </P>
+                                )}
+                              </V>
                             </V>
                           )}
                           {reply?.step === i && reply.error && <ErrorNote error={reply.error} />}
@@ -407,7 +520,7 @@ export default function Workspace({ navigation, route }) {
 
             <V c="flex-row gap-space-xs">
               <Control icon="skip_previous" label={L('Back', 'Retour')} disabled={cursor <= 0} onPress={() => (halt(), setShowAll(false), setCursor((c) => Math.max(0, Math.min(c, n) - 1)))} />
-              <Control icon={playing ? 'pause' : 'play_arrow'} label={playing ? L('Pause', 'Pause') : answered ? L('Replay', 'Rejouer') : L('Play', 'Lire')} strong onPress={() => (playing ? halt() : playFrom(answered ? 0 : Math.max(0, cursor)))} />
+              <Control icon={playing ? 'pause' : 'play_arrow'} label={playing ? L('Pause', 'Pause') : answered ? L('Replay', 'Rejouer') : L('Play', 'Lire')} strong onPress={() => (playing ? halt() : keptStep != null ? goBack(false) : playFrom(answered ? 0 : Math.max(0, cursor)))} />
               <Control icon="skip_next" label={L('Next', 'Suivant')} disabled={answered} onPress={() => (halt(), setCursor((c) => Math.min(n, c + 1)))} />
               <Control
                 icon={voiceOn ? 'volume_up' : 'volume_off'}
@@ -420,6 +533,13 @@ export default function Workspace({ navigation, route }) {
               />
               <Control icon="done_all" label={L('All steps', 'Tout voir')} disabled={answered && !playing} onPress={() => (halt(), setShowAll(true), setCursor(n))} />
             </V>
+
+            <P c="self-start flex-row items-center gap-1.5 py-1" onPress={boardPdf} disabled={pdfBusy} accessibilityRole="button" accessibilityLabel={L('Download the solution as PDF', 'Télécharger la solution en PDF')}>
+              {pdfBusy ? <ActivityIndicator size="small" color={C['primary-container']} /> : <Ic n="download" s={18} c="primary-container" />}
+              <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
+                {L('Download as PDF', 'Télécharger en PDF')}
+              </T>
+            </P>
 
             {answered && !!sol.similar && (
               <V c="bg-surface-container-lowest rounded-xl border border-outline-variant p-space-md gap-space-sm">

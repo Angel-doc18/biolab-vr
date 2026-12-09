@@ -357,7 +357,7 @@ export async function summarise(env, { text, images = [], subject, className, la
 
 // ---------- 5. a conversation about the material ----------
 const CHAT_SYSTEM = (mode) => `${who(mode)}
-${mode === 'teacher' ? 'Answer the teacher' : mode === 'parent' ? 'Answer the parent' : 'Answer the student'} in a natural conversation. Use the material they shared (shown below when there is some) as your main reference. Answer the actual question first, then explain why, briefly and clearly, then offer the next useful step. Keep answers short unless asked for detail. If a question is outside school subjects, say kindly that you help with school work.
+${mode === 'teacher' ? 'Answer the teacher' : mode === 'parent' ? 'Answer the parent' : 'Answer the student'} in a natural conversation. Use the material they shared (shown below when there is some) as your main reference. Answer the actual question first, then explain why, briefly and clearly, then offer the next useful step. Keep answers short unless asked for detail. If a question is outside school subjects, say kindly that you help with school work. The app turns any answer into a well laid out PDF: when a PDF is asked for, write the content in full, with short headings (a line ending with a colon) and lists where they help, and say it is ready as a PDF. Never say that you cannot make PDFs or files.
 ${RULES}`;
 
 export async function chatReply(env, { history = [], message, material = '', subject, className, lang, mode, images = [], spoken = false }) {
@@ -397,7 +397,7 @@ When files are attached and the message is general ("help me with this", "do it"
 
 const num = (x) => (Number.isFinite(Number(x)) && Number(x) > 0 ? Math.round(Number(x)) : null);
 
-export async function decide(env, { text, files, role, quizOpen, lastAnswer, spoken = false }) {
+export async function decide(env, { text, files, role, quizOpen, lastAnswer, spoken = false, during = '' }) {
   const facts = [
     `The person is a ${role}.`,
     spoken
@@ -407,6 +407,9 @@ export async function decide(env, { text, files, role, quizOpen, lastAnswer, spo
       ? `Attached: ${files.list.map((f) => `${f.name} (${f.kind})`).join(', ')}.${files.text ? `\nStart of the attached text:\n"""\n${files.text.slice(0, 900)}\n"""` : ''}`
       : 'Nothing attached.',
     quizOpen ? `Revision questions were set earlier in this chat: "${quizOpen}".` : null,
+    during
+      ? `The message was sent in the middle of an explanation the assistant was giving. A question about that explanation, or a short request about it (why, how, what a word means, repeat, slower, an example, thanks, okay), is "chat": it is answered and the explanation goes on. Choose another intent only when the message clearly asks for a separate, new task.\nThe explanation:\n"""\n${String(during).slice(0, 900)}\n"""`
+      : null,
     lastAnswer ? `The assistant's last message began: "${String(lastAnswer).slice(0, 300)}"` : null,
     `Message: """${String(text || '').slice(0, 2000)}"""`,
   ]
