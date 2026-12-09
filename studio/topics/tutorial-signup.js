@@ -58,10 +58,6 @@ export default {
         { op: 'wait', ms: 900 },
       ],
     },
-    school: {
-      continue: true,
-      ops: [{ op: 'wait', ms: 500 }, { op: 'tap', target: { text: t('Sunrise Bilingual College', 'Sunrise Bilingual College'), exact: true } }, { op: 'wait', ms: 400 }, { op: 'tap', target: { text: t('Continue', 'Continuer'), exact: true } }, { op: 'wait', ms: 1600 }],
-    },
     done: {
       continue: true,
       ops: [{ op: 'wait', ms: 1200 }, { op: 'tap', target: { text: t('Get started', 'Commencer'), exact: true } }, { op: 'wait', ms: 2200 }, { op: 'scroll', by: 320 }, { op: 'wait', ms: 1200 }],
@@ -74,8 +70,7 @@ export default {
     { clip: 'kind', title: t('Choose your kind of school', 'Choisissez votre type d’école'), say: t('Choose General school for the Ordinary and Advanced Level.', 'Choisissez l’enseignement général pour le niveau ordinaire et avancé.') },
     { clip: 'form', title: t('Pick your class', 'Choisissez votre classe'), say: t('Pick your class, from Form 1 to Upper Sixth. Your lessons follow its programme.', 'Choisissez votre classe, de la Form 1 à l’Upper Sixth. Vos cours suivent son programme.') },
     { clip: 'subjects', title: t('Tick your subjects', 'Cochez vos matières'), say: t('Tick every subject you take. You can change them at any time.', 'Cochez chaque matière que vous suivez. Vous pourrez les changer à tout moment.') },
-    { clip: 'school', title: t('Link your school', 'Reliez votre école'), say: t('Find your school so your teacher can send you work.', 'Trouvez votre école pour que votre enseignant puisse vous envoyer du travail.') },
-    { clip: 'done', title: t('You are ready to learn', 'Vous êtes prêt à apprendre'), say: t('That is it. Your home page shows your next lesson and your progress.', 'C’est tout. Votre page d’accueil montre votre prochaine leçon et vos progrès.') },
+    { clip: 'done', title: t('You are ready to learn', 'Vous êtes prêt à apprendre'), say: t('That is it. Your home page shows your next lesson and your progress. You join your school and class later, in Me.', 'C’est tout. Votre page d’accueil montre votre prochaine leçon et vos progrès. Vous rejoignez votre école et votre classe plus tard, dans Moi.') },
   ],
   cta: {
     headline: t('Create your account today', 'Créez votre compte aujourd’hui'),

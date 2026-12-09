@@ -7,16 +7,16 @@ import { join } from 'node:path';
 import { recordClips } from './clips.js';
 import { srt } from './captions.js';
 import { duration, run } from './ff.js';
-import { loudness, mix } from './mix.js';
-import { buildPlan, buildTutorialPlan, thumbPlan } from './plan.js';
+import { loudness, mix, track } from './mix.js';
+import { buildPlan, buildTutorialPlan, buildWalkthroughPlan, thumbPlan } from './plan.js';
 import { renderStills, renderVideo, stageFile } from './render.js';
 import { speak } from './voice.js';
 
 const tr = (v, lang) => (v && typeof v === 'object' && !Array.isArray(v) ? v[lang] : v);
 
 export async function voiceFor(topic, lang, dir) {
-  const say = async (text) => ({ ...(await speak(text, lang, { kind: topic.kind === 'tutorial' ? 'tutorial' : 'commercial', dir })), text });
-  if (topic.kind === 'tutorial') {
+  const say = async (text) => ({ ...(await speak(text, lang, { kind: topic.kind === 'commercial' ? 'commercial' : 'tutorial', dir })), text });
+  if (topic.kind === 'tutorial' || topic.kind === 'walkthrough') {
     return {
       intro: await say(tr(topic.intro.say, lang)),
       steps: await Promise.all(topic.steps.map((s) => say(tr(s.say, lang)))),
@@ -59,7 +59,7 @@ function notes({ topic, lang, plan, voice, total }) {
     lines.push(`- ${mmss(s.start)} ${s.type}: ${what}`);
   }
   lines.push('', '## Voice-over', '');
-  const said = topic.kind === 'tutorial' ? [voice.intro, ...voice.steps, voice.cta] : [...voice.hook, voice.reveal, ...voice.features, voice.roles, voice.cta];
+  const said = topic.kind === 'tutorial' || topic.kind === 'walkthrough' ? [voice.intro, ...voice.steps, voice.cta] : [...voice.hook, voice.reveal, ...voice.features, voice.roles, voice.cta];
   for (const v of said) lines.push(`- ${v.text}`);
   lines.push('', '## To post', '', `Title: ${tr(topic.title, lang)}`, '', `Description: ${tr(topic.summary, lang)} ${lang === 'fr' ? 'Ouvrez' : 'Open'} https://klass8.com/app`, '', lang === 'fr' ? 'Mots-clés : #Klass8 #Cameroun #lycée #collège #révisions #GCE' : 'Tags: #Klass8 #Cameroon #secondaryschool #revision #GCE', '');
   lines.push(lang === 'fr' ? 'Voix : Piper, voix fr_FR siwis (CC BY 4.0). Musique et sons : faits par Klass8.' : 'Voice: Piper, en_GB cori voice. Music and sounds: made by Klass8.', '');
@@ -68,6 +68,7 @@ function notes({ topic, lang, plan, voice, total }) {
 
 // opts: { topic, lang, work, out, formats, record: {baseUrl, hosts, accounts} | null, clipsDir, onStage(name, progress) }
 export async function makeVideo({ topic, lang, work, out, formats = ['tiktok', 'youtube'], record, clipsDir, onStage = () => {} }) {
+  if (topic.formats) formats = topic.formats;
   mkdirSync(work, { recursive: true });
   mkdirSync(out, { recursive: true });
   const ids = Object.keys(topic.clips);
@@ -77,14 +78,20 @@ export async function makeVideo({ topic, lang, work, out, formats = ['tiktok', '
     onStage('recording', 0);
     await recordClips(topic, { lang, ...record, outDir: dir, shotDir: work, onClip: (id, n, of) => onStage('recording', n / of) });
   }
-  const clips = loadClips(dir, ids);
+  if (topic.kind === 'walkthrough') {
+    // the steps whose clip was filmed (a skipped step is left out, and said so in skipped.json)
+    const have = ids.filter((id) => existsSync(join(dir, id, 'clip.json')));
+    topic = { ...topic, steps: topic.steps.filter((st) => have.includes(st.clip)) };
+    if (!topic.steps.length) throw Object.assign(new Error('No step of the walkthrough could be filmed.'), { studio: true });
+  }
+  const clips = loadClips(dir, topic.kind === 'walkthrough' ? [...new Set(topic.steps.map((st) => st.clip))] : ids);
   onStage('voice', 0);
   const voice = await voiceFor(topic, lang, join(work, 'voice'));
   const result = { lang, files: {}, report: {} };
   let audio = null;
   let built = null;
   for (const [fi, fmt] of formats.entries()) {
-    built = (topic.kind === 'tutorial' ? buildTutorialPlan : buildPlan)({ topic, lang, fmt, voice, clips });
+    built = (topic.kind === 'walkthrough' ? buildWalkthroughPlan : topic.kind === 'tutorial' ? buildTutorialPlan : buildPlan)({ topic, lang, fmt, voice, clips });
     const page = stageFile(built.plan, clips, join(work, `stage-${lang}-${fmt}.html`));
     const silent = join(work, `${lang}-${fmt}-silent.mp4`);
     onStage(`render ${fmt}`, 0);
@@ -92,7 +99,13 @@ export async function makeVideo({ topic, lang, work, out, formats = ['tiktok', '
     result.report[`secondsPerFrame_${fmt}`] = Number(spf.toFixed(3));
     if (!audio) {
       onStage('sound', 0);
-      audio = await mix({ dir: work, total: built.total, voice: built.voiceAt, sfx: built.sfx, kind: topic.kind === 'tutorial' ? 'tutorial' : 'commercial', out: join(work, `${lang}-audio.m4a`) });
+      // a walkthrough: each step's tutor voice as one track, on the narration's clock
+      const tutorTracks = [];
+      for (const [k, tt] of (built.tutor || []).entries()) {
+        const f = await track(join(work, `tutor-${lang}-${k}.wav`), tt.events);
+        tutorTracks.push({ file: f, at: tt.at, duration: await duration(f), text: '' });
+      }
+      audio = await mix({ dir: work, total: built.total, voice: [...built.voiceAt, ...tutorTracks], sfx: built.sfx, kind: topic.kind === 'commercial' ? 'commercial' : 'tutorial', out: join(work, `${lang}-audio.m4a`) });
     }
     const final = join(out, `klass8-${topic.id}-${lang}-${fmt}.mp4`);
     await run(['-i', silent, '-i', audio.file, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-shortest', '-movflags', '+faststart', final]);
@@ -107,7 +120,7 @@ export async function makeVideo({ topic, lang, work, out, formats = ['tiktok', '
     else copyFileSync(raw, thumb);
     result.files[`${fmt}Thumb`] = thumb;
     const sheet = join(out, `klass8-${topic.id}-${lang}-${fmt}-contact.jpg`);
-    await contactSheet(final, sheet, { every: 6, width: fmt === 'tiktok' ? 240 : 360 });
+    await contactSheet(final, sheet, { every: built.total > 600 ? 30 : 6, width: fmt === 'tiktok' ? 240 : 360 });
     result.files[`${fmt}Contact`] = sheet;
     onStage(`render ${fmt}`, 1, fi);
   }

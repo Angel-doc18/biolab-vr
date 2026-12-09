@@ -210,7 +210,8 @@ export default function Me({ navigation }) {
           </Section>
         )}
 
-        {/* your school: class, teacher's class, parents (or your own children and classes) */}
+        {/* your school: class, teacher's class, parents (or your own children and classes); partners have none */}
+        {['student', 'teacher', 'parent'].includes(user?.role) && (
         <Section title={student ? L('Your school', 'Votre école') : user?.role === 'teacher' ? L('Classes and family', 'Classes et famille') : L('Your children', 'Vos enfants')}>
           <V c="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
           {student && <MenuRow first title={L('Your class', 'Votre classe')} sub={[user?.className, user?.schoolName].filter(Boolean).join(', ') || L('Not set', 'Non indiquée')} onPress={() => navigation.navigate('ClassPick', { flow: 'changeClass' })} />}
@@ -228,6 +229,7 @@ export default function Me({ navigation }) {
           {user?.role === 'parent' && <MenuRow first title={L('Link a child', 'Lier un enfant')} sub={L('With the code shown in your child’s app', 'Avec le code affiché dans l’application de l’enfant')} onPress={() => navigation.navigate('LinkChild', { fromHome: true })} />}
           </V>
         </Section>
+        )}
 
         {/* your account: charges, downloads, language, voice, settings, help */}
         <Section title={L('Your account', 'Votre compte')}>

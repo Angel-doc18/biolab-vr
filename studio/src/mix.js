@@ -55,3 +55,18 @@ export async function loudness(file) {
   const m = JSON.parse(err.slice(err.lastIndexOf('{'), err.lastIndexOf('}') + 1));
   return { lufs: Number(m.input_i), truePeak: Number(m.input_tp) };
 }
+
+// One track from many clips, each at its time (seconds): a walkthrough step's
+// tutor voice, so the final mix takes one input per step.
+export async function track(out, events) {
+  const inputs = [];
+  const parts = [];
+  events.forEach((e, i) => {
+    inputs.push('-i', e.file);
+    const ms = Math.max(0, Math.round(e.t * 1000));
+    parts.push(`[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms}[a${i}]`);
+  });
+  parts.push(`${events.map((_, i) => `[a${i}]`).join('')}amix=inputs=${events.length}:normalize=0[out]`);
+  await run([...inputs, '-filter_complex', parts.join(';'), '-map', '[out]', '-ar', '44100', out]);
+  return out;
+}

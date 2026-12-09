@@ -35,16 +35,29 @@ import * as community from './routes/community.js';
 import * as keys from './routes/keys.js';
 import * as study from './routes/study.js';
 import * as tests from './routes/tests.js';
+import * as videos from './routes/videos.js';
 import { isBlocked, loadBlocks, securityEvent, serverProblem, track } from './lib/monitor.js';
 
 const ID = '([A-Za-z0-9-]{8,64})';
 const SIG = '(p[0-9a-z]{1,12})';
 const IP = '([0-9a-fA-F:.]{3,45})';
+const SLUG = '([a-z0-9-]{2,60})';
 const routes = [
   ['GET', '/v1/health', (req, env) => json({ ok: true, ai: aiProvider(env), messaging: channels(env), payments: paymentsConfigured(env), voices: voice.voiceChoices(env), voice: voice.voiceTag(env) })],
   ['POST', '/v1/voice', voice.speak],
   ['POST', '/v1/app/errors', reportAppError],
   ['POST', '/v1/contact', sendContact],
+  // the videos page of the public website
+  ['GET', '/v1/videos', videos.listVideos],
+  ['GET', `/v1/videos/${SLUG}/comments`, videos.listComments],
+  ['POST', `/v1/videos/${SLUG}/comments`, videos.addComment],
+  ['POST', `/v1/videos/${SLUG}/comments/${ID}/delete`, videos.deleteOwnComment],
+  ['POST', `/v1/videos/${SLUG}/view`, videos.countView],
+  ['POST', `/v1/videos/${SLUG}/like`, videos.setLike],
+  ['POST', `/v1/videos/${SLUG}/download`, videos.countDownload],
+  ['GET', '/v1/admin/videos', videos.adminVideos],
+  ['PUT', `/v1/admin/videos/${SLUG}`, videos.adminUpdateVideo],
+  ['DELETE', `/v1/admin/videos/comments/${ID}`, videos.adminDeleteComment],
   ['POST', '/v1/ai/report', ai.report],
   ['GET', '/v1/models/([a-z]{3,20})/link', models.modelLink],
   ['GET', '/v1/models/([a-z]{3,20})\\.glb', models.modelFile],
@@ -295,7 +308,7 @@ function corsHeaders(request, env) {
 
 // Open during maintenance: admins, signing in (admins still can), payments
 // arriving from Fapshi, error reports and the public website's data.
-const OPEN_IN_MAINTENANCE = /^\/v1\/(health|admin\/|auth\/login|billing\/(fapshi-webhook|plans|return)|app\/errors|team|contact|partner\/programme)/;
+const OPEN_IN_MAINTENANCE = /^\/v1\/(health|admin\/|auth\/login|billing\/(fapshi-webhook|plans|return)|app\/errors|team|contact|videos|partner\/programme)/;
 const AI_PATHS = /^\/v1\/(ai\/(ask|mark|explain|solve|mark-any)|study\/(chats\/[A-Za-z0-9-]+\/ask|transcribe))$/;
 const blockNoted = new Map();
 

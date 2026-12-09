@@ -8,6 +8,7 @@ import { clean, groqChat, groqConfigured } from './groq.js';
 import { subjectTitle } from './subjects.js';
 
 export const aiProvider = (env) => {
+  if (env.DEMO_MODE === '1') return 'groq'; // the demo's stored answers (llm.js)
   if (env.AI_PROVIDER === 'anthropic' && env.ANTHROPIC_API_KEY) return 'anthropic';
   if (groqConfigured(env)) return 'groq';
   if (env.ANTHROPIC_API_KEY) return 'anthropic';

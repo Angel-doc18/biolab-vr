@@ -15,6 +15,9 @@
 // failures, speed, the provider's own limits when it reports them), for the
 // CTO's System page. Keys come from that page (encrypted in the database) or
 // from the server's environment.
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { HttpError } from './http.js';
 import { secret } from './secrets.js';
 
@@ -28,8 +31,6 @@ export const PROVIDERS = {
     reasoning: (model) => model.startsWith('openai/gpt-oss'),
     // speech, safety classifiers and narrow models are never used for chat
     notChat: /whisper|guard|orpheus|tts|allam|prompt/i,
-    keyLooks: /^gsk_[A-Za-z0-9]{20,}$/,
-    keyHint: 'Groq keys start with gsk_',
   },
   gemini: {
     name: 'Google Gemini',
@@ -45,8 +46,6 @@ export const PROVIDERS = {
         .sort()
         .reverse(),
     notChat: /tts|image|live|audio|embedding|aqa|imagen|veo|banana/i,
-    keyLooks: /^AIza[0-9A-Za-z_-]{30,}$/,
-    keyHint: 'Gemini keys start with AIza and are 39 characters long',
   },
   mistral: {
     name: 'Mistral',
@@ -56,8 +55,6 @@ export const PROVIDERS = {
     fast: ['mistral-small-latest'],
     reasoning: () => false,
     notChat: /embed|moderation|ocr|codestral|voxtral|devstral/i,
-    keyLooks: /^[A-Za-z0-9]{24,64}$/,
-    keyHint: 'Mistral keys are 32 letters and numbers',
   },
 };
 
@@ -253,6 +250,7 @@ async function modelsFor(env, slot, key, { vision = false, fast = false } = {}) 
 
 // Is any key set (in the app or on the server)?
 export async function aiConfigured(env) {
+  if (env.DEMO_MODE === '1') return true;
   for (const slot of SLOTS) if ((await keyOf(env, slot)).value) return true;
   return false;
 }
@@ -420,7 +418,36 @@ async function tryKeyInner(env, { slot, key, st }, opts, signal) {
 // for a briefly busy key before giving up), hedge (false: never ask a second
 // key at the same time; the night engine saves the free allowance this way).
 // Returns { text, model, provider, slot }.
+// The Video Studio's demo has no AI keys. Every AI request it makes is
+// answered from real answers stored for it (made once by the live API with
+// worker/tools/ai-fill.mjs); a request with no stored answer is written down
+// (ai-misses.jsonl) and refused, so the next fill answers it.
+let demoReplies = { at: 0, map: {} };
+const demoKey = (opts) => createHash('sha256').update(JSON.stringify({ m: opts.messages, j: Boolean(opts.json), v: Boolean(opts.vision), f: Boolean(opts.fast) })).digest('hex');
+function demoChat(env, opts) {
+  const key = demoKey(opts);
+  const file = env.DEMO_AI_REPLIES;
+  try {
+    if (file && existsSync(file)) {
+      const at = statSync(file).mtimeMs;
+      if (at !== demoReplies.at) demoReplies = { at, map: JSON.parse(readFileSync(file, 'utf8')) };
+    }
+  } catch {
+    // no stored replies
+  }
+  const text = demoReplies.map[key];
+  if (typeof text === 'string') return { text, model: 'demo', provider: 'demo', slot: 'demo' };
+  try {
+    const { messages, json, vision, fast, maxTokens, temperature, reasoning } = opts;
+    appendFileSync(join(env.DATA_DIR || '/data', 'ai-misses.jsonl'), `${JSON.stringify({ route: 'chat', key, params: { messages, json, vision, fast, maxTokens, temperature, reasoning } })}\n`);
+  } catch {
+    // nothing to log to
+  }
+  throw new HttpError(503, 'The AI is not available in the demo.', 'ai_unavailable');
+}
+
 export async function aiChat(env, opts, until = null) {
+  if (env.DEMO_MODE === '1') return demoChat(env, opts);
   const { maxTokens = 2000, patience = 25_000, vision = false } = opts;
   const deadline = until ?? Date.now() + patience;
   await restore(env);
@@ -510,22 +537,6 @@ export function plainError(provider, status, body) {
   if (status >= 500) return 'The provider had a problem on its side.';
   const msg = /"message"\s*:\s*"([^"]{1,200})/.exec(b)?.[1];
   return msg || b.slice(0, 160);
-}
-
-// Is this key well formed for the provider? (Catches a key pasted in the
-// wrong place, or cut short.)
-export function keyProblem(slot, key) {
-  const p = PROVIDERS[slot.provider];
-  // the prefixes only one provider uses come first (a Gemini key would also pass as a Mistral one)
-  const owner = /^gsk_/.test(key) ? 'groq' : /^AIza/.test(key) ? 'gemini' : null;
-  if (owner && owner !== slot.provider) return `This looks like a ${PROVIDERS[owner].name} key. Put it in a ${PROVIDERS[owner].name} place, or paste the ${p.name} key here (${p.keyHint}).`;
-  if (p.keyLooks.test(key)) return null;
-  for (const [id, other] of Object.entries(PROVIDERS)) {
-    if (id !== slot.provider && other.keyLooks.test(key) && (id !== 'mistral' || !/^(gsk_|AIza)/.test(key))) {
-      return `This looks like a ${other.name} key. Put it in a ${other.name} place, or paste the ${p.name} key here (${p.keyHint}).`;
-    }
-  }
-  return `This does not look like a ${p.name} key: ${p.keyHint}. Copy it again, whole.`;
 }
 
 // Checks a key with its provider. definite: the provider said no (the key

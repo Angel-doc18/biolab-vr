@@ -72,6 +72,7 @@ function make({ B, terms, privacy, priceMonth, priceYear, mark }) {
     <a class="logo" href="/" aria-label="Klass8 home">${mark}<span>Klass8</span></a>
     <nav class="hd__nav" id="menu" aria-label="Main">
       <a href="/features">Features</a>
+      <a href="/videos">Videos</a>
       <a href="/subjects">Subjects</a>
       <a href="/pricing">Prices</a>
       <a href="/schools">Schools</a>
@@ -107,6 +108,7 @@ function make({ B, terms, privacy, priceMonth, priceYear, mark }) {
         <nav aria-label="Klass8">
           <h2>Klass8</h2>
           <a href="/features">Features</a>
+          <a href="/videos">Videos</a>
           <a href="/subjects">Subjects</a>
           <a href="/pricing">Prices</a>
           <a href="/schools">Schools and parents</a>

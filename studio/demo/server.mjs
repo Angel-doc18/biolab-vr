@@ -75,6 +75,8 @@ function startApi() {
       NODE_NO_WARNINGS: '1',
       DEMO_MODE: '1',
       DATA_DIR: DATA,
+      // real AI replies for the films' requests (worker/tools/ai-fill.mjs), beside the app data
+      DEMO_AI_REPLIES: join(dirname(process.env.DEMO_APPDATA || join(HERE, 'build', 'appdata.json')), 'ai-replies.json'),
       PORT: String(API_PORT),
       JWT_SECRET: randomBytes(32).toString('hex'),
       ALLOWED_ORIGINS: process.env.DEMO_ORIGINS || `http://localhost:${WEB_PORT}`,

@@ -27,7 +27,9 @@ test('the seed makes a rich demo school', { skip: !existsSync(appdata) && 'no ap
   assert.equal(n("SELECT COUNT(*) AS n FROM users WHERE role = 'student' AND id NOT IN (SELECT user_id FROM progress)"), 0, 'every student has progress');
   assert.equal(n('SELECT COUNT(*) AS n FROM progress WHERE mastery = 0 OR xp = 0 OR streak = 0 OR minutes_week = 0 OR mocks_done = 0'), 0, 'no zeros on the screens');
   assert.ok(n('SELECT COUNT(*) AS n FROM assignment_done') >= 100);
-  assert.equal(n('SELECT COUNT(*) AS n FROM parent_links'), 4);
+  assert.equal(n('SELECT COUNT(*) AS n FROM parent_links'), 5); // 2 parents x 2 children, and the teacher's son
+  assert.ok(n("SELECT COUNT(*) AS n FROM users WHERE role = 'partner'") === 2, 'a partner and a special partner');
+  assert.ok(n('SELECT COUNT(*) AS n FROM commissions') > 10, 'invite and earn has earnings');
   assert.equal(n("SELECT COUNT(*) AS n FROM users WHERE pro_until IS NULL OR pro_until < strftime('%s','now') * 1000"), 0, 'everyone has full access');
   assert.ok(n("SELECT COUNT(*) AS n FROM users WHERE email NOT LIKE '%.test'") === 0, 'only .test addresses');
   if (existsSync(practice)) assert.ok(n("SELECT COUNT(*) AS n FROM past_papers WHERE kind = 'practice'") > 100);

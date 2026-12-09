@@ -7,7 +7,7 @@ import { requireAdminCan } from '../lib/adminAuth.js';
 import { email as emailField, str } from '../lib/validate.js';
 import { saveSettings, setting } from '../lib/settings.js';
 import { hint, setSecret } from '../lib/secrets.js';
-import { PROVIDERS, SLOTS, forgetHealth, keyOf, keyProblem, slotHealth, testKey, usageToday } from '../lib/llm.js';
+import { PROVIDERS, SLOTS, forgetHealth, keyOf, slotHealth, testKey, usageToday } from '../lib/llm.js';
 import { brevoKey, checkBrevoKey, checkGmail, cleanAppPassword, gmailPassword, gmailUser, looksLikeAppPassword, mailFrom, mailWay, sendEmail, simpleEmail } from '../lib/mail.js';
 import { securityEvent } from '../lib/monitor.js';
 
@@ -38,12 +38,13 @@ export async function putAiKey(request, env, id) {
   const admin = await requireAdminCan(request, env, 'system');
   const slot = slotOf(id);
   const b = await readJson(request);
-  const key = String(b.key || '').trim();
+  // No format rule: providers change their key formats, so the only judge of a
+  // key is the provider itself (testKey below). Spaces and line breaks picked
+  // up when copying are dropped.
+  const key = String(b.key || '').replace(/\s+/g, '');
   let test = null;
   if (key) {
-    if (key.length > 300 || /\s/.test(key)) throw new HttpError(400, 'That does not look like an API key. Copy it again from the provider, without spaces.', 'invalid_input');
-    const wrong = keyProblem(slot, key);
-    if (wrong) throw new HttpError(400, `${wrong} The key was not saved.`, 'invalid_input');
+    if (key.length > 1000) throw new HttpError(400, 'That is too long to be an API key. Copy only the key itself.', 'invalid_input');
     // the same key twice gives no extra allowance
     for (const other of SLOTS) {
       if (other.id !== slot.id && (await keyOf(env, other)).value === key) throw new HttpError(400, `This key is already saved in ${other.label}. Each place needs a different key (a new key from another account gives more free requests).`, 'invalid_input');
