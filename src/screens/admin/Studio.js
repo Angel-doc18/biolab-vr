@@ -141,6 +141,83 @@ function Job({ j, owner, L, act, showToast }) {
   );
 }
 
+// The videos page of the public website (klass8.com/videos): the counts, hiding
+// a video, and removing comments that should not be there.
+function PublicVideos({ owner, L, showToast }) {
+  const { data, error, reload } = useAdminLoad('/v1/admin/videos');
+  const [sure, setSure] = useState(null);
+  const remove = async (c) => {
+    if (sure !== c.id) {
+      setSure(c.id);
+      showToast(L('Tap Delete again to delete this comment.', 'Touchez encore Supprimer pour effacer ce commentaire.'));
+      return;
+    }
+    try {
+      await del(`/v1/admin/videos/comments/${c.id}`);
+      setSure(null);
+      reload();
+    } catch (e) {
+      showToast(e?.message || L('That did not work.', 'Cela n’a pas marché.'));
+    }
+  };
+  const hide = async (v) => {
+    try {
+      await put(`/v1/admin/videos/${v.slug}`, { hidden: !v.hidden });
+      reload();
+    } catch (e) {
+      showToast(e?.message || L('That did not work.', 'Cela n’a pas marché.'));
+    }
+  };
+  const n = (x) => Number(x || 0).toLocaleString('en-GB');
+  return (
+    <Section title={L('On the website (klass8.com/videos)', 'Sur le site (klass8.com/videos)')}>
+      <V c="gap-space-md">
+        <ErrorNote error={error} />
+        {!!data && !data.videos.length && (
+          <T c="font-body-md text-body-md text-on-surface-variant">
+            {L('No video on the website yet. The walkthroughs are added there by themselves when they are ready.', 'Pas encore de vidéo sur le site. Les visites guidées y sont ajoutées toutes seules quand elles sont prêtes.')}
+          </T>
+        )}
+        {(data?.videos || []).map((v) => (
+          <Card key={v.slug}>
+            <V c="gap-space-xs">
+              <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
+                {v.title}
+              </T>
+              <T c="font-body-sm text-body-sm text-on-surface-variant">
+                {`${n(v.views)} ${L('views', 'vues')}, ${n(v.likes)} ${L('likes', 'j’aime')}, ${n(v.downloads)} ${L('downloads', 'téléchargements')}, ${n(v.comments)} ${L('comments', 'commentaires')}`}
+                {v.hidden ? `. ${L('Hidden from the website.', 'Masquée sur le site.')}` : ''}
+              </T>
+              <V c="flex-row flex-wrap gap-space-sm">
+                <Pill on={false} label={L('Open on the website', 'Ouvrir sur le site')} onPress={() => Linking.openURL(`https://klass8.com/videos#${v.slug}`)} />
+                {owner && <Pill on={v.hidden} label={v.hidden ? L('Show it again', 'La remontrer') : L('Hide it', 'La masquer')} onPress={() => hide(v)} />}
+              </V>
+            </V>
+          </Card>
+        ))}
+        {!!data?.comments?.length && (
+          <Card>
+            <V c="gap-space-sm">
+              <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
+                {L('Latest comments', 'Derniers commentaires')}
+              </T>
+              {data.comments.map((c) => (
+                <V key={c.id} c="gap-1 border-t border-surface-container pt-space-sm">
+                  <T c="font-body-sm text-body-sm text-on-surface-variant">{`${c.name}, ${ago(c.at, L)}, ${c.title}`}</T>
+                  <T c="font-body-md text-body-md text-on-surface">{c.body}</T>
+                  <P c="self-start py-1" onPress={() => remove(c)} accessibilityRole="button">
+                    <T c="font-label-md text-label-md text-error">{sure === c.id ? L('Tap again to delete', 'Touchez encore pour supprimer') : L('Delete', 'Supprimer')}</T>
+                  </P>
+                </V>
+              ))}
+            </V>
+          </Card>
+        )}
+      </V>
+    </Section>
+  );
+}
+
 export default function AdminStudio() {
   const L = useL();
   const { data: d, error, busy, reload } = useAdminLoad('/v1/admin/studio');
@@ -288,6 +365,7 @@ export default function AdminStudio() {
                   ))}
                 </V>
               </Section>
+              <PublicVideos owner={d.owner} L={L} showToast={showToast} />
               {d.owner && (
                 <Section title={L('Settings', 'Réglages')}>
                   <Card>
