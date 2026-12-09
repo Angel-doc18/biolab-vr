@@ -13,7 +13,7 @@ import { labsFor } from '../../data/labs';
 import { mockRef, p1For } from '../../lib/exam';
 import { minutesLabel, subjectName } from '../../data/subjects';
 import { Section, Shortcut } from './Home';
-import { ChildCard } from './ParentHome';
+import { ChildCard, calendarDaysSince } from './ParentHome';
 import { firstName, greeting } from '../../state/selectors';
 import ChargesCard from '../../ui/ChargesCard';
 
@@ -221,7 +221,7 @@ export function TeacherPortal({ navigation, route, standalone, tab }) {
                         )}
                         <V c="bg-surface-container-lowest rounded-xl shadow-sm">
                           {sorted.map((s, i) => {
-                            const days = s.lastActive ? Math.floor((Date.now() - s.lastActive) / DAY) : null;
+                            const days = s.lastActive ? calendarDaysSince(s.lastActive) : null;
                             return (
                               <V key={s.id} c={`px-space-md py-space-sm gap-1 ${i ? 'border-t border-surface-container' : ''}`}>
                                 <V c="flex-row items-center justify-between gap-2">

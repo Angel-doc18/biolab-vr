@@ -15,9 +15,18 @@ import { isFrancophone } from '../../data/subjects';
 const DAY = 86400000;
 const longDay = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
+// Whole calendar days since a moment, on the phone's clock; never below 0 (a
+// session saved by the server can be a few seconds ahead of the phone).
+const dayStart = (t) => {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+export const calendarDaysSince = (t) => Math.max(0, Math.round((dayStart(Date.now()) - dayStart(t)) / DAY));
+
 // When the child last revised, in words.
 export const lastRevised = (r, L) => {
-  const idle = r.lastActive ? Math.floor((Date.now() - r.lastActive) / DAY) : null;
+  const idle = r.lastActive ? calendarDaysSince(r.lastActive) : null;
   return idle == null ? L('Not yet', 'Pas encore') : idle === 0 ? L('Today', 'Aujourd’hui') : `${idle} ${idle === 1 ? L('day ago', 'jour') : L('days ago', 'jours')}`;
 };
 // A child's overall mastery: the average over the subjects they take.
@@ -89,7 +98,7 @@ export function Tag({ icon, text, warn }) {
 
 // One child at a glance; the whole picture is a tap away.
 export function ChildCard({ r, L, onOpen }) {
-  const idle = r.lastActive ? Math.floor((Date.now() - r.lastActive) / DAY) : null;
+  const idle = r.lastActive ? calendarDaysSince(r.lastActive) : null;
   const { open, late, test } = workState(r);
   const due = r.access?.charging && !r.access.open;
   return (
