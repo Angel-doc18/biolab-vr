@@ -1,0 +1,71 @@
+<!--page {"title": "Klass8 videos: every account, filmed on the real app", "desc": "Watch Klass8 at work: walkthroughs of the student, teacher, parent and partner accounts, with captions. Like, comment and download them to watch offline."} -->
+<section class="phero phero--plain" aria-labelledby="page-title">
+  <div class="wrap phero__in">
+    <div data-rise style="--delay: 0.05s">{{CRUMBS:Videos}}</div>
+    <h1 id="page-title" data-rise style="--delay: 0.2s">Klass8 videos</h1>
+    <p data-rise style="--delay: 0.4s">Every account, filmed on the real app: what a student, a teacher, a parent and a partner can do, start to finish. Watch with captions, or download a video to watch later without data.</p>
+  </div>
+</section>
+
+<section class="vids" aria-label="Videos" data-videos>
+  <div class="wrap vids__in">
+    <div class="vids__main">
+      <div class="vids__stage" data-v-stage>
+        <div class="vids__frame" data-v-frame>
+          <p class="vids__wait" data-v-wait>Loading the videos...</p>
+        </div>
+      </div>
+      <div class="vids__info" data-v-info hidden>
+        <p class="vids__for" data-v-for></p>
+        <h2 class="vids__title" data-v-title></h2>
+        <p class="vids__stats" data-v-stats></p>
+        <div class="vids__acts">
+          <button class="vbtn" type="button" aria-pressed="false" data-v-like>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 5.6 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <span data-v-like-text>Like</span>
+          </button>
+          <a class="vbtn" href="#" download data-v-download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-v-download-text>Download</span>
+          </a>
+          <button class="vbtn" type="button" data-v-share>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.6-3.6a4 4 0 0 0-5.7-5.7L12.5 5.8M14 10a4 4 0 0 0-5.7 0l-3.6 3.6a4 4 0 0 0 5.7 5.7l1.1-1.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span data-v-share-text>Copy the link</span>
+          </button>
+        </div>
+        <p class="vids__note" data-v-note hidden></p>
+        <p class="vids__sum" data-v-sum></p>
+        <details class="vids__chap" data-v-chap-box open>
+          <summary>Chapters</summary>
+          <ol data-v-chapters></ol>
+        </details>
+      </div>
+
+      <div class="vids__talk" data-v-talk hidden>
+        <h2 class="vids__h" data-v-count>Comments</h2>
+        <form class="cmt-form" data-v-form novalidate>
+          <label>Your name
+            <input name="name" maxlength="40" autocomplete="nickname" required>
+          </label>
+          <label>Your comment
+            <textarea name="body" maxlength="1000" rows="3" required placeholder="What did you think? Questions are welcome."></textarea>
+          </label>
+          <div class="cmt-form__end">
+            <p class="cmt-form__rule">Be kind. Comments with links or phone numbers are not accepted.</p>
+            <button class="btn btn--navy btn--sm" type="submit">Post the comment</button>
+          </div>
+          <p class="form__err" data-v-form-err hidden></p>
+        </form>
+        <ol class="cmts" data-v-comments></ol>
+        <p class="cmts__none" data-v-none hidden>No comments yet. Be the first to say what you think.</p>
+      </div>
+    </div>
+
+    <aside class="vids__side" aria-labelledby="all-videos" data-v-side hidden>
+      <h2 class="vids__h" id="all-videos">All videos</h2>
+      <ol class="vlist" data-v-list></ol>
+    </aside>
+  </div>
+</section>
+
+<script src="/videos.js" defer></script>

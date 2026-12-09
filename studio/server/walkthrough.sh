@@ -58,7 +58,11 @@ i=0
 while [ $i -lt 1020 ]; do
   status=$(docker exec klass8-studio node -e "try{console.log(JSON.parse(require('fs').readFileSync('/queue/$JOB.json','utf8')).status)}catch{console.log('missing')}" 2>/dev/null)
   case "$status" in
-    ready) say "done: $TOPIC is made (see the Studio tab, or $ROOT/out)"; exit 0 ;;
+    ready)
+      say "done: $TOPIC is made (see the Studio tab, or $ROOT/out)"
+      # straight onto the videos page of the website
+      if sh $ROOT/repo/studio/server/publish-video.sh "$JOB" >> $ROOT/walkthrough.log 2>&1; then say "published: $TOPIC is on klass8.com/videos"; else say "publishing $TOPIC failed (see above)"; fi
+      exit 0 ;;
     failed|deleted|missing) say "the video of $TOPIC did not finish: $status (see $ROOT/out/$JOB.log)"; exit 1 ;;
   esac
   sleep 60
