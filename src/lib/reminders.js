@@ -10,6 +10,10 @@
 //   GCE: 30, 14, 7, 3 and 1 days before (exam-year students; the date comes
 //        from the server, set by the CTO)
 //   weekly: parents on Friday 18:30 (the report), teachers on Monday 07:30
+//   access: two weeks before the free month or paid time ends, then every day
+//           of the last week and for a week after it ends (the popup in the app
+//           says the same; tapping opens the payment screen, or the voucher
+//           screen in the Google Play app, which sells nothing)
 // Tapping one opens the right tab. They are always on: there is no switch to
 // turn them off. When the phone blocks notifications, the app asks again (at
 // most once a day) and Settings offers to allow them.
@@ -20,6 +24,7 @@ import { studyTimeLabel } from './studyTime';
 import { get } from '../api/client';
 import { iso } from '../state/progress';
 import { subjectName } from '../data/subjects';
+import { STORE_BUILD, accessEnd, chargesOn, longDate } from './payments';
 
 const ID = 'daily-revision';
 const PREFIX = 'k8-';
@@ -216,6 +221,28 @@ export async function armReminders({ user, days = [], streak = 0, lang = 'en' } 
     // comeback: 2, 5 and 10 days from now
     const [it, ib] = (IDLE[user.role] || IDLE.student)[fr ? 1 : 0];
     for (const d of [2, 5, 10]) at(`idle-${d}`, dayAt(d), it, ib);
+
+    // access ending: planned again each time the app opens, so they stop once paid
+    if (chargesOn(user)) {
+      const DAY = 86_400_000;
+      const { end, free } = accessEnd(user, now);
+      const to = STORE_BUILD ? 'Voucher' : 'Paywall';
+      const how = STORE_BUILD ? L('Tap to enter the voucher from your school.', 'Touchez pour entrer le code de votre école.') : L('Tap to pay with MTN MoMo or Orange Money.', 'Touchez pour payer avec MTN MoMo ou Orange Money.');
+      const what = free ? L('Your free month', 'Votre mois gratuit') : L('Your Klass8 access', 'Votre accès Klass8');
+      const hourOf = (t, hour) => {
+        const d = new Date(t);
+        d.setHours(hour, 0, 0, 0);
+        return d.getTime();
+      };
+      if (end) {
+        const ends = `${what} ${L('ends on', 'se termine le')} ${longDate(end)}.`;
+        at('pay-14', hourOf(end - 14 * DAY, 17), L('Two weeks of Klass8 left', 'Plus que deux semaines de Klass8'), `${ends} ${how}`, to);
+        for (let k = 7; k >= 2; k--) at(`pay-${k}`, hourOf(end - k * DAY, 17), L(`${k} days of Klass8 left`, `Plus que ${k} jours de Klass8`), `${ends} ${how}`, to);
+        at('pay-1', hourOf(end - DAY, 17), `${what} ${L('ends tomorrow', 'se termine demain')}`, how, to);
+        if (hourOf(end, 8) < end) at('pay-0', hourOf(end, 8), `${what} ${L('ends today', 'se termine aujourd’hui')}`, how, to);
+      }
+      for (let k = 1; k <= 7; k++) at(`pay-after-${k}`, hourOf((end || now) + k * DAY, 17), L('Your Klass8 access has ended', 'Votre accès Klass8 est terminé'), how, to);
+    }
 
     if (user.role === 'student') {
       // keep the streak: tonight at 20:00 if not studied today

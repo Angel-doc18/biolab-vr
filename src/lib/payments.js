@@ -26,3 +26,38 @@ export function accessState(user, now) {
   const hadFree = !!user?.trialUntil && user.trialUntil - (user.createdAt || 0) >= 86_400_000;
   return { paidUntil, freeUntil, hadFree };
 }
+
+// Reminders before access ends (the popup in the app and the phone's
+// notifications): once when two weeks are left, then every day from the last
+// week until they pay, and every day after it has ended. Only while the charges
+// are on (the server sends trialUntil only then), for the accounts that pay.
+const DAY = 86_400_000;
+export const chargesOn = (user) => !!user && ['student', 'parent', 'teacher'].includes(user.role) && !user.isAdmin && !user.preview && user.trialUntil != null;
+export function accessEnd(user, now) {
+  const { paidUntil, freeUntil } = accessState(user, now);
+  return { end: paidUntil || freeUntil || null, free: !paidUntil && !!freeUntil };
+}
+// calendar days on the phone's clock: 0 = it ends today, 1 = tomorrow
+const startOf = (t) => {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+};
+export const daysLeft = (end, now) => Math.max(0, Math.round((startOf(end) - startOf(now)) / DAY));
+const dayOf = (t) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
+// seen: what this phone already showed { end, two, day }. Returns the reminder
+// to show now, or null; `mark` is what to keep once it is shown.
+export function reminderDue(user, now, seen = {}) {
+  if (!chargesOn(user)) return null;
+  const { end, free } = accessEnd(user, now);
+  const day = dayOf(now);
+  if (!end) return seen.day === day && seen.end == null ? null : { kind: 'ended', left: 0, free: false, end: null, mark: { end: null, two: false, day } };
+  const left = daysLeft(end, now);
+  if (left > 14) return null;
+  const same = seen.end === end;
+  if (left > 7) return same && seen.two ? null : { kind: 'two', left, free, end, mark: { end, two: true, day } };
+  return same && seen.day === day ? null : { kind: 'week', left, free, end, mark: { end, two: same && !!seen.two, day } };
+}

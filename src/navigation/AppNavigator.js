@@ -90,6 +90,7 @@ import ParentReport from '../screens/me/ParentReport';
 import Notifications from '../screens/me/Notifications';
 import Search from '../screens/me/Search';
 import Settings from '../screens/me/Settings';
+import AccessReminder from '../ui/AccessReminder';
 import AiProfile from '../screens/me/AiProfile';
 import JoinClass from '../screens/me/JoinClass';
 import Legal from '../screens/me/Legal';
@@ -193,7 +194,9 @@ export default function AppNavigator() {
         const go = (tries = 0) => {
           if (navRef.isReady() && navRef.getCurrentRoute()?.name !== 'Splash' && auth.status === 'authed') {
             try {
-              navRef.navigate('Main', { screen: to });
+              // a reminder about access opens the payment (or voucher) screen; the others a tab
+              if (['Paywall', 'Voucher'].includes(to)) navRef.navigate(to);
+              else navRef.navigate('Main', { screen: to });
             } catch {
               // that tab is not in this account's app
             }
@@ -304,6 +307,7 @@ export default function AppNavigator() {
         <Stack.Screen name="PartnerKind" component={PartnerKind} />
         <Stack.Screen name="Offline" component={Offline} options={modalOptions} />
       </Stack.Navigator>
+      <AccessReminder navRef={navRef} />
     </NavigationContainer>
   );
 }
