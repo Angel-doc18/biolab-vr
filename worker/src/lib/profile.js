@@ -176,7 +176,7 @@ ${
         : '- the subjects and topics they ask about, what they find hard and keep getting wrong, how they like explanations (short, step by step, with examples, in French or English), their goals (exams, grades).'
 }
 - anything they said about themselves that matters for helping them.
-Rules: keep what is still true in the earlier notes and drop what is not; never guess; never record health, religion, politics, family conflicts, money troubles, phone numbers, addresses, passwords or anything said in confidence; no em dashes. Reply with the notes only, one sentence per line, no heading.`;
+Rules: write only what their messages clearly show (if something is not shown, such as a language or a way of learning they never mentioned, leave it out); keep what is still true in the earlier notes and drop what is not; never record health, religion, politics, family conflicts, money troubles, phone numbers, addresses, passwords or anything said in confidence; no em dashes. Reply with the notes only, one sentence per line, no heading.`;
 
 // Rewrites the notes when enough has been said since the last time: six new
 // messages, or any new one a day later. Called without waiting for it.
