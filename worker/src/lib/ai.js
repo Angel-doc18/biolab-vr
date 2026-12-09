@@ -79,13 +79,15 @@ const client = (env) => {
   return new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 90_000 });
 };
 
-export async function tutorReply(env, history, question, { lang, context, lesson, level, subject } = {}) {
+export async function tutorReply(env, history, question, { lang, context, lesson, level, subject, voice, about } = {}) {
   const notes = [
+    voice,
     `Subject: ${subjectTitle(subject)}.`,
     classGuide(level) || (level ? `The student is in ${level}.` : null),
     lang === 'fr' ? 'The student has chosen French: answer in French unless they write in English.' : null,
     context ? `Topic open on the student's screen: ${context}.` : null,
     lessonNote(lesson),
+    about,
   ].filter(Boolean);
   const system = `${TUTOR_SYSTEM}\n\n${notes.join('\n')}`;
   const provider = aiProvider(env);

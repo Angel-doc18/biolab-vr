@@ -1,4 +1,5 @@
 import { HttpError, limit, now, ok, readJson } from '../lib/http.js';
+import { aboutPerson, noteQuestion, refreshNotes, voiceFor } from '../lib/profile.js';
 import { isPro, requireAccess, requireUser } from '../lib/auth.js';
 import { int, oneOf, str } from '../lib/validate.js';
 import { sha256, uuid } from '../lib/crypto.js';
@@ -73,8 +74,13 @@ export async function ask(request, env) {
   while (history.length && history[0].role !== 'user') history.shift();
   const context = str(b.context, 'Context', { max: 300, optional: true });
   const subject = subjectOr(b.subject);
-  const text = await tutorReply(env, history, question, { lang: user.lang, context, lesson: lessonOf(b.lesson), level: user.class_name, subject });
+  // a parent's questions are about their child's class
+  let level = user.class_name;
+  if (user.role === 'parent' && !level) level = (await env.DB.prepare('SELECT u.class_name FROM parent_links l JOIN users u ON u.id = l.student_id WHERE l.parent_id = ? AND u.deleted_at IS NULL ORDER BY l.created_at LIMIT 1').bind(user.id).first())?.class_name;
+  const text = await tutorReply(env, history, question, { lang: user.lang, context, lesson: lessonOf(b.lesson), level, subject, voice: voiceFor(user.role), about: await aboutPerson(env, user) });
   await consume(env, user.id, 'asks');
+  // kept for the AI's notes about the person (written later, in the background)
+  noteQuestion(env, user.id, question).then(() => refreshNotes(env, user));
   return ok({ text, asksLeft: Math.max(0, AI_LIMITS[tier].asks - used.asks - 1) });
 }
 

@@ -236,7 +236,15 @@ export default function Me({ navigation }) {
           <V c="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
           {['student', 'parent', 'teacher'].includes(user?.role) && <MenuRow first title={STORE_BUILD ? L('Access and vouchers', 'Accès et codes') : L('Platform charges', 'Frais de plateforme')} sub={until ? `${STORE_BUILD ? L('Full access until', 'Accès complet jusqu’au') : L('Paid until', 'Payé jusqu’au')} ${until}` : user?.role === 'parent' ? L('For you and your children', 'Pour vous et vos enfants') : null} onPress={() => navigation.navigate('Paywall')} />}
           {student && <MenuRow title={L('Downloads and storage', 'Téléchargements et stockage')} sub={L('3D models and data kept on this phone', '3D et données gardées sur ce téléphone')} onPress={() => navigation.navigate('Offline')} />}
-          <MenuRow title={L('Language', 'Langue')} sub={prefs.lang === 'fr' ? 'Français' : 'English'} onPress={() => navigation.navigate('Language', { fromSettings: true })} />
+          <MenuRow title={L('Language of the app', 'Langue de l’application')} sub={`${prefs.lang === 'fr' ? 'Français' : 'English'}. ${L('Translates the text only', 'Traduit seulement le texte')}`} onPress={() => navigation.navigate('Language', { fromSettings: true })} />
+          {['student', 'parent', 'teacher'].includes(user?.role) && (
+            <MenuRow
+              title={L('School system', 'Sous-système')}
+              sub={isFrancophone(user) ? L('Francophone school (6e to Terminale)', 'École francophone (6e à Terminale)') : L('Anglophone school (Form 1 to Upper Sixth)', 'École anglophone (Form 1 à Upper Sixth)')}
+              onPress={() => navigation.navigate('SchoolSystem', { flow: student ? 'class' : 'system' })}
+            />
+          )}
+          <MenuRow title={L('What the AI knows about you', 'Ce que l’IA sait de vous')} sub={L('Read it, or clear its notes', 'Lisez-le, ou effacez ses notes')} onPress={() => navigation.navigate('AiProfile')} />
           {voiceChoice && prefs.lang !== 'fr' && <MenuRow title={L('Tutor voice', 'Voix du tuteur')} sub={`${(VOICES.en.find((v) => v.id === prefs.voice) || VOICES.en[0])[prefs.lang === 'fr' ? 'fr' : 'en']}. ${L('Tap to hear the other voice', 'Touchez pour entendre l’autre voix')}`} onPress={changeVoice} />}
           <MenuRow title={L('Account and settings', 'Compte et réglages')} sub={L('Profile, reminders, password, deleting your account', 'Profil, rappels, mot de passe, suppression du compte')} onPress={() => navigation.navigate('Settings')} />
           <MenuRow title={L('Help, terms and privacy', 'Aide, conditions et confidentialité')} onPress={() => navigation.navigate('Legal', { doc: 'help' })} />

@@ -1,4 +1,5 @@
 import { HttpError, now, ok, readJson } from '../lib/http.js';
+import { accountFacts, profileOf } from '../lib/profile.js';
 import { MAIL, emailLater } from '../lib/mailer.js';
 import { publicUser, requireUser, isPro } from '../lib/auth.js';
 import { bool, email, int, oneOf, phone, str } from '../lib/validate.js';
@@ -32,6 +33,8 @@ export async function patchMe(request, env) {
     fields.email = em;
   }
   if ('lang' in b) fields.lang = oneOf(b.lang, 'Language', ['en', 'fr']);
+  // the school system is its own choice: the language only translates the app
+  if ('schoolSystem' in b) fields.school_system = oneOf(b.schoolSystem, 'School system', ['anglophone', 'francophone']);
   if ('level' in b) fields.level = oneOf(b.level, 'Level', ['O', 'A']);
   if ('examYear' in b) fields.exam_year = int(b.examYear, 'Exam year', { min: 2024, max: 2040 });
   if ('className' in b) fields.class_name = str(b.className, 'Class', { max: 40 });
@@ -103,6 +106,7 @@ export async function deleteMe(request, env) {
     env.DB.prepare('DELETE FROM notifications WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM class_members WHERE student_id = ?').bind(id),
     env.DB.prepare('DELETE FROM parent_links WHERE student_id = ? OR parent_id = ?').bind(id, id),
+    env.DB.prepare('DELETE FROM ai_profiles WHERE user_id = ?').bind(id),
   ]);
   return ok({ deleted: true });
 }
@@ -218,6 +222,21 @@ export async function buildReport(env, studentId) {
     lastActive: p?.last_active ?? null,
     generatedAt: now(),
   };
+}
+
+// What the AI knows about the person: the facts it reads from their account
+// and the notes it wrote from their chats. They can clear the notes.
+export async function getAiProfile(request, env) {
+  const user = await requireUser(request, env);
+  const [facts, prof] = await Promise.all([accountFacts(env, user), profileOf(env, user.id)]);
+  return ok({ facts, notes: prof.notes || '', updatedAt: prof.updated_at || null });
+}
+
+export async function clearAiProfile(request, env) {
+  const user = await requireUser(request, env);
+  // the notes and the questions they came from; the counter stays, so only new messages make new notes
+  await env.DB.prepare("UPDATE ai_profiles SET notes = '', recent = '[]', updated_at = ? WHERE user_id = ?").bind(now(), user.id).run();
+  return ok({ cleared: true });
 }
 
 export async function myReport(request, env) {

@@ -2,6 +2,7 @@
 // photos and documents, questions found and solved one by one, notes explained,
 // revision quizzes and their marking. Everything belongs to the signed-in user.
 import { HttpError, created, limit, now, ok, readJson } from '../lib/http.js';
+import { aboutPerson, refreshNotes } from '../lib/profile.js';
 import { isPro, requireAccess, requireUser } from '../lib/auth.js';
 import { int, oneOf, str } from '../lib/validate.js';
 import { uuid } from '../lib/crypto.js';
@@ -17,7 +18,7 @@ export const STUDY_LIMIT = { pro: 150, free: 10 };
 const MAX_FILES = 40;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-const modeOf = (user) => (user.role === 'teacher' ? 'teacher' : user.role === 'parent' ? 'parent' : 'student');
+const modeOf = (user) => (['teacher', 'parent', 'partner'].includes(user.role) ? user.role : 'student');
 const parse = (row) => ({ id: row.id, role: row.role, kind: row.kind, body: JSON.parse(row.body), createdAt: row.created_at });
 
 async function chatOf(env, user, id) {
@@ -183,6 +184,15 @@ export async function ask(request, env, id) {
   if (action === 'lesson_plan' && user.role !== 'teacher') throw new HttpError(403, 'Lesson plans are for teachers.', 'forbidden');
   await limit(env.AI_LIMITER, `ai:${user.id}`, 'You are going too quickly. Wait a moment.');
   const opts = settingsOf(user, chat);
+  // a parent's questions are about their child's class
+  if (user.role === 'parent' && !opts.className) {
+    const kid = await env.DB.prepare('SELECT u.class_name FROM parent_links l JOIN users u ON u.id = l.student_id WHERE l.parent_id = ? AND u.deleted_at IS NULL ORDER BY l.created_at LIMIT 1').bind(user.id).first();
+    if (kid?.class_name) opts.className = kid.class_name;
+  }
+  // what the AI knows about the person (their account and earlier chats); the
+  // notes are brought up to date afterwards, without holding up the answer
+  const about = aboutPerson(env, user);
+  const later = () => refreshNotes(env, user);
   let fileIds = Array.isArray(b.fileIds) ? b.fileIds.filter((x) => typeof x === 'string').slice(0, 20) : [];
   const text = b.text ? str(b.text, 'Message', { max: 8000 }) : '';
   // What the person asked, shown in the chat (find, notes and quiz)
@@ -265,9 +275,9 @@ export async function ask(request, env, id) {
       out.push(await addMessage(env, chat.id, 'assistant', 'solution', { question: text, ...sol }));
     } else {
       const message = during
-        ? `${opts.mode === 'teacher' ? 'The teacher' : 'The student'} stopped your explanation to ask something. Where you were:\n"""\n${during}\n"""\nAnswer what was asked, clearly and briefly${b.spoken ? ' (your answer is read aloud)' : ''}: a few sentences, more only when the question truly needs it. Build on what you already explained and on the questions asked before. Do not explain the parts still to come and do not say that you will continue: the explanation goes on from where it stopped right after your answer.\n\nQuestion: ${text}`
+        ? `${{ teacher: 'The teacher', parent: 'The parent', partner: 'The partner' }[opts.mode] || 'The student'} stopped your explanation to ask something. Where you were:\n"""\n${during}\n"""\nAnswer what was asked, clearly and briefly${b.spoken ? ' (your answer is read aloud)' : ''}: a few sentences, more only when the question truly needs it. Build on what you already explained and on the questions asked before. Do not explain the parts still to come and do not say that you will continue: the explanation goes on from where it stopped right after your answer.\n\nQuestion: ${text}`
         : text || 'Explain what is in the file I just shared.';
-      const reply = await chatReply(env, { history, message, material: all.text, images: fileIds.length ? files.images.slice(0, 4) : [], spoken: !!b.spoken, ...opts });
+      const reply = await chatReply(env, { history, message, material: all.text, images: fileIds.length ? files.images.slice(0, 4) : [], spoken: !!b.spoken, ...opts, about: await about });
       await said(text || '…', files);
       out.push(await addMessage(env, chat.id, 'assistant', 'text', { text: reply, ...(stepOf ? { stepOf } : {}) }));
     }
@@ -380,6 +390,7 @@ export async function ask(request, env, id) {
     await said(text || note || '…', files);
     out.push(await addMessage(env, chat.id, 'assistant', 'marked_all', { quizId: quiz.quizId, got, total, score: total ? Math.round((got / total) * 100) : 0, marks }));
   }
+  later();
   // a question answered in the middle of an explanation: the app goes back to it
   return ok({ messages: out, ...(during && action === 'chat' ? { resumable: true } : {}) });
 }

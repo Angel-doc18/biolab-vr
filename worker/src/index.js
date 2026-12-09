@@ -85,6 +85,8 @@ const routes = [
   ['GET', '/v1/me/progress', me.getProgress],
   ['PUT', '/v1/me/progress', me.putProgress],
   ['GET', '/v1/me/report', me.myReport],
+  ['GET', '/v1/me/ai-profile', me.getAiProfile],
+  ['DELETE', '/v1/me/ai-profile', me.clearAiProfile],
   ['GET', '/v1/me/classes', school.myClasses],
   ['GET', '/v1/me/assignments', school.myAssignments],
   ['GET', '/v1/notifications', me.listNotifications],

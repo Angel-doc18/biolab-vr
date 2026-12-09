@@ -86,7 +86,7 @@ export default function Settings({ navigation }) {
               </V>
             </V>
             {user?.role === 'student' && (
-              <P c="flex-row items-center justify-between" onPress={() => navigation.navigate('SchoolKind', { flow: 'class' })}>
+              <P c="flex-row items-center justify-between" onPress={() => navigation.navigate('SchoolSystem', { flow: 'class' })}>
                 <V>
                   <T c="font-label-lg text-label-lg text-on-surface">{L('Exam and class', 'Examen et classe')}</T>
                   <T c="font-body-sm text-body-sm text-on-surface-variant">
