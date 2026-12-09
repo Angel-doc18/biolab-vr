@@ -97,7 +97,7 @@ const clips = {
   paper2: {
     account: 'student',
     max: 120,
-    setup: [EXAMS, BIO, any('Past and practice papers'), { op: 'tap', target: { text: 'Practice papers', exact: true } }, { op: 'tap', target: { label: 'Klass8 Practice Paper 2, Set 1' } }, { op: 'tap', target: { label: 'Question 1' } }],
+    setup: [EXAMS, BIO, any('Past and practice papers'), { op: 'tap', target: { text: 'Practice papers', exact: true } }, BIO, { op: 'tap', target: { text: 'Biology Paper 2, Set 1', exact: true } }, { op: 'tap', target: { label: 'Question 1' } }],
     ops: [
       w(1500),
       { op: 'tap', target: { text: 'Answer', exact: true } },
