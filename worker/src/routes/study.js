@@ -192,6 +192,9 @@ export async function ask(request, env, id) {
   // attempt leaves nothing half done in the chat.
   // A question about one step of a solution: kept with that step.
   const stepOf = b.stepOf && typeof b.stepOf === 'object' ? { id: str(b.stepOf.id, 'Solution', { max: 64 }), step: int(b.stepOf.step, 'Step', { min: 0, max: 20 }) } : null;
+  // Sent in the middle of an explanation (a typed or spoken question): where
+  // the explanation was, what was already said and what was still to come.
+  const during = b.context ? str(b.context, 'Context', { max: 3000 }) : '';
   const said = async (t, files) => t && out.push(await addMessage(env, chat.id, 'user', 'text', { text: t, files: fileIds.length ? files.list : [], ...(stepOf ? { stepOf } : {}) }));
 
   // The first message names the chat.
@@ -231,7 +234,7 @@ export async function ask(request, env, id) {
           ? { intent: 'solve_text' }
           : null
       : null;
-    plan = quick || (await decide(env, { text, files, role: user.role, quizOpen, lastAnswer: lastBody?.text || lastBody?.title || lastBody?.question, spoken: !!b.spoken })) || {
+    plan = quick || (await decide(env, { text, files, role: user.role, quizOpen, during, lastAnswer: lastBody?.text || lastBody?.title || lastBody?.question, spoken: !!b.spoken })) || {
       intent: files ? (/note|explain|summar/i.test(text) ? 'notes' : 'solve') : looksLikeQuestion(text) ? 'solve_text' : 'chat',
     };
     // an exercise to work out (solve, calculate, find... with numbers) goes on the board
@@ -254,8 +257,6 @@ export async function ask(request, env, id) {
       .filter((m) => m.content);
     while (history.length && history[0].role !== 'user') history.shift();
     const all = await filesOf(env, chat.id, null);
-    // Asked in the middle of a spoken explanation: what was being explained.
-    const during = b.context ? str(b.context, 'Context', { max: 3000 }) : '';
     if (!during && !stepOf && !plan && looksLikeQuestion(text)) {
       // A real question (a problem, a definition, an explanation to give):
       // solved and explained step by step, not just answered in a line.
@@ -264,7 +265,7 @@ export async function ask(request, env, id) {
       out.push(await addMessage(env, chat.id, 'assistant', 'solution', { question: text, ...sol }));
     } else {
       const message = during
-        ? `${opts.mode === 'teacher' ? 'The teacher' : 'The student'} interrupted your spoken explanation to ask a question. You were explaining this:\n"""\n${during}\n"""\nAnswer the question briefly and clearly (it will be read aloud), then stop: the explanation continues after your answer.\n\nQuestion: ${text}`
+        ? `${opts.mode === 'teacher' ? 'The teacher' : 'The student'} stopped your explanation to ask something. Where you were:\n"""\n${during}\n"""\nAnswer what was asked, clearly and briefly${b.spoken ? ' (your answer is read aloud)' : ''}: a few sentences, more only when the question truly needs it. Build on what you already explained and on the questions asked before. Do not explain the parts still to come and do not say that you will continue: the explanation goes on from where it stopped right after your answer.\n\nQuestion: ${text}`
         : text || 'Explain what is in the file I just shared.';
       const reply = await chatReply(env, { history, message, material: all.text, images: fileIds.length ? files.images.slice(0, 4) : [], spoken: !!b.spoken, ...opts });
       await said(text || '…', files);
@@ -379,7 +380,8 @@ export async function ask(request, env, id) {
     await said(text || note || '…', files);
     out.push(await addMessage(env, chat.id, 'assistant', 'marked_all', { quizId: quiz.quizId, got, total, score: total ? Math.round((got / total) * 100) : 0, marks }));
   }
-  return ok({ messages: out });
+  // a question answered in the middle of an explanation: the app goes back to it
+  return ok({ messages: out, ...(during && action === 'chat' ? { resumable: true } : {}) });
 }
 
 // POST /v1/study/transcribe { base64, mime }: what the person said, as text

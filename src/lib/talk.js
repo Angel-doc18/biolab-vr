@@ -1,16 +1,22 @@
 // The study space's voice: one explanation at a time, spoken part by part
-// (a solution's steps on the board), which can be paused, replayed from a step
-// or interrupted with a question. The AI answers, then says so and goes back
-// to the step it was on, like a teacher who takes a question in the middle of
-// the board work. With the sound off (or when no voice can play), the parts
-// still follow one another at reading speed, so the board is written all the
-// same.
+// (a solution's steps on the board, the paragraphs of an answer), which can be
+// paused, replayed from a step or interrupted with a question.
+//
+// The tutor remembers where it stopped: the part (a step) and the sentence in
+// it. When the student cuts in (on a call, or by typing a question), the place
+// is kept (see explainMemory: on the phone, so it survives leaving the chat or
+// a second question). The AI answers, says so ("Good. Now, back to step 3."),
+// repeats the sentence it was cut on and carries on from there, like a teacher
+// who takes a question in the middle of the board work. With the sound off (or
+// when no voice can play), the parts still follow one another at reading
+// speed, so the board is written all the same.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { speak, stop as stopVoice, voiceSession } from './voice';
+import { piecesOf, speak, stop as stopVoice, voiceSession } from './voice';
+import { backTo, contextFor, forget, memoryReady, noteQuestion, placeOf, remember } from './explainMemory';
 
 const listeners = new Set();
-let current = null; // { id, parts, index, lang, playing }
-let paused = null; // the explanation that was interrupted
+let current = null; // { id, parts, labels, title, index, piece, quick, lang, playing }
+let paused = null; // the explanation that was interrupted, to go back to
 let turn = 0;
 let timer = null;
 let sound = true;
@@ -24,10 +30,21 @@ AsyncStorage.getItem(SOUND_KEY)
   })
   .catch(() => {});
 
+const keyOf = (id) => `talk:${id}`;
+
 // About how long it takes to read a part (when it is not spoken).
 export const readTime = (t) => Math.min(9000, Math.max(2500, String(t || '').length * 55));
 
-const snapshot = () => ({ id: current?.id || null, index: current?.index ?? -1, playing: !!current?.playing, pausedId: paused?.id || null, pausedIndex: paused?.index ?? -1, sound });
+const snapshot = () => ({
+  id: current?.id || null,
+  index: current?.index ?? -1,
+  playing: !!current?.playing,
+  pausedId: paused?.id || null,
+  pausedIndex: paused?.index ?? -1,
+  pausedLabel: paused ? labelOf(paused) : null,
+  pausedTitle: paused?.title || null,
+  sound,
+});
 function emit() {
   listeners.forEach((fn) => fn(snapshot()));
 }
@@ -46,24 +63,41 @@ export function setSound(on) {
   emit();
 }
 
-function play(ex, from) {
+// What a place is called when going back to it ("step 3"), or nothing when
+// the explanation has a single part.
+function labelOf(p) {
+  if (p.labels?.[p.index]) return p.labels[p.index];
+  return null;
+}
+
+// The explanation's place, kept on the phone.
+function keep(p) {
+  paused = { id: p.id, parts: p.parts, labels: p.labels, title: p.title, kind: p.kind, index: p.index, piece: p.piece || 0, quick: !!p.quick, lang: p.lang, voice: p.voice };
+  remember(keyOf(p.id), paused);
+}
+
+// from: the part to start at; piece: the sentence in it; quick: how the first
+// part is cut into sentences (as it was when the place was kept).
+function play(ex, from, piece = 0, quickFirst = true) {
   turn += 1;
   clearTimeout(timer);
   const mine = turn;
   const session = voiceSession();
-  current = { ...ex, index: from, playing: true };
+  current = { ...ex, index: from, piece, playing: true };
   emit();
-  const go = (i) => {
+  const go = (i, at = 0) => {
     if (mine !== turn) return;
     clearTimeout(timer);
     if (i >= ex.parts.length) {
       current = null;
+      forget(keyOf(ex.id)); // explained to the end: nothing to go back to
       emit();
       ex.onEnd?.();
       return;
     }
     if (!ex.parts[i]) return go(i + 1); // nothing to say for this part
-    current = { ...current, index: i };
+    const quick = i === from ? quickFirst : false;
+    current = { ...current, index: i, piece: at, quick };
     emit();
     const text = ex.parts[i];
     if (!(ex.voice ?? sound)) {
@@ -84,72 +118,146 @@ function play(ex, from) {
     speak(text, {
       lang: ex.lang,
       session,
-      quick: i === from,
+      quick,
+      fromPiece: at,
+      // the sentence being said, so a cut lands on it (no new render for it)
+      onPiece: (k) => {
+        if (mine === turn && current) current.piece = k;
+      },
       next: ex.parts[i + 1],
       onDone: () => move(350),
       onError: () => move(Math.max(0, readTime(text) - (Date.now() - started))),
     });
   };
-  go(from);
+  go(from, piece);
 }
 
-// parts: what to say, in order (e.g. the question, then each step, then the
-// answer); from: the part to start at (a step tapped on the board); voice:
-// true to speak whatever the Sound setting (on a call).
-export function explain(id, parts, { lang = 'en', onEnd, from = 0, voice } = {}) {
-  paused = null;
-  play({ id, parts, lang, onEnd, voice }, Math.max(0, Math.min(from, parts.length - 1)));
+// parts: what to say, in order (e.g. each step, then the answer); from: the
+// part to start at (a step tapped on the board); voice: true to speak whatever
+// the Sound setting (on a call); title, labels ("step 1", ...) and kind name
+// the explanation and its parts when going back to them.
+export function explain(id, parts, { lang = 'en', onEnd, from = 0, voice, title, labels, kind } = {}) {
+  if (paused?.id === id) paused = null;
+  forget(keyOf(id)); // started again: an older place in it is replaced
+  play({ id, parts, lang, onEnd, voice, title, labels, kind }, Math.max(0, Math.min(from, parts.length - 1)));
 }
 
-export function stopTalking() {
+// Stops the voice. The place of an explanation that was interrupted is still
+// kept on the phone (to go back to later), unless forgetting is asked.
+export function stopTalking({ forgetPlace = false } = {}) {
   turn += 1;
   clearTimeout(timer);
   stopVoice();
   current = null;
+  if (forgetPlace && paused) forget(keyOf(paused.id));
   paused = null;
   emit();
 }
 
-// The person starts speaking: stop at once, remembering where we were.
+// The person cuts in (starts speaking, or sends a question): stop at once,
+// remembering where we were. Returns the place, or the one already kept.
 export function interrupt() {
-  if (current?.playing && current.parts) paused = { ...current, playing: false };
+  if (current?.playing && current.parts && current.id !== 'reply') keep(current);
   turn += 1;
   clearTimeout(timer);
   stopVoice();
   current = null;
   emit();
+  return paused;
 }
 
 export const isTalking = () => !!current?.playing;
 
-// The AI's answer to a question asked in the middle, read aloud; then back to
-// the interrupted explanation, from the step it was on (or onEnd if none).
-export function reply(text, { lang = 'en', onEnd, voice } = {}) {
+// Where the interrupted explanation stopped, or null.
+export const pausedNow = () => (paused ? { ...paused, label: labelOf(paused) } : null);
+
+// The sentence the explanation stopped on.
+export function sentenceOf(p) {
+  const text = p?.parts?.[p.index];
+  if (!text) return '';
+  const pieces = piecesOf(text, { lang: p.lang, quick: p.quick });
+  return pieces[Math.min(p.piece || 0, pieces.length - 1)] || '';
+}
+
+// What the AI is told about the explanation a question was asked in.
+export function contextOfPaused(p = paused) {
+  if (!p) return undefined;
+  const asked = placeOf(keyOf(p.id))?.asked || [];
+  return contextFor({ title: p.title, parts: p.parts, part: p.index, sentence: sentenceOf(p), labels: p.labels, asked, lang: p.lang });
+}
+
+// Back to the interrupted explanation, from the sentence it stopped on,
+// saying so first.
+export function resume({ voice, onEnd, say = true } = {}) {
+  const back = paused;
+  if (!back) return false;
   turn += 1;
   clearTimeout(timer);
+  stopVoice();
   const mine = turn;
-  const back = paused;
+  const ex = { ...back, voice: voice ?? back.voice, onEnd };
+  const go = () => mine === turn && play(ex, back.index, back.piece || 0, back.quick);
   paused = null;
+  current = { ...back, playing: true }; // cut into while saying so: the same place is kept
+  emit();
+  if (say && (ex.voice ?? sound)) speak(backTo(labelOf(back), back.lang), { lang: back.lang, onDone: go, onError: go });
+  else go();
+  return true;
+}
+
+// Not going back: the place is dropped.
+export function dismissPaused() {
+  if (paused) forget(keyOf(paused.id));
+  paused = null;
+  emit();
+}
+
+// The AI's answer to a question asked in the middle, read aloud; then back to
+// the interrupted explanation, from the sentence it was on (or onEnd if there
+// is none). question: what was asked, remembered with the explanation so a
+// later answer can build on it. back: false to stay on the answer (the place
+// is kept, to go back to with a tap).
+export function reply(text, { lang = 'en', onEnd, voice, question, back = true } = {}) {
+  turn += 1;
+  clearTimeout(timer);
+  stopVoice();
+  const mine = turn;
+  if (paused && question) noteQuestion(keyOf(paused.id), question, text);
   current = { id: 'reply', playing: true, index: -1 };
   emit();
-  const resume = () => {
+  const after = () => {
     if (mine !== turn) return;
     current = null;
     emit();
-    if (back) {
-      speak(lang === 'fr' ? 'Bien, revenons là où nous en étions.' : 'Good. Now, back to where we were.', {
-        lang,
-        onDone: () => mine === turn && play(back, back.index),
-        onError: () => mine === turn && play(back, back.index),
-      });
-    } else onEnd?.(); // nothing to go back to
+    if (back && paused) resume({ voice, onEnd });
+    else onEnd?.(); // nothing to go back to (or the person goes back by tapping)
   };
   if (!(voice ?? sound)) {
-    timer = setTimeout(resume, readTime(text));
+    timer = setTimeout(after, back ? readTime(text) : 0);
     return;
   }
-  speak(text, { lang, quick: true, onDone: resume, onError: resume });
+  speak(text, { lang, quick: true, onDone: after, onError: after });
 }
 
-// Where the interrupted explanation stopped: { id, index } or null.
-export const pausedNow = () => (paused ? { id: paused.id, index: paused.index } : null);
+// Opening a chat: the explanation interrupted in it last time (kept on the
+// phone), if any, to go back to. ids: the chat's messages.
+export async function restorePaused(ids) {
+  await memoryReady();
+  if (current?.playing) return null;
+  let best = null;
+  for (const id of ids) {
+    const p = placeOf(keyOf(id));
+    if (p && (!best || p.at > best.at)) best = p;
+  }
+  paused = best ? { ...best } : null;
+  emit();
+  return paused;
+}
+
+// Leaving a chat: the voice stops; an explanation being given is kept (to go
+// back to when the chat is opened again), and no longer offered here.
+export function setAside() {
+  interrupt();
+  paused = null;
+  emit();
+}

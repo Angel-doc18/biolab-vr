@@ -15,27 +15,35 @@ import { useL, useLang } from '../../i18n';
 import { del, get, patch, post } from '../../api/client';
 import { pickStudyDocuments, pickStudyPhotos } from '../../lib/studyFiles';
 import { shareStudyPdf } from '../../lib/studyPdf';
-import { explain, interrupt, isTalking, pausedNow, reply, stopTalking } from '../../lib/talk';
+import { contextOfPaused, dismissPaused, explain, interrupt, isTalking, pausedNow, reply, restorePaused, resume, setAside, soundOn, subscribe } from '../../lib/talk';
 import { unlockAudio } from '../../lib/voice';
-import { AssistantMessage, Thinking, UserMessage, solutionParts } from './messages';
+import { AssistantMessage, Thinking, UserMessage, solutionParts, talkOf } from './messages';
 import { CallBar, useCall } from './call';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Asking for a PDF in words. "Make it a PDF", "download the chat as pdf",
+// "en PDF svp": only the PDF is wanted (no AI needed). "Notes on osmosis as
+// a PDF": the task is done, then its answer comes as a PDF.
+const PDF_WORDS = /\b(pdf|please|pls|can|could|would|you|make|give|send|download|export|generate|create|turn|put|convert|save|share|get|me|it|this|that|these|those|the|a|an|as|in|into|to|of|for|my|answer|answers|solution|solutions|notes?|chat|discussion|conversation|whole|all|everything|explanation|above|last|one|file|document|version|now|fais|faire|moi|donne|donner|envoie|envoyer|t[ée]l[ée]charge[rz]?|en|un|une|le|la|les|de|du|des|cette|ce|cet|ces|r[ée]ponses?|tout|toute|fichier|te|pla[iî]t|stp|svp|peux|tu|vous|pouvez)\b/gi;
+const asksPdf = (t) => /\bpdf\b/i.test(t);
+const onlyPdf = (t) => asksPdf(t) && t.length < 160 && !t.replace(PDF_WORDS, ' ').replace(/[^\p{L}\p{N}]+/gu, '');
+const wholeChat = (t) => /\b(whole|all|everything|chat|discussion|conversation|tout|toute)\b/i.test(t);
+const WORK = ['solution', 'notes', 'quiz', 'lessonNotes', 'lessonPlan', 'summary', 'marked_all'];
+const isWork = (m) => m.role === 'assistant' && (WORK.includes(m.kind) || (m.kind === 'text' && String(m.body?.text || '').length > 160));
 const FILE_ICON = { image: 'image', pdf: 'picture_as_pdf', docx: 'description', text: 'description' };
 const when = (t, L) => {
   const d = new Date(t);
   return new Date().toDateString() === d.toDateString() ? d.toTimeString().slice(0, 5) : d.toLocaleDateString(L('en-GB', 'fr-FR'), { day: 'numeric', month: 'short' });
 };
 
-// What was being explained when the person cut in, for the AI's answer.
-const contextOf = (m, part) => {
-  if (!m) return undefined;
-  if (m.kind !== 'solution') return String(m.body?.text || m.body?.title || '').slice(0, 2000);
-  const sol = m.body;
-  const k = part;
-  const st = k >= 0 ? sol.steps[k] : null;
-  return `Question: ${sol.question}\n${st ? `Step ${k + 1} on the board: ${st.board}${st.why ? `\nReason given: ${st.why}` : ''}` : 'The beginning of the solution (what the question asks).'}`;
-};
+// The explanation interrupted by a question, waiting to be gone back to:
+// { label: "step 3", title } or null while something is being said.
+function usePaused() {
+  const [st, setSt] = useState({ playing: false, pausedId: null });
+  useEffect(() => subscribe(setSt), []);
+  return !st.playing && st.pausedId && st.id !== 'reply' ? { id: st.pausedId, label: st.pausedLabel, title: st.pausedTitle } : null;
+}
 
 export default function StudyChat({ navigation, route }) {
   const { user } = useApp();
@@ -77,13 +85,14 @@ export default function StudyChat({ navigation, route }) {
     messagesRef.current = messages;
   }, [messages]);
 
+  const paused = usePaused();
   const toEnd = () => setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 80);
   const follow = (id, y) => scroll.current?.scrollTo({ y: Math.max(0, listY.current + (cardY.current[id] || 0) + y - 110), animated: true });
 
   // ---------- which chat ----------
   const open = useCallback(async (id) => {
     endCallRef.current?.();
-    stopTalking();
+    setAside();
     stopAll.current = true;
     setError(null);
     setAttached([]);
@@ -97,6 +106,7 @@ export default function StudyChat({ navigation, route }) {
       const r = await get(`/v1/study/chats/${id}`);
       setChat(r.chat);
       setMessages(r.messages);
+      restorePaused(r.messages.map((m) => m.id));
       toEnd();
     } catch (e) {
       setError(e);
@@ -120,8 +130,9 @@ export default function StudyChat({ navigation, route }) {
     if (p.chatId || p.intent) navigation.setParams({ chatId: undefined, intent: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.chatId, route.params?.intent]);
-  // Leaving the chat stops the voice and the call.
-  useEffect(() => () => (endCallRef.current?.(), stopTalking()), []);
+  // Leaving the chat stops the voice and the call; an explanation being given
+  // is remembered, to go back to when the chat is opened again.
+  useEffect(() => () => (endCallRef.current?.(), setAside()), []);
 
   const ensureChat = async () => {
     if (chatRef.current?.id) return chatRef.current.id;
@@ -134,7 +145,7 @@ export default function StudyChat({ navigation, route }) {
   // ---------- talking to the AI ----------
   // One request, with its status line, and one quiet retry when every AI key
   // is briefly busy. local: the person's message, shown at once.
-  const run = async (steps, body, local, { quiet = false } = {}) => {
+  const run = async (steps, body, local, { quiet: quietFor = false } = {}) => {
     setError(null);
     setWorking(steps);
     if (local) setMessages((m) => [...m, { id: `local-${Date.now()}`, role: 'user', kind: 'text', body: local }]);
@@ -151,6 +162,7 @@ export default function StudyChat({ navigation, route }) {
         r = await post(`/v1/study/chats/${id}/ask`, body, { timeout: 175000 });
       }
       const fresh = r.messages.filter((x) => x.role === 'assistant');
+      const quiet = typeof quietFor === 'function' ? quietFor(r) : quietFor;
       const onCall = callRef.current?.active() && !quiet;
       // Each new solution starts with an empty board and is written step by
       // step while it is explained, one after another, like the Workspace.
@@ -167,7 +179,7 @@ export default function StudyChat({ navigation, route }) {
         queue.current.push(...sols);
         playNext();
       }
-      return r.messages;
+      return Object.assign(r.messages, { resumable: !!r.resumable });
     } catch (e) {
       setMessages((m) => m.filter((x) => !String(x.id).startsWith('local-')));
       setError(e);
@@ -211,15 +223,44 @@ export default function StudyChat({ navigation, route }) {
     const t = text.trim();
     if ((!t && !attached.length) || working || running) return;
     unlockAudio(); // the tap lets the voice speak when the answer comes
-    stopTalking();
+    if (!attached.length && onlyPdf(t)) {
+      // only a PDF of what is already here: made at once
+      const work = messages.filter((m) => isWork(m) && !String(m.id).startsWith('local-'));
+      setText('');
+      if (!work.length) return showToast(L('Nothing to put in a PDF yet. Ask a question first.', 'Rien à mettre en PDF pour l’instant. Posez d’abord une question.'));
+      await (wholeChat(t) ? pdfOf(messages) : pdfOne(work[work.length - 1]));
+      return;
+    }
+    // whatever was being explained stops here, and its place is kept
+    const wasTalking = isTalking();
+    const during = interrupt();
     queue.current = [];
     const files = attached;
     setAttached([]);
     setText('');
     const local = { text: t, files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, preview: previews.current[f.id] })) };
-    const r = await run(files.length ? S.files : S.text, { action: 'auto', text: t || undefined, fileIds: files.map((f) => f.id) }, local);
+    const asked = during && t && !files.length;
+    const body = { action: 'auto', text: t || undefined, fileIds: files.map((f) => f.id), ...(asked ? { context: contextOfPaused(during) } : {}) };
+    const r = await run(files.length ? S.files : S.text, body, local, { quiet: (x) => !!x.resumable });
+    if (asked && r?.resumable) {
+      // a question about the explanation: the answer is read (sound on), then
+      // the explanation goes on from where it stopped; with the sound off the
+      // answer stays on screen and "Continue" goes back
+      const ans = r.filter((x) => x.role === 'assistant' && x.kind === 'text').pop();
+      if (ans) reply(ans.body.text, { lang, question: t, onEnd: playNext, back: soundOn() || wasTalking });
+      return;
+    }
     const set = r?.find((m) => m.kind === 'questions');
-    if (set) await solveSet(set.body);
+    if (set) return solveSet(set.body);
+    // the task was asked for as a PDF: its answer comes as one
+    if (r && asksPdf(t) && r.some(isWork)) await pdfOf(r, r.find(isWork)?.body?.title || chatRef.current?.title);
+  };
+  // Back to the interrupted explanation, from the sentence it stopped on.
+  const goBack = () => {
+    unlockAudio();
+    const onCall = !!callRef.current?.active();
+    if (onCall) callRef.current.speaking();
+    resume({ onEnd: playNext, voice: onCall ? true : undefined });
   };
 
   // ---------- the call ----------
@@ -264,30 +305,31 @@ export default function StudyChat({ navigation, route }) {
     const parts = speechOf(m).map((x) => String(x || '').trim()).filter(Boolean);
     if (!parts.length) return playNext();
     if (onCall) c.speaking();
-    explain(m.id, parts, { lang, onEnd: playNext, voice: onCall ? true : undefined });
+    const named = m.kind === 'solution' ? talkOf(m, L, lang) : { title: m.body?.title || String(m.body?.text || '').slice(0, 160) };
+    explain(m.id, parts, { lang, onEnd: playNext, voice: onCall ? true : undefined, title: named.title, labels: named.labels, kind: m.kind });
   };
   // What the person said on the call.
   const onHeard = async (said) => {
     let paused = pausedNow();
-    // a reply that was cut into is dropped, as in a conversation; a solution
-    // on the board is gone back to after the question
-    if (paused && messagesRef.current.find((x) => x.id === paused.id)?.kind !== 'solution') {
-      stopTalking();
+    // a short reply that was cut into is dropped, as in a conversation; an
+    // explanation (a solution on the board, notes...) is gone back to after
+    // the question
+    if (paused && paused.kind === 'text') {
+      dismissPaused();
       paused = null;
     }
-    if (paused) {
+    const body = { action: 'auto', text: said, spoken: true, ...(paused ? { context: contextOfPaused(paused) } : {}) };
+    const r = await run(S.text, body, { text: said }, { quiet: (x) => !!(paused && x.resumable) });
+    if (!r) return callRef.current?.listen();
+    if (paused && r.resumable) {
       // a question in the middle of an explanation: answered, then back to it
-      const m = messagesRef.current.find((x) => x.id === paused.id);
-      const r = await run(S.text, { action: 'chat', text: said, context: contextOf(m, paused.index), spoken: true }, { text: said }, { quiet: true });
-      const ans = r?.filter((x) => x.role === 'assistant' && x.kind === 'text').pop();
+      const ans = r.filter((x) => x.role === 'assistant' && x.kind === 'text').pop();
       if (ans && callRef.current?.active()) {
         callRef.current.speaking();
-        reply(ans.body.text, { lang, onEnd: playNext, voice: true });
+        reply(ans.body.text, { lang, question: said, onEnd: playNext, voice: true });
       } else playNext();
       return;
     }
-    const r = await run(S.text, { action: 'auto', text: said, spoken: true }, { text: said });
-    if (!r) return callRef.current?.listen();
     const set = r.find((m) => m.kind === 'questions');
     if (set) solveSet(set.body);
   };
@@ -300,7 +342,7 @@ export default function StudyChat({ navigation, route }) {
   callRef.current = { ...call, phaseNow: () => call.phaseNow() };
   const endCall = () => {
     call.end();
-    stopTalking();
+    interrupt();
     queue.current = [];
     setLiveIds(new Set());
   };
@@ -308,7 +350,7 @@ export default function StudyChat({ navigation, route }) {
   endCallRef.current = endCall;
   const startCall = async () => {
     unlockAudio(); // the tap lets the AI's voice play during the call
-    stopTalking();
+    interrupt(); // kept: a question on the call can be about it
     setError(null);
     queue.current = [];
     await call.start();
@@ -351,7 +393,11 @@ export default function StudyChat({ navigation, route }) {
       setError(e);
     }
   };
-  const pdfOne = (m) => pdfOf([m], m.kind === 'solution' ? `${chat?.title || L('Question', 'Question')}${m.body.label ? ` ${m.body.label}` : ''}` : m.body.title || chat?.title);
+  const pdfOne = (m) => {
+    const at = messages.findIndex((x) => x.id === m.id);
+    const asked = at > 0 && messages[at - 1].role === 'user' ? [messages[at - 1]] : [];
+    return pdfOf([...(m.kind === 'text' || m.kind === 'marked_all' ? asked : []), m], m.kind === 'solution' ? `${chat?.title || L('Question', 'Question')}${m.body.label ? ` ${m.body.label}` : ''}` : m.body.title || chat?.title);
+  };
   const rename = async () => {
     try {
       const r = await patch(`/v1/study/chats/${chat.id}`, { title });
@@ -406,7 +452,7 @@ export default function StudyChat({ navigation, route }) {
     }
   };
 
-  const hasWork = messages.some((m) => ['solution', 'notes', 'quiz', 'lessonNotes', 'lessonPlan', 'summary'].includes(m.kind));
+  const hasWork = messages.some((m) => ['solution', 'notes', 'quiz', 'lessonNotes', 'lessonPlan', 'summary', 'marked_all'].includes(m.kind) || (m.kind === 'text' && String(m.body?.text || '').length > 160));
   const hasQuestions = messages.some((m) => ['solution', 'quiz'].includes(m.kind));
   const markedQuiz = (quizId) => messages.some((m) => m.kind === 'marked_all' && m.body.quizId === quizId);
   const busy = !!working || running;
@@ -441,7 +487,26 @@ export default function StudyChat({ navigation, route }) {
   );
 
   const composer = (
-    <V c="px-space-sm pt-1.5" style={{ paddingBottom: 8, backgroundColor: '#ffffff' }}>
+    <V c="px-space-sm pt-1.5 gap-1.5" style={{ paddingBottom: 8, backgroundColor: '#ffffff' }}>
+      {!!paused && !working && (
+        // the explanation a question was asked in: back to where it stopped
+        <V c="flex-row items-center gap-1 pl-3 pr-1 py-1 rounded-2xl bg-surface-container-low">
+          <Ic n="replay" s={18} c="primary-container" />
+          <P c="flex-1 py-1 px-1" onPress={goBack} accessibilityRole="button" accessibilityLabel={L('Continue the explanation from where it stopped', 'Reprendre l’explication là où elle s’est arrêtée')}>
+            <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
+              {paused.label ? `${L('Back to', 'Revenir à')} ${paused.label}` : L('Continue the explanation', 'Reprendre l’explication')}
+            </T>
+            {!!paused.title && (
+              <T c="font-body-sm text-body-sm text-on-surface-variant" numberOfLines={1}>
+                {paused.title}
+              </T>
+            )}
+          </P>
+          <P c="w-9 h-9 rounded-full items-center justify-center" onPress={dismissPaused} hitSlop={4} accessibilityRole="button" accessibilityLabel={L('Do not go back to it', 'Ne pas y revenir')}>
+            <Ic n="close" s={18} c="on-surface-variant" />
+          </P>
+        </V>
+      )}
       <V c="rounded-3xl border border-surface-container bg-surface-container-lowest px-1.5 py-1.5 gap-1.5" style={{ shadowColor: '#0f172a', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
         {!!attached.length && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 4, paddingTop: 2 }}>

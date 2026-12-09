@@ -359,7 +359,7 @@ export const voiceSession = () => ({ phone: false, heard: false });
 // the phone's voice from start to finish, so it never changes mid-sentence.
 // `next` is the text spoken after this one: its first pieces are asked for once
 // this text's pieces are in.
-async function run(pieces, lang, rate, mine, keep, session, next) {
+async function run(pieces, lang, rate, mine, keep, session, next, onPiece) {
   await audioMode();
   let phone = session?.phone || Date.now() < pauseUntil;
   if (phone && session) session.phone = true;
@@ -389,6 +389,7 @@ async function run(pieces, lang, rate, mine, keep, session, next) {
   };
   for (let i = 0; i < pieces.length; i++) {
     if (mine !== turn) return false;
+    onPiece?.(i);
     if (!phone) {
       at = i;
       more();
@@ -410,15 +411,26 @@ async function run(pieces, lang, rate, mine, keep, session, next) {
 // parts of one explanation), quick (the first text of an explanation: short
 // pieces first, so it starts sooner), next (the text that follows, asked for
 // ahead), onStart, onDone, onStopped, onError.
+// Resuming in the middle of a text: piecesOf(text, options) gives the pieces
+// (about a sentence each) it is said in; fromPiece starts at one of them and
+// onPiece(i, count) tells which piece is being said, so an explanation that is
+// cut into can carry on from the sentence it was on.
+export function piecesOf(text, options = {}) {
+  const lang = langOf(options);
+  return options.quick ? speechChunks(forSpeech(text, lang), 360, 100, true) : speechChunks(forSpeech(text, lang));
+}
 export function speak(text, options = {}) {
   stop();
   turn += 1;
   const mine = turn;
   const lang = langOf(options);
-  const pieces = options.quick ? speechChunks(forSpeech(text, lang), 360, 100, true) : speechChunks(forSpeech(text, lang));
+  const all = piecesOf(text, options);
+  const start = Math.max(0, Math.min(options.fromPiece || 0, all.length - 1));
+  const pieces = start ? all.slice(start) : all;
   pending = { mine, onStopped: options.onStopped };
   options.onStart?.();
-  run(pieces, lang, options.rate ?? 0.95, mine, options.keep !== false, options.session, options.next)
+  const onPiece = options.onPiece ? (i) => options.onPiece(start + i, all.length) : null;
+  run(pieces, lang, options.rate ?? 0.95, mine, options.keep !== false, options.session, options.next, onPiece)
     .then((finished) => {
       if (pending?.mine === mine) pending = null;
       if (finished) options.onDone?.();

@@ -8,6 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Ic, P, T, V } from '../../ui/kit';
 import FunctionGraph from '../../ui/FunctionGraph';
 import { explain, setSound, stopTalking, subscribe } from '../../lib/talk';
+import { stepLabels } from '../../lib/explainMemory';
 import { unlockAudio } from '../../lib/voice';
 
 const INK = '#1f2a37';
@@ -25,6 +26,15 @@ export const solutionParts = (sol, lang) => [
 ];
 // the part said for step i: one part per step, then the answer
 export const stepPart = (i) => i;
+
+// How an answer is explained aloud, with the names of its parts, so the tutor
+// can say where it goes back to after a question ("back to step 3").
+export function talkOf(m, L, lang) {
+  const b = m.body || {};
+  if (m.kind === 'solution') return { parts: solutionParts(b, lang), labels: stepLabels((b.steps || []).length, lang), title: b.question, kind: 'solution' };
+  const parts = plainText(m, L).split(/\n+/).filter(Boolean);
+  return { parts, title: b.title || String(b.text || '').slice(0, 160), kind: m.kind };
+}
 
 // Which message is being read now, and which part of it.
 export function useTalk(id) {
@@ -192,7 +202,7 @@ export function SolutionAnswer({ id, body, L, lang, teacher, live, onFollow }) {
       setAll(false);
       setCursor(-1);
     }
-    explain(id, parts, { lang, from });
+    explain(id, parts, { lang, from, title: body.question, labels: stepLabels(steps.length, lang), kind: 'solution' });
   };
   const controls = {
     back: () => {
@@ -734,7 +744,9 @@ export function plainText(m, L) {
   }
 }
 
-const PDF_KINDS = ['solution', 'notes', 'quiz', 'lessonNotes', 'lessonPlan', 'summary'];
+// every answer can be kept as a PDF (a short greeting has nothing to keep)
+const PDF_KINDS = ['solution', 'notes', 'quiz', 'lessonNotes', 'lessonPlan', 'summary', 'marked_all', 'marked'];
+const hasPdf = (m) => PDF_KINDS.includes(m.kind) || (m.kind === 'text' && String(m.body?.text || '').length > 160);
 
 // The small actions under an answer.
 function Actions({ m, L, lang, onPdf, onGive, onCopied }) {
@@ -743,8 +755,8 @@ function Actions({ m, L, lang, onPdf, onGive, onCopied }) {
   const listen = () => {
     unlockAudio();
     if (v.playing) return stopTalking();
-    if (m.kind === 'solution') return explain(m.id, solutionParts(m.body, lang), { lang });
-    return explain(m.id, plainText(m, L).split(/\n+/).filter(Boolean), { lang });
+    const t = talkOf(m, L, lang);
+    return explain(m.id, t.parts, { lang, title: t.title, labels: t.labels, kind: t.kind });
   };
   const Btn = ({ icon, label, onPress, on }) => (
     <P c="h-9 px-2 rounded-lg flex-row items-center gap-1" onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}>
@@ -762,7 +774,7 @@ function Actions({ m, L, lang, onPdf, onGive, onCopied }) {
         }}
       />
       {m.kind !== 'solution' && <Btn icon={v.playing ? 'stop_circle' : 'volume_up'} label={v.playing ? L('Stop', 'Arrêter') : L('Listen', 'Écouter')} onPress={listen} on={v.playing} />}
-      {PDF_KINDS.includes(m.kind) && (
+      {hasPdf(m) && (
         <P
           c="h-9 px-2 rounded-lg flex-row items-center gap-1"
           disabled={busy}

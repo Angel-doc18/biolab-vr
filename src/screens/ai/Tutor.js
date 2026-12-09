@@ -14,6 +14,8 @@ import { unitById, unitsFor, unitsShown } from '../../data/units';
 import { contextFor } from '../../lib/tutorContext';
 import { subjectName } from '../../data/subjects';
 import { NeedsInternet } from '../../ui/Offline';
+import { backTo } from '../../lib/explainMemory';
+import { shareStudyPdf } from '../../lib/studyPdf';
 
 // The topic an answer is about: the topic of this subject whose key words the
 // question and answer mention most.
@@ -111,6 +113,18 @@ export default function Tutor({ navigation, route }) {
   const [reporting, setReporting] = useState(null);
   const [toast, showToast] = useToast();
   const scroller = useRef(null);
+  // The answer being read aloud and the sentence it is on. A question sent in
+  // the middle keeps the place: the new answer is read, then the first one
+  // goes on from that sentence.
+  const reading = useRef(null); // { id, piece }
+  const [held, setHeld] = useState(null); // { id, piece }
+  const [pdfBusy, setPdfBusy] = useState(null);
+  const msgs = useRef([]);
+  msgs.current = messages;
+  // asked from a lesson while the teacher was explaining: what was being said
+  const lessonDuring = useRef(route.params?.during || '');
+  const spoken = (t) => String(t || '').replace(/\*\*|#+/g, '');
+  const language = lang === 'fr' ? 'fr-FR' : 'en-GB';
 
   useEffect(() => {
     AsyncStorage.getItem(key)
@@ -134,18 +148,82 @@ export default function Tutor({ navigation, route }) {
     }
     const mine = { id: `u${Date.now()}`, role: 'user', content: q, at: Date.now() };
     const history = messages.filter((m) => !m.error).slice(-10).map((m) => ({ role: m.role, content: m.content }));
+    // asked while an answer was being read: its place is kept
+    const cut = speaking && reading.current ? { ...reading.current } : held;
+    if (speaking) Speech.stop();
+    const from = cut && msgs.current.find((x) => x.id === cut.id);
+    const sentence = from ? Speech.piecesOf(spoken(from.content), { language })[cut.piece] || '' : '';
     setMessages((m) => [...m, mine]);
     setDraft('');
     setBusy(true);
     try {
-      const r = await post('/v1/ai/ask', { question: q, history, context, subject, lesson: ctx ? { title: ctx.title, text: ctx.text } : undefined }, { timeout: 90000 });
-      setMessages((m) => [...m, { id: `a${Date.now()}`, role: 'assistant', content: r.text, at: Date.now(), unit: matchUnit(`${q} ${r.text}`, subject, ctxUnit), q }]);
+      const during = lessonDuring.current;
+      lessonDuring.current = '';
+      const question = sentence
+        ? `${q}\n\n(I asked this while you were reading your previous answer aloud. You had reached: "${sentence.slice(0, 300)}". Answer this clearly and briefly; your previous answer goes on after.)`
+        : during
+          ? `${q}\n\n(I asked this while my teacher was explaining this lesson. The teacher had just said: "${String(during).slice(0, 300)}". Answer clearly and briefly; the lesson goes on after.)`
+          : q;
+      const r = await post('/v1/ai/ask', { question, history, context, subject, lesson: ctx ? { title: ctx.title, text: ctx.text } : undefined }, { timeout: 90000 });
+      const ans = { id: `a${Date.now()}`, role: 'assistant', content: r.text, at: Date.now(), unit: matchUnit(`${q} ${r.text}`, subject, ctxUnit), q };
+      setMessages((m) => [...m, ans]);
       setQuota((x) => (x ? { ...x, asksLeft: r.asksLeft } : x));
+      if (cut) {
+        // the answer is read, then back to where the first one stopped
+        setHeld(cut);
+        read(ans, 0, () => goBack(cut));
+      }
     } catch (e) {
       setMessages((m) => [...m, { id: `e${Date.now()}`, role: 'assistant', error: true, content: e.message, code: e.code, at: Date.now() }]);
       if (e.code === 'quota') refreshQuota();
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Reads an answer aloud from a sentence (piece), then calls then().
+  const read = (m, piece = 0, then) => {
+    Speech.stop();
+    setSpeaking(m.id);
+    reading.current = { id: m.id, piece };
+    const done = () => {
+      reading.current = null;
+      setSpeaking(null);
+      then?.();
+    };
+    Speech.speak(spoken(m.content), {
+      language,
+      rate: 0.95,
+      fromPiece: piece,
+      onPiece: (k) => reading.current?.id === m.id && (reading.current.piece = k),
+      onDone: done,
+      onError: done,
+      onStopped: () => {
+        reading.current = null;
+        setSpeaking(null);
+      },
+    });
+  };
+  // Back to the answer a question was asked in, from the sentence it was on.
+  const goBack = (h = held, sayIt = true) => {
+    const m = h && msgs.current.find((x) => x.id === h.id);
+    setHeld(null);
+    if (!m) return;
+    if (!sayIt) return read(m, h.piece);
+    setSpeaking(m.id);
+    const go = () => read(m, h.piece);
+    Speech.speak(backTo(null, lang), { language, onDone: go, onError: go });
+  };
+  // An answer (with its question) or the whole conversation, as a PDF.
+  const pdf = async (list, title, id) => {
+    setPdfBusy(id);
+    try {
+      const messages2 = list.filter((m) => !m.error).map((m) => ({ role: m.role, kind: 'text', body: { text: m.content } }));
+      await shareStudyPdf({ title: String(title || `${name} ${L('tutor', 'tuteur')}`).slice(0, 70), messages: messages2, who: user?.name, lang });
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setPdfBusy(null);
     }
   };
 
@@ -155,9 +233,8 @@ export default function Tutor({ navigation, route }) {
       setSpeaking(null);
       return;
     }
-    Speech.stop();
-    setSpeaking(m.id);
-    Speech.speak(m.content.replace(/\*\*|#+/g, ''), { language: lang === 'fr' ? 'fr-FR' : 'en-GB', rate: 0.95, onDone: () => setSpeaking(null), onStopped: () => setSpeaking(null), onError: () => setSpeaking(null) });
+    setHeld(null); // listening to another answer: nothing to go back to
+    read(m);
   };
 
   const report = async (reason) => {
@@ -188,9 +265,14 @@ export default function Tutor({ navigation, route }) {
         avatar={false}
         right={
           messages.length > 0 ? (
-            <P c="px-2 py-1" onPress={() => setMessages([])} hitSlop={8}>
-              <T c="font-label-md text-label-md text-primary-container">{L('New chat', 'Nouvelle')}</T>
-            </P>
+            <V c="flex-row items-center">
+              <P c="px-2 py-1" onPress={() => pdf(messages, `${name} ${L('tutor', 'tuteur')}`, 'all')} disabled={pdfBusy === 'all'} hitSlop={8} accessibilityRole="button" accessibilityLabel={L('Download the conversation as PDF', 'Télécharger la conversation en PDF')}>
+                {pdfBusy === 'all' ? <ActivityIndicator size="small" color={C['primary-container']} /> : <Ic n="download" s={20} c="primary-container" />}
+              </P>
+              <P c="px-2 py-1" onPress={() => (Speech.stop(), setHeld(null), setMessages([]))} hitSlop={8}>
+                <T c="font-label-md text-label-md text-primary-container">{L('New chat', 'Nouvelle')}</T>
+              </P>
+            </V>
           ) : null
         }
       />
@@ -230,6 +312,17 @@ export default function Tutor({ navigation, route }) {
                       <T c="font-label-md text-label-md text-on-surface-variant">{unitById(m.unit)?.short ? `${L('Topic', 'Thème')}: ${unitById(m.unit).short}` : ''}</T>
                     </P>
                   )}
+                  <P
+                    c="flex-row items-center gap-1"
+                    onPress={() => pdf([{ role: 'user', content: m.q || '' }, m], m.q, m.id)}
+                    disabled={pdfBusy === m.id}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={L('Download this answer as PDF', 'Télécharger cette réponse en PDF')}
+                  >
+                    {pdfBusy === m.id ? <ActivityIndicator size="small" color={C['primary-container']} /> : <Ic n="download" s={16} c="on-surface-variant" />}
+                    <T c="font-label-md text-label-md text-on-surface-variant">PDF</T>
+                  </P>
                   <P c="flex-row items-center gap-1" onPress={() => !m.reported && setReporting(m)} hitSlop={8} accessibilityLabel="Report this answer">
                     <Ic n="flag" s={16} c="on-surface-variant" />
                     <T c="font-label-md text-label-md text-on-surface-variant">{m.reported ? L('Reported', 'Signalée') : L('Report', 'Signaler')}</T>
@@ -263,6 +356,22 @@ export default function Tutor({ navigation, route }) {
 
         <V c="bg-surface-container-lowest px-margin pt-space-sm gap-1.5 border-t border-surface-container" style={{ paddingBottom: insets.bottom + 8 }}>
           <NeedsInternet what={{ en: 'ask the tutor a new question', fr: 'poser une nouvelle question au tuteur' }} />
+          {!!held && !speaking && !busy && (
+            <V c="flex-row items-center gap-1 pl-3 pr-1 py-1 rounded-2xl bg-surface-container-low">
+              <Ic n="replay" s={18} c="primary-container" />
+              <P c="flex-1 py-1 px-1" onPress={() => goBack(held, false)} accessibilityRole="button">
+                <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>
+                  {L('Continue the explanation', 'Reprendre l’explication')}
+                </T>
+                <T c="font-body-sm text-body-sm text-on-surface-variant" numberOfLines={1}>
+                  {L('From where it stopped', 'Là où elle s’est arrêtée')}
+                </T>
+              </P>
+              <P c="w-9 h-9 rounded-full items-center justify-center" onPress={() => setHeld(null)} hitSlop={4} accessibilityRole="button" accessibilityLabel={L('Do not go back to it', 'Ne pas y revenir')}>
+                <Ic n="close" s={18} c="on-surface-variant" />
+              </P>
+            </V>
+          )}
           <V c="flex-row items-end gap-space-xs">
             <Input
               c="flex-1 min-h-[44px] max-h-[120px] bg-surface-container-low px-3 py-2.5 rounded-xl text-body-md"
