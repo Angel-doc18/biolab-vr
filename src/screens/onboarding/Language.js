@@ -50,13 +50,13 @@ export default function Language({ navigation, route }) {
         <T c="font-headline-sm text-headline-sm text-on-surface-variant">Choisissez votre langue</T>
       </V>
       <V c="gap-space-sm" accessibilityRole="radiogroup">
-        <Option on={lang === 'en'} name="English" sub="Menus, lessons and tutor in English" onPress={() => setLang('en')} />
-        <Option on={lang === 'fr'} name="Français" sub="Menus, cours et tuteur en français" onPress={() => setLang('fr')} />
+        <Option on={lang === 'en'} name="English" sub="The app's text and the AI in English" onPress={() => setLang('en')} />
+        <Option on={lang === 'fr'} name="Français" sub="Le texte de l’application et l’IA en français" onPress={() => setLang('fr')} />
       </V>
       <T c="font-body-sm text-body-sm text-on-surface-variant mt-space-lg" style={{ lineHeight: 19 }}>
         {lang === 'fr'
-          ? 'Les questions d’examen restent en anglais, comme au GCE. Vous pouvez changer de langue dans les réglages.'
-          : 'Exam questions stay in English, as in the GCE. You can change the language in Settings.'}
+          ? 'La langue traduit seulement l’application. Elle ne choisit pas votre école : vous indiquez ensuite si votre école est anglophone ou francophone, et les cours et sujets suivent ce sous-système. Vous pouvez changer de langue à tout moment.'
+          : 'The language only translates the app. It does not choose your school: you say next whether your school is anglophone or francophone, and the lessons and papers follow that system. You can change the language at any time.'}
       </T>
     </Screen>
   );

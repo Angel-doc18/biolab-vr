@@ -142,6 +142,7 @@ export function publicUser(u, env) {
     schoolId: u.school_id,
     schoolName: u.school_name,
     schoolType: u.school_type || 'general',
+    schoolSystem: u.school_system || null,
     stream: u.stream || null,
     specialty: u.specialty || null,
     series: u.series || null,

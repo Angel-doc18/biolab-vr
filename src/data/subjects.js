@@ -460,7 +460,14 @@ export const CLASSES_FR = [
 export const classFrById = (id) => CLASSES_FR.find((c) => c.id === id);
 export const classFrLabel = (id) => (id === 'Tle' ? 'Terminale' : id === '1re' ? 'Première' : id === '2nde' ? 'Seconde' : id);
 // A student in a francophone class; teachers and parents who use Klass8 in French.
-export const isFrancophone = (user) => Boolean(classFrById(user?.className)) || (!!user && user.role !== 'student' && user.lang === 'fr');
+// The school system is chosen on its own (anglophone or francophone school);
+// the app's language only translates its text. A student's class belongs to
+// one system, so once they have a class it tells it (the class step saves both).
+export const schoolSystemOf = (user) => {
+  if (user?.role === 'student' && user?.className) return classFrById(user.className) ? 'francophone' : 'anglophone';
+  return user?.schoolSystem === 'francophone' || user?.schoolSystem === 'anglophone' ? user.schoolSystem : classFrById(user?.className) ? 'francophone' : 'anglophone';
+};
+export const isFrancophone = (user) => !!user && schoolSystemOf(user) === 'francophone';
 // The subjects of the francophone programme, mapped to the app's subjects for the AI.
 export const SUBJECTS_FR = [
   { id: 'biology', fr: 'SVT (Sciences de la vie et de la Terre)', en: 'Life and Earth Sciences (SVT)' },

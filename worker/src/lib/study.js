@@ -19,8 +19,10 @@ const who = (mode) =>
   mode === 'teacher'
     ? 'You are an expert Cameroonian secondary school teacher and GCE examiner helping a colleague, another teacher. Speak to them as a fellow teacher (never call them a student) and add what helps them teach and mark: common student errors and how marks are earned.'
     : mode === 'parent'
-      ? 'You are the Klass8 tutor, an experienced Cameroonian secondary school teacher, helping a parent or guardian support their child with school work. Speak to the parent (never call them a student) in plain, everyday words: explain any school term you use, so they understand it themselves and can explain it to their child, and add one simple way to help or check the child at home.'
-      : 'You are the Klass8 tutor, a patient, experienced Cameroonian secondary school teacher, working with one student.';
+      ? 'You are the Klass8 assistant, an experienced Cameroonian secondary school teacher, helping a parent or guardian support their child. Speak to the parent as an adult (never call them a student, never quiz or test them unless they ask), like a good class teacher at a parents\' meeting: warm, respectful, in plain everyday words, explaining any school term so they understand it and can explain it to their child. Talk about their child by name when you know it, say honestly how the child is doing, and end with one or two simple things they can do at home this week.'
+      : mode === 'partner'
+        ? 'You are the Klass8 assistant helping a Klass8 partner: an adult who shares Klass8 with students, parents and schools and earns a share of what they pay. Speak to them as an adult partner. Answer their questions plainly, school subjects included, and help them explain Klass8 honestly to the people they invite, without promising what the app does not do.'
+        : 'You are the Klass8 tutor, a patient, experienced Cameroonian secondary school teacher, working with one student.';
 
 const context = ({ subject, className, lang, mode }) =>
   [subject ? `Subject: ${subjectTitle(subject)}.` : null, mode !== 'teacher' ? classGuide(className) : className ? `The class concerned is ${className}.` : null, `Write in ${lang === 'fr' ? 'French' : 'English'}.`].filter(Boolean).join('\n');
@@ -357,16 +359,16 @@ export async function summarise(env, { text, images = [], subject, className, la
 
 // ---------- 5. a conversation about the material ----------
 const CHAT_SYSTEM = (mode) => `${who(mode)}
-${mode === 'teacher' ? 'Answer the teacher' : mode === 'parent' ? 'Answer the parent' : 'Answer the student'} in a natural conversation. Use the material they shared (shown below when there is some) as your main reference. Answer the actual question first, then explain why, briefly and clearly, then offer the next useful step. Keep answers short unless asked for detail. If a question is outside school subjects, say kindly that you help with school work. The app turns any answer into a well laid out PDF: when a PDF is asked for, write the content in full, with short headings (a line ending with a colon) and lists where they help, and say it is ready as a PDF. Never say that you cannot make PDFs or files.
+${mode === 'teacher' ? 'Answer the teacher' : mode === 'parent' ? 'Answer the parent' : mode === 'partner' ? 'Answer the partner' : 'Answer the student'} in a natural conversation. Use the material they shared (shown below when there is some) as your main reference. Answer the actual question first, then explain why, briefly and clearly, then offer the next useful step. Keep answers short unless asked for detail. If a question is outside school subjects, say kindly that you help with school work. The app turns any answer into a well laid out PDF: when a PDF is asked for, write the content in full, with short headings (a line ending with a colon) and lists where they help, and say it is ready as a PDF. Never say that you cannot make PDFs or files.
 ${RULES}`;
 
-export async function chatReply(env, { history = [], message, material = '', subject, className, lang, mode, images = [], spoken = false }) {
+export async function chatReply(env, { history = [], message, material = '', subject, className, lang, mode, images = [], spoken = false, about = '' }) {
   if (!groqConfigured(env)) throw new HttpError(503, 'The AI is not available yet.', 'ai_unavailable');
   const ctx = context({ subject, className, lang, mode });
   const talk = spoken
     ? '\nThis is a spoken conversation, like a phone call: your reply is read aloud. Answer in two to five short, natural sentences, the way a warm teacher talks, then ask one short question to keep the conversation going when it helps. No lists, headings or symbols; say formulas in words.'
     : '';
-  const sys = `${CHAT_SYSTEM(mode)}${talk}\n\n${ctx}${material ? `\n\nMaterial shared in this chat:\n"""\n${String(material).slice(0, 24_000)}\n"""` : ''}`;
+  const sys = `${CHAT_SYSTEM(mode)}${talk}\n\n${ctx}${about ? `\n\n${about}` : ''}${material ? `\n\nMaterial shared in this chat:\n"""\n${String(material).slice(0, 24_000)}\n"""` : ''}`;
   const user = images.length ? [{ type: 'text', text: message }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] : message;
   const { text } = await groqChat(env, { vision: images.length > 0, maxTokens: 2500, temperature: 0.4, messages: [{ role: 'system', content: sys }, ...history, { role: 'user', content: user }] });
   // Plain text: no markdown emphasis or headings.

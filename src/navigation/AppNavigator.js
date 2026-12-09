@@ -20,7 +20,7 @@ import Otp from '../screens/auth/Otp';
 import Forgot from '../screens/auth/Forgot';
 import Reset from '../screens/auth/Reset';
 import Role from '../screens/onboarding/Role';
-import { ClassPick, ExamYear, SchoolKind, Series, Subjects } from '../screens/onboarding/ClassSteps';
+import { ClassPick, ExamYear, SchoolKind, SchoolSystem, Series, Subjects } from '../screens/onboarding/ClassSteps';
 import School from '../screens/onboarding/School';
 import { Grade, Reminder, StudyTime } from '../screens/onboarding/PlanSteps';
 import SetupDone from '../screens/onboarding/SetupDone';
@@ -90,6 +90,7 @@ import ParentReport from '../screens/me/ParentReport';
 import Notifications from '../screens/me/Notifications';
 import Search from '../screens/me/Search';
 import Settings from '../screens/me/Settings';
+import AiProfile from '../screens/me/AiProfile';
 import JoinClass from '../screens/me/JoinClass';
 import Legal from '../screens/me/Legal';
 import Topics from '../screens/learn/Topics';
@@ -158,7 +159,7 @@ const PUBLIC = ['Splash', 'Welcome', 'Language', 'Register', 'Login', 'Otp', 'Fo
 // What a student whose free month has ended (and who has not paid) can still
 // open: signing in and out, setting up the account, the platform charges and
 // settings. Anything else leads to the platform charges.
-const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'FollowChild', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit'];
+const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'FollowChild', 'SchoolSystem', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'AiProfile', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit'];
 
 // Parents and teachers whose time has ended keep their own tools: a parent's
 // children, reports and payments for them, a teacher's classes. The lessons,
@@ -223,6 +224,7 @@ export default function AppNavigator() {
         <Stack.Screen name="Forgot" component={Forgot} />
         <Stack.Screen name="Reset" component={Reset} />
         <Stack.Screen name="Role" component={Role} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="SchoolSystem" component={SchoolSystem} />
         <Stack.Screen name="SchoolKind" component={SchoolKind} />
         <Stack.Screen name="ClassPick" component={ClassPick} />
         <Stack.Screen name="ExamYear" component={ExamYear} />
@@ -272,6 +274,7 @@ export default function AppNavigator() {
         <Stack.Screen name="Notifications" component={Notifications} />
         <Stack.Screen name="Search" component={Search} />
         <Stack.Screen name="Settings" component={Settings} />
+        <Stack.Screen name="AiProfile" component={AiProfile} />
         <Stack.Screen name="JoinClass" component={JoinClass} />
         <Stack.Screen name="Legal" component={Legal} />
         <Stack.Screen name="Paywall" component={Paywall} options={modalOptions} />

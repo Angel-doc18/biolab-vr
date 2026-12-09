@@ -38,6 +38,44 @@ function useSave(screen) {
   return { flow, busy, error, setError, save };
 }
 
+// Anglophone or francophone school: its own question, whatever the language
+// of the app (which only translates the text). A parent answers for their
+// child's school, a teacher for the school they teach in.
+export function SchoolSystem() {
+  const { user } = useApp();
+  const L = useL();
+  const [system, setSystem] = useState(user?.schoolSystem || (classFrById(user?.className) ? 'francophone' : null));
+  const { flow, busy, error, setError, save } = useSave('SchoolSystem');
+  const role = user?.role;
+  const submit = () => {
+    if (!system) return setError(L('Choose the school system.', 'Choisissez le sous-système.'));
+    // a student's class follows next (in the system chosen), and decides it
+    save({ schoolSystem: system });
+  };
+  return (
+    <StepScreen
+      screen="SchoolSystem"
+      flow={flow}
+      title={
+        role === 'parent'
+          ? L('Is your child’s school anglophone or francophone?', 'L’école de votre enfant est-elle anglophone ou francophone ?')
+          : role === 'teacher'
+            ? L('Do you teach in an anglophone or a francophone school?', 'Enseignez-vous dans un établissement anglophone ou francophone ?')
+            : L('Is your school anglophone or francophone?', 'Votre école est-elle anglophone ou francophone ?')
+      }
+      sub={L('This is about the school, not the language of the app: you can use Klass8 in English or French with either one, and change the language at any time in Settings.', 'Il s’agit de l’école, pas de la langue de l’application : vous pouvez utiliser Klass8 en anglais ou en français avec l’un ou l’autre, et changer de langue à tout moment dans les Paramètres.')}
+      onContinue={submit}
+      busy={busy}
+      error={error}
+    >
+      <V c="gap-space-sm" accessibilityRole="radiogroup">
+        <Choice full icon="school" on={system === 'anglophone'} label={L('Anglophone school', 'École anglophone')} sub={L('Form 1 to Upper Sixth. GCE O Level and A Level, ITC and ATC.', 'Form 1 à Upper Sixth. GCE O Level et A Level, ITC et ATC.')} onPress={() => setSystem('anglophone')} />
+        <Choice full icon="account_balance" on={system === 'francophone'} label={L('Francophone school', 'École francophone')} sub={L('6e to Terminale. BEPC, Probatoire and Baccalauréat.', '6e à Terminale. BEPC, Probatoire et Baccalauréat.')} onPress={() => setSystem('francophone')} />
+      </V>
+    </StepScreen>
+  );
+}
+
 export function SchoolKind() {
   const { user } = useApp();
   const L = useL();
@@ -106,8 +144,8 @@ export function ClassPick() {
   const { user } = useApp();
   const L = useL();
   const lang = useLang();
-  // French speakers see their own system (6e to Terminale) first; either side can switch.
-  const [fr, setFr] = useState(classFrById(user?.className) ? true : classById(user?.className) ? false : lang === 'fr');
+  // The classes of the school system chosen (not of the app's language); either side can switch.
+  const [fr, setFr] = useState(user?.schoolSystem ? user.schoolSystem === 'francophone' : !!classFrById(user?.className));
   const [cls, setCls] = useState(classById(user?.className) || classFrById(user?.className) ? user.className : null);
   const { flow, busy, error, setError, save } = useSave('ClassPick');
 
@@ -116,10 +154,11 @@ export function ClassPick() {
     const years = examYears(cls);
     if (classFrById(cls)) {
       const keep = (user?.subjects || []).filter((id) => SUBJECTS_FR.some((s) => s.id === id));
-      return save({ className: cls, level: classLevel(cls), examYear: years.includes(user?.examYear) ? user.examYear : years[0], schoolType: 'general', stream: null, specialty: null, subjects: keep.length >= 2 ? keep : ['biology', 'physics', 'chemistry', 'maths', 'french', 'english'] });
+      return save({ className: cls, schoolSystem: 'francophone', level: classLevel(cls), examYear: years.includes(user?.examYear) ? user.examYear : years[0], schoolType: 'general', stream: null, specialty: null, subjects: keep.length >= 2 ? keep : ['biology', 'physics', 'chemistry', 'maths', 'french', 'english'] });
     }
     save({
       className: cls,
+      schoolSystem: 'anglophone',
       level: classLevel(cls),
       examYear: years.includes(user?.examYear) ? user.examYear : years[0],
       // Chemistry becomes A Level Chemistry on moving into the Sixth Form, and back.
