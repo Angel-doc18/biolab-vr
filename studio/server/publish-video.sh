@@ -3,6 +3,7 @@
 # (klass8.com/videos), with its poster, captions and chapters; viewers can
 # watch, like, comment and download it.
 #   sh /opt/klass8-studio/repo/studio/server/publish-video.sh <job id> [slug] [position] [audience]
+#   NO_COPY=1 sh ... <job id>   refreshes only the title, summary and chapters
 # - a lighter web copy (720p, fast start) goes to /var/www/klass8/media/videos/<slug>.mp4,
 #   with <slug>.jpg (poster) and <slug>.vtt (captions); the master stays in the job folder
 # - the video is added to (or updated on) the page through the API's database;
@@ -37,17 +38,22 @@ AUD=${4:-$DEF_AUD}
 echo "$JOB -> $SLUG ($TOPIC, $LANG_)"
 
 mkdir -p $MEDIA $WORK
-# the web copy: 720p, about 1.5 Mbit/s, fast start, so it plays and downloads on mobile data
-docker run --rm --cpus 1 -v $d:/in:ro -v $WORK:/out klass8-studio:latest \
-  ffmpeg -hide_banner -loglevel error -y -i "/in/$(basename $v)" \
-  -vf "scale=-2:720" -c:v libx264 -preset medium -crf 26 -profile:v high -pix_fmt yuv420p -maxrate 1500k -bufsize 3000k \
-  -c:a aac -b:a 96k -movflags +faststart /out/$SLUG.mp4
-test -s $WORK/$SLUG.mp4
-SECONDS_=$(docker run --rm -v $WORK:/w:ro klass8-studio:latest ffprobe -v error -show_entries format=duration -of csv=p=0 /w/$SLUG.mp4)
-BYTES=$(stat -c %s $WORK/$SLUG.mp4)
-cp $WORK/$SLUG.mp4 $MEDIA/$SLUG.mp4.new && mv $MEDIA/$SLUG.mp4.new $MEDIA/$SLUG.mp4
-cp "$stem-youtube-thumbnail.jpg" $MEDIA/$SLUG.jpg
-docker run --rm -v $d:/in:ro -v $MEDIA:/out klass8-studio:latest ffmpeg -hide_banner -loglevel error -y -i "/in/$base.srt" /out/$SLUG.vtt
+if [ "${NO_COPY:-}" = 1 ] && [ -s $MEDIA/$SLUG.mp4 ]; then
+  # NO_COPY=1: only the title, summary and chapters on the page are refreshed
+  echo "keeping the files already on the site"
+else
+  # the web copy: 720p, about 1.5 Mbit/s, fast start, so it plays and downloads on mobile data
+  docker run --rm --cpus 1 -v $d:/in:ro -v $WORK:/out klass8-studio:latest \
+    ffmpeg -hide_banner -loglevel error -y -i "/in/$(basename $v)" \
+    -vf "scale=-2:720" -c:v libx264 -preset medium -crf 26 -profile:v high -pix_fmt yuv420p -maxrate 1500k -bufsize 3000k \
+    -c:a aac -b:a 96k -movflags +faststart /out/$SLUG.mp4
+  test -s $WORK/$SLUG.mp4
+  cp $WORK/$SLUG.mp4 $MEDIA/$SLUG.mp4.new && mv $MEDIA/$SLUG.mp4.new $MEDIA/$SLUG.mp4
+  cp "$stem-youtube-thumbnail.jpg" $MEDIA/$SLUG.jpg
+  docker run --rm -v $d:/in:ro -v $MEDIA:/out klass8-studio:latest ffmpeg -hide_banner -loglevel error -y -i "/in/$base.srt" /out/$SLUG.vtt
+fi
+SECONDS_=$(docker run --rm -v $MEDIA:/w:ro klass8-studio:latest ffprobe -v error -show_entries format=duration -of csv=p=0 /w/$SLUG.mp4)
+BYTES=$(stat -c %s $MEDIA/$SLUG.mp4)
 chmod -R a+rX /var/www/klass8/media
 
 # title and summary from the topic; chapters from the video's notes (## Scenes)
@@ -70,8 +76,12 @@ for line in open(notes, encoding='utf8'):
         t = int(m.group(1)) * 60 + int(m.group(2))
         title = 'Introduction' if m.group(3) == 'reveal' else re.sub(r'\s*\(problem:.*$', '', m.group(4))
         chapters.append([t, title])
-if chapters and chapters[0][0] > 0:
+# the opening (hook, logo) is one chapter from 0:00; no title twice in a row
+if chapters and chapters[0][1] == 'Introduction':
+    chapters[0][0] = 0
+elif chapters and chapters[0][0] > 0:
     chapters.insert(0, [0, 'Introduction'])
+chapters = [c for i, c in enumerate(chapters) if i == 0 or c[1] != chapters[i - 1][1]]
 print(json.dumps({'slug': slug, 'title': meta['title'] or slug, 'summary': meta['summary'], 'audience': aud, 'lang': lang,
                   'seconds': float(secs), 'bytes': int(size), 'chapters': chapters, 'position': int(pos)}))
 PY

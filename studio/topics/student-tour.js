@@ -33,7 +33,8 @@ const CHAT = 'Why do green plants need light to make their food? Explain it simp
 const WRITTEN_Q = 'Describe how the kidney controls the water content of the blood. (6 marks)';
 const WRITTEN_A =
   'When the body is short of water, the pituitary gland releases more ADH. ADH makes the collecting ducts of the kidney more permeable, so more water is reabsorbed into the blood and the urine is small in volume and concentrated. When there is too much water, less ADH is released and more dilute urine is made.';
-const P2_ANSWER = 'The four chambers are the right atrium, the right ventricle, the left atrium and the left ventricle.';
+const P2_ANSWER =
+  '(b) Blood from the vena cava enters the right atrium, passes the tricuspid valve into the right ventricle and goes to the lungs in the pulmonary artery. It comes back in the pulmonary vein to the left atrium, passes the bicuspid valve into the left ventricle and leaves in the aorta.\n(c) The left ventricle pumps blood all round the body, so it needs more muscle to make a higher pressure.\n(d) Red blood cells carry oxygen, white blood cells fight infection, platelets help the blood to clot and plasma carries dissolved food, hormones and carbon dioxide.';
 
 const clips = {
   signup: FILM_CLIPS.signup,
@@ -91,19 +92,21 @@ const clips = {
   exams: { account: 'student', max: 30, ops: [w(800), EXAMS, w(1500), BIO, w(2000), scroll(450), w(1800), scroll(450), w(1800), scroll(450), w(1800)] },
   paper1: { account: 'student', max: 300, setup: [EXAMS, BIO], ops: [w(800), any('Paper 1: multiple choice'), w(2500), ...paper1] },
   results: { continue: true, max: 60, ops: [w(1500), scroll(500), w(2500), scroll(500), w(2500), scroll(500), w(2500), scroll(500), w(2500), scroll(500), w(2500)] },
+  // Paper 2 opens on a new paper each time, so the structured answer is filmed
+  // on a fixed one: Practice Paper 2, Set 1, question 1 (the heart)
   paper2: {
     account: 'student',
-    max: 110,
-    setup: [EXAMS, BIO],
+    max: 120,
+    setup: [EXAMS, BIO, any('Past and practice papers'), { op: 'tap', target: { text: 'Practice papers', exact: true } }, { op: 'tap', target: { label: 'Klass8 Practice Paper 2, Set 1' } }, { op: 'tap', target: { label: 'Question 1' } }],
     ops: [
+      w(1500),
+      { op: 'tap', target: { text: 'Answer', exact: true } },
+      w(1500),
+      scroll(400),
       w(800),
-      any('Paper 2: structured questions'),
-      w(2500),
-      any('Start these questions'),
-      w(2500),
-      { op: 'type', target: { placeholder: 'Your answer' }, value: P2_ANSWER, quick: true },
+      { op: 'type', target: { placeholder: 'Write your answer as in the exam' }, value: P2_ANSWER, quick: true },
       w(800),
-      any('Submit for marking'),
+      any('Mark my answer'),
       w(45000),
       scroll(500),
       w(3000),
@@ -210,7 +213,7 @@ export default {
     S('exams', 'Exams', 'Everything for exams in one place', 'Exams gathers the papers, the class tests, the topic quizzes and the marking.'),
     S('paper1', 'Paper 1', 'Sit Paper 1: fifty questions', 'Here is a full Paper 1: fifty multiple choice questions, timed like the real exam. We speed it up while the student answers.', { speed: 6 }),
     S('results', 'Paper 1', 'The result and every correction', 'Then the result: the score, the grade it would give, and every question corrected with the right answer explained.'),
-    S('paper2', 'Paper 2', 'A structured answer, marked', 'For Paper 2, the student writes an answer, and it is marked against the mark scheme, with the examiner’s comment.'),
+    S('paper2', 'Paper 2', 'A structured answer, marked', 'For Paper 2, the student answers a structured question part by part, and the answer is marked against the mark scheme, with the marks earned and missed.'),
     S('sequence', 'Class tests', 'A sequence test, timed', 'Sequence and end-of-term tests are set like the ones in school, timed and marked out of twenty.', { speed: 3 }),
     S('pastpaper', 'Past papers', 'Past and practice papers', 'Past and practice papers open with every question, ready to answer offline.'),
     S('board', 'Past papers', 'Every answer, solved on the board', 'And every question of a paper has its answer worked out on the board, explained by the tutor.'),
