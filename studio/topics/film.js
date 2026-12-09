@@ -42,6 +42,10 @@ export const FILM_CLIPS = {
       { op: 'tap', target: { text: t('Student', 'Élève'), exact: true } },
       CONT,
       w(500),
+      // since 2.9 the school system is its own step, apart from the language
+      { op: 'tap', target: { text: t('Anglophone school', 'École anglophone'), exact: true } },
+      CONT,
+      w(500),
       { op: 'tap', target: { text: t('General school', 'Enseignement général'), exact: true } },
       CONT,
       w(500),
