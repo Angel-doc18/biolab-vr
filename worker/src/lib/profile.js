@@ -30,7 +30,6 @@ const systemLine = (u) =>
   schoolSystemOf(u) === 'francophone'
     ? 'francophone subsystem (6e to Terminale; BEPC, Probatoire, Baccalauréat)'
     : 'anglophone subsystem (Form 1 to Upper Sixth; GCE O and A Level)';
-const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 // unit ids such as 'bi-f3-classify' or 'cell': the topic's own words
 const unitName = (id) => String(id || '').replace(/^[a-z]{1,4}-(?=.)/, '').replace(/^(f\d|l6|u6|lsx|usx)-/, '').replace(/[-_]+/g, ' ');
 // 'GCE Ordinary Level Biology' -> 'Biology' (the school system is said apart)
@@ -49,7 +48,7 @@ async function studentLines(env, s, who = 'They') {
     .split(',')
     .filter(Boolean)
     .map(subjectName);
-  lines.push(`${who} ${who === 'They' ? 'are' : 'is'} in ${s.class_name || 'a class not given yet'}, ${systemLine(s)}${s.school_name ? `, at ${s.school_name}` : ''}${s.exam_year ? `, first public exam in ${s.exam_year}` : ''}.`);
+  lines.push(`${who} ${who === 'They' ? 'are' : 'is'} in ${s.class_name || 'a class not given yet'}, ${systemLine(s)}${s.exam_year ? `, first public exam in ${s.exam_year}` : ''}.`);
   if (subjects.length) lines.push(`Subjects: ${subjects.join(', ')}.`);
   if (p) {
     const units = Object.entries(JSON.parse(p.unit_mastery || '{}')).sort((a, b) => a[1] - b[1]);
@@ -92,20 +91,22 @@ async function studentLines(env, s, who = 'They') {
 
 // Facts from the account, by role.
 export async function accountFacts(env, user) {
-  const lines = [`Name: ${user.name || 'not given'}. Role: ${user.role}. App language: ${user.lang === 'fr' ? 'French' : 'English'} (the language of the app only, not the school system).`];
+  // never their name, phone or school: the AI provider is not told who they are
+  const lines = [`Role: ${user.role}. App language: ${user.lang === 'fr' ? 'French' : 'English'} (the language of the app only, not the school system).`];
   if (user.role === 'student') {
     lines.push(...(await studentLines(env, user)));
   } else if (user.role === 'parent') {
     const { results: kids } = await env.DB.prepare(
-      'SELECT u.id, u.name, u.class_name, u.school_name, u.school_system, u.exam_year, u.subjects FROM parent_links l JOIN users u ON u.id = l.student_id WHERE l.parent_id = ? AND u.deleted_at IS NULL LIMIT 4'
+      'SELECT u.id, u.class_name, u.school_system, u.exam_year, u.subjects FROM parent_links l JOIN users u ON u.id = l.student_id WHERE l.parent_id = ? AND u.deleted_at IS NULL ORDER BY l.created_at LIMIT 4'
     )
       .bind(user.id)
       .all();
     lines.push(`School system of their child's school: ${systemLine(user)}.`);
     if (!kids.length) lines.push('They follow no child in the app yet.');
-    for (const k of kids) {
-      lines.push(`Their child ${firstName(k.name)}:`);
-      lines.push(...(await studentLines(env, k, firstName(k.name) || 'The child')).map((l) => `  ${l}`));
+    const NTH = ['first', 'second', 'third', 'fourth'];
+    for (const [i, k] of kids.entries()) {
+      lines.push(kids.length > 1 ? `Their ${NTH[i]} child:` : 'Their child:');
+      lines.push(...(await studentLines(env, k, 'The child')).map((l) => `  ${l}`));
     }
   } else if (user.role === 'teacher') {
     const { results: cls } = await env.DB.prepare(
@@ -113,7 +114,7 @@ export async function accountFacts(env, user) {
     )
       .bind(user.id)
       .all();
-    lines.push(`Teaches in the ${systemLine(user)}${user.school_name ? ` at ${user.school_name}` : ''}.`);
+    lines.push(`Teaches in the ${systemLine(user)}.`);
     const subjects = String(user.subjects || '').split(',').filter(Boolean).map(subjectName);
     if (subjects.length) lines.push(`Subjects: ${subjects.join(', ')}.`);
     lines.push(cls.length ? `Classes in the app: ${cls.map((c) => `${c.name} (${c.n} student${c.n === 1 ? '' : 's'})`).join(', ')}.` : 'No class set up in the app yet.');
@@ -176,6 +177,7 @@ ${
         : '- the subjects and topics they ask about, what they find hard and keep getting wrong, how they like explanations (short, step by step, with examples, in French or English), their goals (exams, grades).'
 }
 - anything they said about themselves that matters for helping them.
+Never write anyone's name (theirs, their child's, a teacher's) or the name of a school: say "they", "their child".
 Rules: write only what their messages clearly show (if something is not shown, such as a language or a way of learning they never mentioned, leave it out); keep what is still true in the earlier notes and drop what is not; never record health, religion, politics, family conflicts, money troubles, phone numbers, addresses, passwords or anything said in confidence; no em dashes. Reply with the notes only, one sentence per line, no heading.`;
 
 // Rewrites the notes when enough has been said since the last time: six new
