@@ -40,7 +40,7 @@ mkdir -p $MEDIA $WORK
 # the web copy: 720p, about 1.5 Mbit/s, fast start, so it plays and downloads on mobile data
 docker run --rm --cpus 1 -v $d:/in:ro -v $WORK:/out klass8-studio:latest \
   ffmpeg -hide_banner -loglevel error -y -i "/in/$(basename $v)" \
-  -vf "scale=-2:720" -c:v libx264 -preset slow -crf 26 -profile:v high -pix_fmt yuv420p -maxrate 1500k -bufsize 3000k \
+  -vf "scale=-2:720" -c:v libx264 -preset medium -crf 26 -profile:v high -pix_fmt yuv420p -maxrate 1500k -bufsize 3000k \
   -c:a aac -b:a 96k -movflags +faststart /out/$SLUG.mp4
 test -s $WORK/$SLUG.mp4
 SECONDS_=$(docker run --rm -v $WORK:/w:ro klass8-studio:latest ffprobe -v error -show_entries format=duration -of csv=p=0 /w/$SLUG.mp4)
