@@ -31,8 +31,6 @@ export const PROVIDERS = {
     reasoning: (model) => model.startsWith('openai/gpt-oss'),
     // speech, safety classifiers and narrow models are never used for chat
     notChat: /whisper|guard|orpheus|tts|allam|prompt/i,
-    keyLooks: /^gsk_[A-Za-z0-9]{20,}$/,
-    keyHint: 'Groq keys start with gsk_',
   },
   gemini: {
     name: 'Google Gemini',
@@ -48,8 +46,6 @@ export const PROVIDERS = {
         .sort()
         .reverse(),
     notChat: /tts|image|live|audio|embedding|aqa|imagen|veo|banana/i,
-    keyLooks: /^AIza[0-9A-Za-z_-]{30,}$/,
-    keyHint: 'Gemini keys start with AIza and are 39 characters long',
   },
   mistral: {
     name: 'Mistral',
@@ -59,8 +55,6 @@ export const PROVIDERS = {
     fast: ['mistral-small-latest'],
     reasoning: () => false,
     notChat: /embed|moderation|ocr|codestral|voxtral|devstral/i,
-    keyLooks: /^[A-Za-z0-9]{24,64}$/,
-    keyHint: 'Mistral keys are 32 letters and numbers',
   },
 };
 
@@ -543,22 +537,6 @@ export function plainError(provider, status, body) {
   if (status >= 500) return 'The provider had a problem on its side.';
   const msg = /"message"\s*:\s*"([^"]{1,200})/.exec(b)?.[1];
   return msg || b.slice(0, 160);
-}
-
-// Is this key well formed for the provider? (Catches a key pasted in the
-// wrong place, or cut short.)
-export function keyProblem(slot, key) {
-  const p = PROVIDERS[slot.provider];
-  // the prefixes only one provider uses come first (a Gemini key would also pass as a Mistral one)
-  const owner = /^gsk_/.test(key) ? 'groq' : /^AIza/.test(key) ? 'gemini' : null;
-  if (owner && owner !== slot.provider) return `This looks like a ${PROVIDERS[owner].name} key. Put it in a ${PROVIDERS[owner].name} place, or paste the ${p.name} key here (${p.keyHint}).`;
-  if (p.keyLooks.test(key)) return null;
-  for (const [id, other] of Object.entries(PROVIDERS)) {
-    if (id !== slot.provider && other.keyLooks.test(key) && (id !== 'mistral' || !/^(gsk_|AIza)/.test(key))) {
-      return `This looks like a ${other.name} key. Put it in a ${other.name} place, or paste the ${p.name} key here (${p.keyHint}).`;
-    }
-  }
-  return `This does not look like a ${p.name} key: ${p.keyHint}. Copy it again, whole.`;
 }
 
 // Checks a key with its provider. definite: the provider said no (the key
