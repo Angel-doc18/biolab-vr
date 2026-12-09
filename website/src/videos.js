@@ -87,8 +87,7 @@
 
   // ---------- the player and its details ----------
   function stats(v) {
-    return plural(v.views, 'view', 'views') + '<span aria-hidden="true">,</span> ' + plural(v.likes, 'like', 'likes') +
-      '<span aria-hidden="true">,</span> ' + plural(v.downloads, 'download', 'downloads') + '<span class="vids__when">Added ' + esc(ago(v.publishedAt)) + '</span>';
+    return plural(v.views, 'view', 'views') + '<span aria-hidden="true">,</span> ' + plural(v.downloads, 'download', 'downloads') + '<span class="vids__when">Added ' + esc(ago(v.publishedAt)) + '</span>';
   }
 
   function show(v, play) {
@@ -110,7 +109,7 @@
     if (play) video.play().catch(function () {});
 
     $('[data-v-info]').hidden = false;
-    $('[data-v-talk]').hidden = false;
+    openPanel(null);
     $('[data-v-for]').textContent = FOR[v.audience] || FOR.everyone;
     $('[data-v-title]').textContent = v.title;
     $('[data-v-stats]').innerHTML = stats(v);
@@ -119,19 +118,47 @@
     var dl = $('[data-v-download]');
     dl.href = file(v, 'mp4');
     dl.setAttribute('download', 'Klass8 - ' + v.title.replace(/[\\/:*?"<>|]+/g, '') + '.mp4');
-    $('[data-v-download-text]').textContent = 'Download (' + size(v.bytes) + ')';
-    $('[data-v-share-text]').textContent = 'Copy the link';
+    dl.setAttribute('aria-label', 'Download (' + size(v.bytes) + ')');
+    $('[data-v-share-text]').textContent = 'Share';
 
     var box = $('[data-v-chap-box]');
     box.hidden = !v.chapters.length;
+    $('[data-v-open="about"]').hidden = !v.chapters.length && !v.summary;
     $('[data-v-chapters]').innerHTML = v.chapters.map(function (c, i) {
       return '<li><button type="button" data-t="' + c[0] + '" data-i="' + i + '"><span class="vch__t">' + clock(c[0]) + '</span><span>' + esc(c[1]) + '</span></button></li>';
     }).join('');
-    if (window.matchMedia('(max-width: 900px)').matches) box.open = false;
 
     document.title = v.title + ' | Klass8 videos';
     renderList();
     loadComments(v);
+  }
+
+  function openPanel(name) {
+    root.querySelectorAll('[data-v-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-v-panel') !== name; });
+    root.querySelectorAll('[data-v-open]').forEach(function (b) { b.setAttribute('aria-expanded', b.getAttribute('data-v-open') === name ? 'true' : 'false'); });
+  }
+
+  $('[data-v-acts]').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-v-open]');
+    if (!b) return;
+    var name = b.getAttribute('data-v-open');
+    var opening = b.getAttribute('aria-expanded') !== 'true';
+    openPanel(opening ? name : null);
+    if (opening) $('[data-v-panel="' + name + '"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  root.addEventListener('click', function (e) {
+    var x = e.target.closest('[data-v-close]');
+    if (!x) return;
+    var name = x.closest('[data-v-panel]').getAttribute('data-v-panel');
+    openPanel(null);
+    $('[data-v-open="' + name + '"]').focus();
+  });
+
+  function badge(sel, n) {
+    var el = $(sel);
+    el.textContent = n > 999 ? '999+' : String(n);
+    el.hidden = !n;
   }
 
   function markChapter(t) {
@@ -158,7 +185,9 @@
     var on = !!liked[current.slug];
     var b = $('[data-v-like]');
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    $('[data-v-like-text]').textContent = (on ? 'Liked' : 'Like') + (current.likes ? ' (' + num(current.likes) + ')' : '');
+    $('[data-v-like-text]').textContent = on ? 'Liked' : 'Like';
+    badge('[data-v-like-n]', current.likes);
+    b.setAttribute('aria-label', (on ? 'Liked' : 'Like') + (current.likes ? ', ' + plural(current.likes, 'like', 'likes') : ''));
   }
 
   $('[data-v-like]').addEventListener('click', function () {
@@ -183,7 +212,11 @@
   $('[data-v-share]').addEventListener('click', function () {
     if (!current) return;
     var link = location.origin + '/videos#' + current.slug;
-    var done = function () { $('[data-v-share-text]').textContent = 'Link copied'; };
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      navigator.share({ title: current.title + ' | Klass8', url: link }).catch(function () {});
+      return;
+    }
+    var done = function () { $('[data-v-share-text]').textContent = 'Copied'; note('Link copied: ' + link); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { note(link); });
     else note(link);
   });
@@ -191,6 +224,8 @@
   // ---------- comments ----------
   function renderComments(list) {
     $('[data-v-count]').textContent = list.length ? plural(list.length, 'comment', 'comments') : 'Comments';
+    badge('[data-v-talk-n]', list.length);
+    $('[data-v-open="talk"]').setAttribute('aria-label', list.length ? 'Comments, ' + plural(list.length, 'comment', 'comments') : 'Comments');
     $('[data-v-none]').hidden = list.length > 0;
     $('[data-v-comments]').innerHTML = list.map(function (c) {
       return '<li class="cmt"><div class="cmt__head"><span class="cmt__name">' + esc(c.name) + '</span><span class="cmt__when">' + esc(ago(c.at)) + '</span>' +
