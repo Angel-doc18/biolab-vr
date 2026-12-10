@@ -57,7 +57,7 @@ async function pagesOne(key) {
   const dir = path.join(DIR, key);
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
   const { subject, year, paper } = meta;
-  const old = await DB.prepare("SELECT * FROM past_papers WHERE owner_kind = 'klass8' AND kind != 'test' AND subject = ? AND year = ? AND paper = ? AND COALESCE(session, '') = ''").bind(subject, year, paper).first();
+  const old = await DB.prepare("SELECT * FROM past_papers WHERE owner_kind = 'klass8' AND kind != 'test' AND (owner_id = 'import' OR status = 'published') AND subject = ? AND year = ? AND paper = ? AND COALESCE(session, '') = ''").bind(subject, year, paper).first();
   if (old && old.owner_id !== 'import') return log(`skip ${key} (Klass8 already has this paper)`);
   if (old) {
     const pageItems = await DB.prepare("SELECT COUNT(*) AS n FROM past_questions WHERE paper_id = ? AND json_extract(body, '$.source') = 'page'").bind(old.id).first();
