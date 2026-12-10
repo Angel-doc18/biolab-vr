@@ -365,7 +365,8 @@ export const paperOut = (p, extra = {}) => ({
 export async function buildPack(env, p) {
   const { results: rows } = await env.DB.prepare('SELECT * FROM past_questions WHERE paper_id = ? ORDER BY n').bind(p.id).all();
   const questions = rows.map((r) => questionOut(r, { solution: true }));
-  const want = [...new Set(questions.map((q) => q.page).filter(Boolean))];
+  // Imported compilation scans carry other sites' marks: their photos stay on the server (used only to read and solve).
+  const want = p.owner_id === 'import' ? [] : [...new Set(questions.map((q) => q.page).filter(Boolean))];
   const pages = [];
   for (const n of want) {
     const pg = await env.DB.prepare('SELECT n, mime, data FROM past_pages WHERE paper_id = ? AND n = ?').bind(p.id, n).first();

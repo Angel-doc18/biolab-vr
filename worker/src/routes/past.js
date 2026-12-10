@@ -431,7 +431,11 @@ export async function paperPack(request, env, id) {
 // Klass8's GCE papers download (as PDFs, made on the phone) for 50 FCFA each,
 // solutions included; a teacher's own papers are free for their classes, and
 // staff accounts are free. The app shows the download only when allowed.
+// Klass8's GCE papers are read in the app only for now (owner's decision, 2026-12-10):
+// no PDF download, no unlock. Set to true to open downloads again.
+const KLASS8_DOWNLOADS_OPEN = false;
 async function downloadState(env, user, p) {
+  if (p.owner_kind === 'klass8' && !KLASS8_DOWNLOADS_OPEN && !user.is_admin) return { download: false, free: false, closed: true, price: PAPER_PRICE, credits: 0 };
   const free = p.owner_kind !== 'klass8' || Boolean(user.is_admin);
   const unlocked = free || Boolean(await env.DB.prepare('SELECT 1 FROM paper_unlocks WHERE user_id = ? AND paper_id = ?').bind(user.id, p.id).first());
   const c = await env.DB.prepare('SELECT credits FROM paper_credits WHERE user_id = ?').bind(user.id).first();
@@ -452,6 +456,7 @@ export async function unlockForDownload(request, env, id) {
   const p = (await visiblePapers(env, user)).find((x) => x.id === id);
   if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
   const state = await downloadState(env, user, p);
+  if (state.closed) throw new HttpError(403, 'Downloads are closed for now. Read the paper in the app.', 'closed');
   if (state.download) return ok(state);
   if (!(await unlockPaper(env, user.id, id))) throw new HttpError(402, `Buy paper credits first (${PAPER_PRICE} FCFA a paper).`, 'no_credits');
   return ok(await downloadState(env, user, p));
