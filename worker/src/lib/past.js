@@ -84,6 +84,7 @@ export const questionText = (q) =>
 // ---------- reading a paper, word for word ----------
 const PAPER_SYSTEM = (subject) => `You copy pages of a ${subjectTitle(subject)} examination paper (Cameroon GCE Board) into data, exactly as they are printed, so students see the real questions of that paper.
 - Copy every word, number, unit, symbol, chemical formula and punctuation mark exactly as printed. Do not correct, reword, shorten, summarise, explain, translate or add anything. Keep the spelling and the capital letters. Write powers and indices as printed (cm³, m s⁻², H₂O, 10⁻³).
+- Write all mathematics in plain text with Unicode symbols: x², √(x + 1), (3x + 2)/(x − 1), ∫, Σ, ≤, ≥, ≠, π, θ, °. Never use LaTeX and never write a backslash.
 - One item per numbered question (1, 2, 3 ...). The text before its parts goes in "stem"; its parts (a), (b), (i), (ii) ... go in "parts" in order, each with its label as printed (for example "a", "b(i)") and its text and marks exactly as printed.
 - Multiple choice: the question in "stem" and every option in "options" exactly as printed, each starting with its letter ("A. ..."). Never say which option is correct.
 - Leave out the cover page, instructions to candidates, page numbers, headers, footers, "Turn over" and the blank lines for answers.
@@ -147,7 +148,7 @@ function pieces(text, size = 20_000) {
   return out;
 }
 
-async function readPaper(env, subject, { text, image }, test = false) {
+export async function readPaper(env, subject, { text, image }, test = false) {
   const r = await task(env, {
     system: test ? TEST_SYSTEM(subject) : PAPER_SYSTEM(subject),
     prompt: text ? `The paper's text:\n\"\"\"\n${text}\n\"\"\"` : 'The page is in the photo.',
