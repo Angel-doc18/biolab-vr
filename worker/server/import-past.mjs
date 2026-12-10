@@ -64,31 +64,44 @@ async function one(key) {
     log(`created ${key} ${pages.length} pages`);
   }
   let c = await counts(p.id);
-  if (!c.q) {
-    startExtract(env, p);
-    const j = await waitJob(p.id);
+  let j = jobOf(p);
+  // read again while a page could not be read (a paper is never published with pages missing)
+  for (let tries = 0; tries < 3 && (!c.q || (j?.kind === 'extract' && j.error)); tries++) {
+    startExtract(env, await paperRow(p.id));
+    j = await waitJob(p.id);
     c = await counts(p.id);
     log(`read ${key}: ${c.q} questions${j?.error ? ` (${j.error})` : ''}`);
-    if (!c.q) return;
   }
-  for (let tries = 0; tries < 3 && (c.solved < c.q || c.nokey); tries++) {
-    startSolve(env, await paperRow(p.id));
-    await waitJob(p.id);
-    c = await counts(p.id);
-  }
-  if (c.solved < c.q || c.nokey) return log(`draft ${key}: ${c.solved}/${c.q} solved, ${c.nokey} MCQ without a key (check in the console)`);
+  if (!c.q || (j?.kind === 'extract' && j.error)) return log(`draft ${key}: some pages could not be read (run again later)`);
+  // owner's decision (2026-12-10): publish the question papers now, solutions later (--solve)
   await DB.prepare("UPDATE past_papers SET status = 'published', rights = ?, version = version + 1, updated_at = ? WHERE id = ?").bind(RIGHTS, now(), p.id).run();
   log(`PUBLISHED ${key}: ${c.q} questions`);
 }
 
+// --solve: a later pass that solves the published papers' questions (phones fetch the new version)
+async function solveOne(key) {
+  const { subject, year, paper } = JSON.parse(fs.readFileSync(path.join(DIR, key, 'meta.json'), 'utf8'));
+  const p = await DB.prepare("SELECT * FROM past_papers WHERE owner_id = 'import' AND subject = ? AND year = ? AND paper = ?").bind(subject, year, paper).first();
+  if (!p) return;
+  let c = await counts(p.id);
+  for (let tries = 0; tries < 3 && c.q && (c.solved < c.q || c.nokey); tries++) {
+    startSolve(env, await paperRow(p.id));
+    await waitJob(p.id);
+    c = await counts(p.id);
+  }
+  await DB.prepare('UPDATE past_papers SET version = version + 1, updated_at = ? WHERE id = ?').bind(now(), p.id).run();
+  log(`solved ${key}: ${c.solved}/${c.q}`);
+}
+
 const keys = fs.readdirSync(DIR).filter((k) => fs.existsSync(path.join(DIR, k, 'meta.json'))).sort();
-log(`start: ${keys.length} papers`);
-// two papers at a time, so the AI keys are not flooded
+const SOLVE = process.argv.includes('--solve');
+log(`start: ${keys.length} papers${SOLVE ? ' (solving)' : ''}`);
+// reading pages uses the one vision key (a few pages a minute): one paper at a time
 let next = 0;
-await Promise.all([0, 1].map(async () => {
+await Promise.all((SOLVE ? [0, 1] : [0]).map(async () => {
   while (next < keys.length) {
     const k = keys[next++];
-    try { await one(k); } catch (e) { log(`ERROR ${k}: ${e?.message}`); }
+    try { await (SOLVE ? solveOne(k) : one(k)); } catch (e) { log(`ERROR ${k}: ${e?.message}`); }
   }
 }));
 log('done');

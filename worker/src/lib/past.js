@@ -227,11 +227,20 @@ export function startExtract(env, paper) {
     const failed = [];
     await setJob(env, paper.id, { kind: 'extract', done, total });
     const read = async (args, page) => {
-      try {
-        for (const q of await readPaper(env, paper.subject, args, paper.kind === 'test')) found.push({ ...q, page });
-      } catch (e) {
-        failed.push(page ? `page ${page}` : 'a file');
-        console.error('past_extract', e?.message);
+      // The free vision keys allow only a few pages a minute: wait and try again.
+      for (let tries = 0; ; tries++) {
+        try {
+          for (const q of await readPaper(env, paper.subject, args, paper.kind === 'test')) found.push({ ...q, page });
+          break;
+        } catch (e) {
+          if (tries < 5) {
+            await new Promise((r) => setTimeout(r, 20_000 * (tries + 1)));
+            continue;
+          }
+          failed.push(page ? `page ${page}` : 'a file');
+          console.error('past_extract', e?.message);
+          break;
+        }
       }
       done += 1;
       await setJob(env, paper.id, { kind: 'extract', done, total });
