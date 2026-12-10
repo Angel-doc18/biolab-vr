@@ -120,21 +120,71 @@ async function nightOne(live) {
   }
 }
 
+// ---- read (default since 2026-12-10 evening): every question, checked complete, then published ----
+// Paper 1: exactly the questions 1 to 50. Paper 2 and 3: every question 1, 2, 3 ... with none missing.
+// Anything short stays a hidden draft and is read again on the next run.
+async function readOne(key) {
+  const dir = path.join(DIR, key);
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+  const { subject, year, paper } = meta;
+  const old = await DB.prepare("SELECT * FROM past_papers WHERE owner_id = 'import' AND subject = ? AND year = ? AND paper = ?").bind(subject, year, paper).first();
+  if (old?.status === 'published') {
+    const pageItems = await DB.prepare("SELECT COUNT(*) AS n FROM past_questions WHERE paper_id = ? AND json_extract(body, '$.source') = 'page'").bind(old.id).first();
+    if (!pageItems.n) return log(`skip ${key} (complete, published)`);
+  }
+  if (old) await removePaper(old.id);
+  const { id } = await addPaper(dir, meta, 'import', 'draft');
+  startExtract(env, await row(id));
+  const j = await waitJob(id);
+  const { results } = await DB.prepare('SELECT label, kind FROM past_questions WHERE paper_id = ?').bind(id).all();
+  const nums = [...new Set(results.map((r) => parseInt(r.label, 10)).filter((n) => n > 0))];
+  const max = Math.max(0, ...nums);
+  const missing = [];
+  for (let n = 1; n <= max; n++) if (!nums.includes(n)) missing.push(n);
+  const mcq = results.filter((r) => r.kind === 'mcq').length;
+  const short = paper === 1 && mcq > results.length / 2 && max !== 50 ? `Paper 1 has ${max} of 50` : '';
+  if (!nums.length || j?.error || missing.length || short) {
+    return log(`hidden ${key}: ${nums.length} questions${j?.error ? `; ${j.error}` : ''}${missing.length ? `; missing ${missing.slice(0, 12).join(' ')}` : ''}${short ? `; ${short}` : ''}`);
+  }
+  await DB.prepare("UPDATE past_papers SET status = 'published', rights = ?, version = version + 1, updated_at = ? WHERE id = ?").bind(RIGHTS, now(), id).run();
+  log(`PUBLISHED ${key}: questions 1 to ${max}`);
+}
+
 if (NIGHT) {
+  // two workers solve the published papers' questions; solutions are added, the questions stay as read
   const { results } = await DB.prepare(
     `SELECT p.* FROM past_papers p WHERE p.owner_id = 'import' AND p.status = 'published'
-       AND EXISTS (SELECT 1 FROM past_questions q WHERE q.paper_id = p.id AND json_extract(q.body, '$.source') = 'page')
+       AND EXISTS (SELECT 1 FROM past_questions q WHERE q.paper_id = p.id AND q.solution IS NULL)
      ORDER BY p.subject, p.year DESC, p.paper`
   ).all();
-  log(`night: ${results.length} papers still as page photos`);
+  log(`night: ${results.length} papers to solve`);
   let next = 0;
   await Promise.all([0, 1].map(async () => {
     while (next < results.length && !nightOver()) {
       const p = results[next++];
-      try { await nightOne(p); } catch (e) { log(`ERROR ${p.title}: ${e?.message}`); }
+      try {
+        for (let tries = 0; tries < 3 && !nightOver(); tries++) {
+          startSolve(env, p);
+          await waitJob(p.id);
+          const c = await counts(p.id);
+          if (c.solved >= c.q && !c.nokey) break;
+        }
+        const c = await counts(p.id);
+        await DB.prepare('UPDATE past_papers SET version = version + 1, updated_at = ? WHERE id = ?').bind(now(), p.id).run();
+        log(`solved ${p.title}: ${c.solved}/${c.q}`);
+      } catch (e) {
+        log(`ERROR ${p.title}: ${e?.message}`);
+      }
     }
   }));
   log('night done');
+} else if (process.argv.includes('--read')) {
+  const keys = fs.readdirSync(DIR).filter((k) => fs.existsSync(path.join(DIR, k, 'meta.json'))).sort();
+  log(`start: reading ${keys.length} papers`);
+  for (const k of keys) {
+    try { await readOne(k); } catch (e) { log(`ERROR ${k}: ${e?.message}`); }
+  }
+  log('done');
 } else {
   const keys = fs.readdirSync(DIR).filter((k) => fs.existsSync(path.join(DIR, k, 'meta.json'))).sort();
   log(`start: ${keys.length} papers as printed`);
