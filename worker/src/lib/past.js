@@ -233,8 +233,8 @@ export function startExtract(env, paper) {
           for (const q of await readPaper(env, paper.subject, args, paper.kind === 'test')) found.push({ ...q, page });
           break;
         } catch (e) {
-          if (tries < 5) {
-            await new Promise((r) => setTimeout(r, 20_000 * (tries + 1)));
+          if (tries < 12) {
+            await new Promise((r) => setTimeout(r, 16_000));
             continue;
           }
           failed.push(page ? `page ${page}` : 'a file');
