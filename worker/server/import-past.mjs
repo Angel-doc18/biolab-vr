@@ -35,7 +35,7 @@ async function removePaper(id) {
   await DB.prepare('DELETE FROM past_papers WHERE id = ?').bind(id).run();
 }
 
-async function addPaper(dir, meta, owner, status) {
+async function addPaper(dir, meta, owner, status, files = /^p\d+\.jpg$/) {
   const { subject, year, paper } = meta;
   const id = uuid();
   const t = now();
@@ -44,7 +44,7 @@ async function addPaper(dir, meta, owner, status) {
     `INSERT INTO past_papers (id, subject, level, year, paper, session, title, minutes, owner_kind, owner_id, class_ids, rights, status, job, version, created_at, updated_at)
      VALUES (?, ?, 'O', ?, ?, NULL, ?, NULL, 'klass8', ?, NULL, ?, ?, NULL, 1, ?, ?)`
   ).bind(id, subject, year, paper, title, owner, status === 'published' ? RIGHTS : null, status, t, t).run();
-  const pages = fs.readdirSync(dir).filter((f) => /^p\d+\.jpg$/.test(f)).sort();
+  const pages = fs.readdirSync(dir).filter((f) => files.test(f)).sort();
   for (const [i, f] of pages.entries()) {
     const data = fs.readFileSync(path.join(dir, f)).toString('base64');
     await DB.prepare('INSERT INTO past_pages (paper_id, n, mime, data, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, i + 1, 'image/jpeg', data, t).run();
@@ -148,6 +148,36 @@ async function readOne(key) {
   }
   await DB.prepare("UPDATE past_papers SET status = 'published', rights = ?, version = version + 1, updated_at = ? WHERE id = ?").bind(RIGHTS, now(), id).run();
   log(`PUBLISHED ${key}: questions 1 to ${max}`);
+}
+
+
+// ---- crops (2026-12-10 night): each question cut from the printed page, exactly as printed ----
+// <key>/c001.jpg... and <key>/items.tsv (n, label). Published at once; the owner checks them later.
+async function cropsOne(key) {
+  const dir = path.join(DIR, key);
+  if (!fs.existsSync(path.join(dir, 'items.tsv'))) return log(`no crops for ${key}`);
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+  const labels = new Map(fs.readFileSync(path.join(dir, 'items.tsv'), 'utf8').split(/\r?\n/).filter(Boolean).map((l) => l.split(/\t/)).map(([n, lab]) => [Number(n), lab]));
+  const old = await DB.prepare("SELECT id FROM past_papers WHERE owner_id = 'import' AND subject = ? AND year = ? AND paper = ?").bind(meta.subject, meta.year, meta.paper).all();
+  for (const o of old.results) await removePaper(o.id);
+  const { id, pages } = await addPaper(dir, meta, 'import', 'published', /^c\d+\.jpg$/);
+  const t = now();
+  for (let n = 1; n <= pages; n++) {
+    const body = { text: '', parts: [], options: [], marks: null, page: n, figure: true, source: 'crop' };
+    await DB.prepare('INSERT INTO past_questions (id, paper_id, n, label, kind, body, answer_key, solution, solved_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?)')
+      .bind(uuid(), id, n, labels.get(n) || `Item ${n}`, 'structured', JSON.stringify(body), t).run();
+  }
+  log(`PUBLISHED ${key}: ${pages} items`);
+}
+
+if (process.argv.includes('--crops')) {
+  const keys = fs.readdirSync(DIR).filter((k) => fs.existsSync(path.join(DIR, k, 'items.tsv'))).sort();
+  log(`start: ${keys.length} papers as question crops`);
+  for (const k of keys) {
+    try { await cropsOne(k); } catch (e) { log(`ERROR ${k}: ${e?.message}`); }
+  }
+  log('done');
+  process.exit(0);
 }
 
 if (NIGHT) {

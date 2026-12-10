@@ -219,10 +219,17 @@ body::after{content:"";position:fixed;left:0;top:0;right:0;bottom:0;pointer-even
 img{-webkit-user-drag:none;pointer-events:none}`;
 export function gceViewHtml(pack, subjectTitle) {
   // a paper still as its printed pages (not yet read by the night engine): the pages themselves
-  const asPages = pack.questions.length > 0 && pack.questions.every((q) => /^Page \d+$/.test(q.label || '') && !q.text);
+  // (or each question cut from the printed page): the printed images, each under its label
+  const asPages = pack.questions.length > 0 && pack.questions.every((q) => q.page && !q.text);
   if (asPages) {
-    const imgs = (pack.pages || []).map((pg) => `<img class="pg" src="data:${pg.mime};base64,${pg.data}"/>`).join('');
-    return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0;background:#fff}.pg{display:block;width:100%;margin:0 0 10px;border-bottom:1px solid #ccc}${VIEW_CSS}</style></head><body>${imgs}<div class="copy" style="text-align:center;font:12px Arial;padding:8px">Klass8, klass8.com. Read in the app only.</div></body></html>`;
+    const pageOf = (n) => (pack.pages || []).find((x) => x.n === n);
+    const imgs = pack.questions
+      .map((q) => {
+        const pg = pageOf(q.page);
+        return pg ? `<div class="lab">${esc(q.label)}</div><img class="pg" src="data:${pg.mime};base64,${pg.data}"/>` : '';
+      })
+      .join('');
+    return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0;background:#fff}.lab{font:bold 13px Arial,sans-serif;color:#02287B;padding:10px 10px 4px}.pg{display:block;width:100%;margin:0 0 6px;border-bottom:1px solid #ddd}${VIEW_CSS}</style></head><body>${imgs}<div class="copy" style="text-align:center;font:12px Arial;padding:8px">Klass8, klass8.com. Read in the app only.</div></body></html>`;
   }
   return gcePaperHtml({ ...pack, pages: [] }, subjectTitle)
     .replace('<meta charset="utf-8"/>', '<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>')
