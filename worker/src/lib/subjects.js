@@ -25,10 +25,12 @@ export const SUBJECTS = {
   citizenship: { en: 'Citizenship Education', fr: 'éducation à la citoyenneté', level: 'O' },
   geology: { en: 'Geology', fr: 'géologie', level: 'O' },
   logic: { en: 'Logic', fr: 'logique', level: 'O' },
+  religion: { en: 'Religious Studies', fr: 'études religieuses', level: 'O' },
   'a-biology': { en: 'Biology', fr: 'biologie', level: 'A' },
   'a-chemistry': { en: 'Chemistry', fr: 'chimie', level: 'A' },
   'a-physics': { en: 'Physics', fr: 'physique', level: 'A' },
   'a-geology': { en: 'Geology', fr: 'géologie', level: 'A' },
+  'a-religion': { en: 'Religious Studies', fr: 'études religieuses', level: 'A' },
 };
 export const SUBJECT_IDS = Object.keys(SUBJECTS);
 // Most subjects one student may take.

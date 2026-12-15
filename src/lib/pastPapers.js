@@ -6,7 +6,7 @@
 // AI. A kept paper is fetched again only when it was changed (its version).
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { get } from '../api/client';
+import { API_BASE, get } from '../api/client';
 
 const LIST = 'k8:past:list'; // the last list seen, for browsing offline
 const INDEX = 'k8:past:index'; // { [id]: { version, savedAt, size } }
@@ -118,6 +118,20 @@ export async function openPaper(id, version) {
     if (kept) return kept; // offline: the copy on the phone
     throw e;
   }
+}
+
+// A GCE paper kept as its printed pages: read in the app only (never saved on
+// the phone). The server gives the size of each page and a signed link for
+// them that lasts a few hours; the same link is used again while it lasts, so
+// pages already seen come from the reader's cache.
+const views = new Map();
+export async function openDocument(id) {
+  const kept = views.get(id);
+  if (kept && kept.until > Date.now()) return kept.view;
+  const v = await get(`/v1/past/${id}/view`);
+  const view = { paper: v.paper, pages: v.pages.map((p) => ({ ...p, src: `${API_BASE}${v.base}${p.n}` })) };
+  views.set(id, { view, until: Date.now() + Math.max(0, (v.expiresIn || 0) - 900) * 1000 });
+  return view;
 }
 
 // ---------- using a paper, offline ----------

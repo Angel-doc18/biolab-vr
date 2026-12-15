@@ -189,6 +189,7 @@ export const SUBJECTS = [
     p1: { count: 50, minutes: 90 },
   },
   { id: 'food', code: '0540', level: 'O', en: 'Food and Nutrition', fr: 'Alimentation et nutrition' },
+  { id: 'religion', code: '0585', level: 'O', en: 'Religious Studies', fr: 'Études religieuses' },
 
   // ---------- Advanced Level ----------
   {
@@ -373,6 +374,7 @@ export const SUBJECTS = [
     p1: { count: 50, minutes: 90 },
   },
   { id: 'a-food', code: '0740', level: 'A', en: 'Food Science and Nutrition', fr: 'Science alimentaire et nutrition' },
+  { id: 'a-religion', code: '0785', level: 'A', en: 'Religious Studies', fr: 'Études religieuses' },
 ];
 
 export const LEVELS = {

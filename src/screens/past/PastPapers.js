@@ -1,18 +1,21 @@
-// GCE past papers: every paper this person can see (Klass8's, and their
-// teacher's), by subject, paper and year, with what is already on the phone.
-// Teachers can add their own papers from here.
+// GCE past papers: every paper this person can see, by level, subject, paper
+// and year. Klass8's GCE papers are their printed pages and open straight into
+// the reader (one tap); regional mock papers are listed apart, as they are not
+// set by the GCE Board. Practice papers and teachers' papers open their own
+// page. Teachers can add their own papers from here.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
 import { Ic, P, T, V } from '../../ui/kit';
 import { ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { SubjectIcon } from '../../ui/hub';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
 import { listPapers } from '../../lib/pastPapers';
-import { subjectName } from '../../data/subjects';
+import { subjectName, userLevel } from '../../data/subjects';
 
 const KIND = { 1: ['Multiple choice', 'QCM'], 2: ['Structured', 'Structurée'], 3: ['Practical', 'Pratique'] };
 export const duration = (m) => (m ? (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`) : null);
+const isMock = (p) => /mock/i.test(p.session || '');
 
 function Chip({ on, label, onPress }) {
   return (
@@ -24,23 +27,60 @@ function Chip({ on, label, onPress }) {
   );
 }
 
+// a row of equal choices (levels, papers)
+function Segments({ items, value, onChange }) {
+  return (
+    <V c="flex-row p-1 rounded-xl bg-surface-container-low">
+      {items.map(([k, label, sub]) => (
+        <P key={k} c={`flex-1 ${sub ? 'py-2' : 'h-9'} rounded-lg items-center justify-center ${value === k ? 'bg-surface-container-lowest shadow-sm' : ''}`} onPress={() => onChange(k)} accessibilityRole="tab" accessibilityState={{ selected: value === k }}>
+          <T c="font-label-md text-label-md text-on-surface" style={{ fontWeight: value === k ? '800' : '600' }}>
+            {label}
+          </T>
+          {!!sub && <T c="font-label-sm text-label-sm text-on-surface-variant">{sub}</T>}
+        </P>
+      ))}
+    </V>
+  );
+}
+
 function PaperRow({ p, L, lang, first, locked, onPress }) {
   const kind = KIND[p.paper] || KIND[2];
   const practice = p.kind === 'practice';
+  const doc = p.format === 'document';
+  const facts = [
+    isMock(p) ? `${p.session} ${p.year}` : null,
+    kind[lang === 'fr' ? 1 : 0],
+    doc ? `${p.docPages} ${L(p.docPages === 1 ? 'page' : 'pages', p.docPages === 1 ? 'page' : 'pages')}` : `${p.questions} ${L('questions', 'questions')}`,
+    duration(p.minutes),
+  ];
   return (
-    <P c={`flex-row items-center gap-space-sm px-space-md py-space-sm ${first ? '' : 'border-t border-surface-container'}`} onPress={onPress} accessibilityRole="button" accessibilityLabel={p.title}>
+    <P c={`flex-row items-center gap-space-sm px-space-md py-space-sm ${first ? '' : 'border-t border-surface-container'}`} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}, ${p.session ? `${p.session} ` : ''}${p.year}`}>
       <SubjectIcon id={p.subject} size={44} />
       <V c="flex-1 gap-0.5">
         <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }} numberOfLines={1}>
           {practice ? `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}, ${L('Set', 'Série')} ${String(p.title).match(/Set (\d+)/)?.[1] || ''}` : `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}`}
         </T>
         <T c="font-body-sm text-body-sm text-on-surface-variant" numberOfLines={2}>
-          {[practice ? null : `${p.session ? `${p.session} ` : ''}${p.year}`, kind[lang === 'fr' ? 1 : 0], `${p.questions} ${L('questions', 'questions')}`, duration(p.minutes)].filter(Boolean).join(', ')}
+          {facts.filter(Boolean).join(', ')}
         </T>
         {p.owner === 'teacher' && <T c="font-label-sm text-label-sm text-secondary">{L('From your teacher', 'De votre enseignant')}</T>}
       </V>
       {locked ? <Ic n="lock" s={20} c="outline" /> : p.stale ? <Ic n="sync" s={20} c="tertiary" /> : p.kept ? <Ic n="offline_pin" s={20} c="secondary" fill /> : <Ic n="chevron_right" s={22} c="outline" />}
     </P>
+  );
+}
+
+function Group({ title, note, children }) {
+  return (
+    <V c="gap-space-xs">
+      <V c="px-1 gap-0.5">
+        <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '800' }}>
+          {title}
+        </T>
+        {!!note && <T c="font-body-sm text-body-sm text-on-surface-variant">{note}</T>}
+      </V>
+      <V c="rounded-2xl bg-surface-container-lowest border border-surface-container overflow-hidden">{children}</V>
+    </V>
   );
 }
 
@@ -54,6 +94,7 @@ export default function PastPapers({ navigation, route }) {
   const [subject, setSubject] = useState(route.params?.subject || current || 'all');
   const [paper, setPaper] = useState(0);
   const [kind, setKind] = useState(route.params?.kind || 'past'); // 'past' (free) | 'practice' (full access)
+  const [level, setLevel] = useState(userLevel(user));
 
   const load = useCallback(async () => {
     try {
@@ -68,24 +109,36 @@ export default function PastPapers({ navigation, route }) {
     return navigation.addListener('focus', load);
   }, [load, navigation]);
 
-  // the subjects with papers, the person's own subjects first
-  const subjects = useMemo(() => {
-    const have = [...new Set((data?.papers || []).filter((p) => (p.kind || 'past') === kind).map((p) => p.subject))];
-    const mine = user?.subjects || [];
-    return have.sort((a, b) => (mine.includes(b) ? 1 : 0) - (mine.includes(a) ? 1 : 0) || a.localeCompare(b));
-  }, [data, user?.subjects, kind]);
-  // a subject with no paper of this kind: show all subjects
-  useEffect(() => {
-    if (data && subject !== 'all' && !subjects.includes(subject)) setSubject('all');
-  }, [data, subject, subjects]);
   const every = data?.papers || [];
   const hasPractice = every.some((p) => p.kind === 'practice');
-  const all = every.filter((p) => (p.kind || 'past') === kind);
-  const inSubject = all.filter((p) => subject === 'all' || p.subject === subject);
+  const ofKind = every.filter((p) => (p.kind || 'past') === kind);
+  const levels = ['O', 'A'].filter((l) => ofKind.some((p) => p.level === l));
+  const lv = levels.includes(level) ? level : levels[0] || level;
+  const all = ofKind.filter((p) => p.level === lv);
+
+  // the subjects with papers, the person's own subjects first
+  const subjects = useMemo(() => {
+    const have = [...new Set(all.map((p) => p.subject))];
+    const mine = user?.subjects || [];
+    return have.sort((a, b) => (mine.includes(b) ? 1 : 0) - (mine.includes(a) ? 1 : 0) || subjectName(a, lang).localeCompare(subjectName(b, lang)));
+  }, [all, user?.subjects, lang]);
+  const sub = subject !== 'all' && subjects.includes(subject) ? subject : 'all';
+  const inSubject = all.filter((p) => sub === 'all' || p.subject === sub);
   const kinds = [...new Set(inSubject.map((p) => p.paper))].sort();
   const shown = inSubject.filter((p) => !paper || p.paper === paper);
-  const years = [...new Set(shown.map((p) => p.year))].sort((a, b) => b - a);
+  const real = shown.filter((p) => !isMock(p));
+  const mocks = shown.filter(isMock);
+  const years = [...new Set(real.map((p) => p.year))].sort((a, b) => b - a);
   const kept = all.filter((p) => p.kept).length;
+  const span = all.length ? [Math.min(...all.map((p) => p.year)), Math.max(...all.map((p) => p.year))] : null;
+
+  const open = (p) => {
+    if (p.kind === 'practice' && !pro) return navigation.navigate('Paywall');
+    if (p.format === 'document') return navigation.navigate('PastRead', { id: p.id, doc: true, title: `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}` });
+    return navigation.navigate('PastPaper', { id: p.id, version: p.version, title: p.title });
+  };
+  const bySubject = (a, b) => subjectName(a.subject, lang).localeCompare(subjectName(b.subject, lang)) || a.paper - b.paper;
+  const rows = (list) => list.map((p, i) => <PaperRow key={p.id} p={p} L={L} lang={lang} first={i === 0} locked={p.kind === 'practice' && !pro} onPress={() => open(p)} />);
 
   return (
     <Screen
@@ -103,12 +156,18 @@ export default function PastPapers({ navigation, route }) {
                 {data ? `${all.length} ${L(all.length === 1 ? 'paper' : 'papers', all.length === 1 ? 'épreuve' : 'épreuves')}` : L('Past papers', 'Annales')}
               </T>
               <T c="font-body-sm text-body-sm" style={{ color: 'rgba(255,255,255,0.82)' }}>
-                {kept ? `${kept} ${L('saved on this phone', 'sur ce téléphone')}` : L('Open one to keep it on this phone', 'Ouvrez-en une pour la garder sur ce téléphone')}
+                {kind === 'past'
+                  ? [lv === 'A' ? L('Advanced Level', 'Advanced Level') : L('Ordinary Level', 'Ordinary Level'), span ? (span[0] === span[1] ? String(span[0]) : `${span[0]} ${L('to', 'à')} ${span[1]}`) : null].filter(Boolean).join(', ')
+                  : kept
+                    ? `${kept} ${L('saved on this phone', 'sur ce téléphone')}`
+                    : L('Open one to keep it on this phone', 'Ouvrez-en une pour la garder sur ce téléphone')}
               </T>
             </V>
           </V>
           <T c="font-body-sm text-body-sm" style={{ color: 'rgba(255,255,255,0.9)', lineHeight: 20 }}>
-            {L('The questions as they were set, each solved step by step. Saved papers work without internet.', 'Les questions telles qu’elles ont été posées, chacune résolue pas à pas. Les épreuves gardées marchent sans internet.')}
+            {kind === 'past'
+              ? L('Every paper exactly as it was printed, page by page. Tap a paper to read it.', 'Chaque épreuve telle qu’elle a été imprimée, page par page. Touchez une épreuve pour la lire.')
+              : L('The questions, each solved step by step. Saved papers work without internet.', 'Les questions, chacune résolue pas à pas. Les épreuves gardées marchent sans internet.')}
           </T>
         </V>
 
@@ -124,19 +183,14 @@ export default function PastPapers({ navigation, route }) {
         )}
 
         {hasPractice && (
-          <V c="flex-row p-1 rounded-xl bg-surface-container-low">
-            {[
+          <Segments
+            value={kind}
+            onChange={(k) => (setKind(k), setPaper(0))}
+            items={[
               ['past', L('GCE past papers', 'Annales du GCE'), L('Free', 'Gratuites')],
               ['practice', L('Practice papers', 'Épreuves d’entraînement'), L('Full access', 'Accès complet')],
-            ].map(([k, label, tag]) => (
-              <P key={k} c={`flex-1 py-2 rounded-lg items-center justify-center ${kind === k ? 'bg-surface-container-lowest shadow-sm' : ''}`} onPress={() => (setKind(k), setPaper(0))} accessibilityRole="tab" accessibilityState={{ selected: kind === k }}>
-                <T c="font-label-md text-label-md text-on-surface" style={{ fontWeight: kind === k ? '800' : '600' }}>
-                  {label}
-                </T>
-                <T c="font-label-sm text-label-sm text-on-surface-variant">{tag}</T>
-              </P>
-            ))}
-          </V>
+            ]}
+          />
         )}
         {kind === 'practice' && (
           <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>
@@ -148,31 +202,36 @@ export default function PastPapers({ navigation, route }) {
         {data?.offline && (
           <V c="flex-row items-center gap-space-sm p-space-sm rounded-xl bg-surface-container-low">
             <Ic n="cloud_off" s={20} c="primary-container" />
-            <T c="flex-1 font-body-sm text-body-sm text-on-surface">{L('No internet: your saved papers still open.', 'Pas d’internet : vos épreuves gardées s’ouvrent quand même.')}</T>
+            <T c="flex-1 font-body-sm text-body-sm text-on-surface">{L('No internet: GCE papers open again when you are back online.', 'Pas d’internet : les annales s’ouvrent à nouveau une fois en ligne.')}</T>
           </V>
         )}
 
+        {levels.length > 1 && (
+          <Segments
+            value={lv}
+            onChange={(l) => (setLevel(l), setSubject('all'), setPaper(0))}
+            items={[
+              ['O', L('Ordinary Level', 'Ordinary Level')],
+              ['A', L('Advanced Level', 'Advanced Level')],
+            ]}
+          />
+        )}
         {subjects.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            <Chip on={subject === 'all'} label={L('All subjects', 'Toutes')} onPress={() => (setSubject('all'), setPaper(0))} />
+            <Chip on={sub === 'all'} label={L('All subjects', 'Toutes')} onPress={() => (setSubject('all'), setPaper(0))} />
             {subjects.map((s) => (
-              <Chip key={s} on={subject === s} label={subjectName(s, lang)} onPress={() => (setSubject(s), setPaper(0))} />
+              <Chip key={s} on={sub === s} label={subjectName(s, lang)} onPress={() => (setSubject(s), setPaper(0))} />
             ))}
           </ScrollView>
         )}
-        {kinds.length > 1 && (
-          <V c="flex-row p-1 rounded-xl bg-surface-container-low">
-            {[0, ...kinds].map((k) => (
-              <P key={k} c={`flex-1 h-9 rounded-lg items-center justify-center ${paper === k ? 'bg-surface-container-lowest shadow-sm' : ''}`} onPress={() => setPaper(k)} accessibilityRole="button" accessibilityState={{ selected: paper === k }}>
-                <T c="font-label-md text-label-md text-on-surface" style={{ fontWeight: paper === k ? '700' : '500' }}>
-                  {k ? `${L('Paper', 'Épreuve')} ${k}` : L('All', 'Toutes')}
-                </T>
-              </P>
-            ))}
-          </V>
-        )}
+        {kinds.length > 1 && <Segments value={kinds.includes(paper) ? paper : 0} onChange={setPaper} items={[[0, L('All', 'Toutes')], ...kinds.map((k) => [k, `${L('Paper', 'Épreuve')} ${k}`])]} />}
 
         <ErrorNote error={error} />
+        {!data && !error && (
+          <V c="items-center py-space-xl">
+            <ActivityIndicator />
+          </V>
+        )}
         {data && !shown.length && (
           <V c="items-center gap-space-sm py-space-xl px-space-md">
             <V c="w-16 h-16 rounded-2xl bg-surface-container-low items-center justify-center">
@@ -184,21 +243,22 @@ export default function PastPapers({ navigation, route }) {
             </T>
           </V>
         )}
-        {(kind === 'practice' ? [...new Set(shown.map((p) => p.paper))].sort() : years).map((g) => {
-          const group = kind === 'practice' ? shown.filter((p) => p.paper === g).sort((a, b) => a.subject.localeCompare(b.subject) || a.title.localeCompare(b.title, undefined, { numeric: true })) : shown.filter((p) => p.year === g);
-          return (
-            <V key={g} c="gap-space-xs">
-              <T c="font-label-lg text-label-lg text-on-surface px-1" style={{ fontWeight: '800' }}>
-                {kind === 'practice' ? `${L('Paper', 'Épreuve')} ${g}` : String(g)}
-              </T>
-              <V c="rounded-2xl bg-surface-container-lowest border border-surface-container overflow-hidden">
-                {group.map((p, i) => (
-                  <PaperRow key={p.id} p={p} L={L} lang={lang} first={i === 0} locked={p.kind === 'practice' && !pro} onPress={() => (p.kind === 'practice' && !pro ? navigation.navigate('Paywall') : navigation.navigate('PastPaper', { id: p.id, version: p.version, title: p.title }))} />
-                ))}
-              </V>
-            </V>
-          );
-        })}
+        {kind === 'practice'
+          ? [...new Set(shown.map((p) => p.paper))].sort().map((g) => (
+              <Group key={g} title={`${L('Paper', 'Épreuve')} ${g}`}>
+                {rows(shown.filter((p) => p.paper === g).sort((a, b) => a.subject.localeCompare(b.subject) || a.title.localeCompare(b.title, undefined, { numeric: true })))}
+              </Group>
+            ))
+          : years.map((y) => (
+              <Group key={y} title={String(y)}>
+                {rows(real.filter((p) => p.year === y).sort(bySubject))}
+              </Group>
+            ))}
+        {kind === 'past' && mocks.length > 0 && (
+          <Group title={L('Regional mock papers', 'Examens blancs régionaux')} note={L('Set by regional examination boards to prepare for the GCE.', 'Préparés par les régions pour s’entraîner au GCE.')}>
+            {rows([...mocks].sort((a, b) => b.year - a.year || bySubject(a, b)))}
+          </Group>
+        )}
       </V>
     </Screen>
   );

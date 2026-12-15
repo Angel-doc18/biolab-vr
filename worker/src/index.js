@@ -233,6 +233,8 @@ const routes = [
   ['GET', '/v1/past', past.listPapers],
   ['GET', `/v1/past/${ID}/pack`, past.paperPack],
   ['GET', `/v1/past/${ID}/access`, past.paperAccess],
+  ['GET', `/v1/past/${ID}/view`, past.paperView],
+  ['GET', '/v1/past-page/([A-Za-z0-9._-]{20,2000})/(\\d{1,3})', past.pageImage],
   ['POST', `/v1/past/${ID}/unlock`, past.unlockForDownload],
   ['GET', '/v1/admin/past/export/link', past.exportLink],
   ['GET', '/v1/past-export/([A-Za-z0-9._-]{20,2000})', past.exportZip],

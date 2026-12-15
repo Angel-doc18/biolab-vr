@@ -90,12 +90,17 @@ export default function PastPaper({ navigation, route }) {
     let live = true;
     openPaper(id, version).then(
       (p) => live && setPack(p),
-      (e) => live && setError(e)
+      (e) => {
+        if (!live) return;
+        // a GCE paper kept as its printed pages opens in the reader
+        if (e?.code === 'read_only') navigation.replace('PastRead', { id, doc: true, title });
+        else setError(e);
+      }
     );
     return () => {
       live = false;
     };
-  }, [id, version]);
+  }, [id, version, navigation, title]);
 
   const makePdf = async (variant) => {
     setPdf(variant);
@@ -156,8 +161,10 @@ export default function PastPaper({ navigation, route }) {
                 </V>
                 {!!pack.teacher && <T c="font-body-sm text-body-sm text-secondary">{`${L('Added by', 'Ajoutée par')} ${pack.teacher}`}</T>}
                 {mcq > 0 ? (
-                  <Cta label={L('Sit the paper', 'Composer l’épreuve')} icon="timer" onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />
-                  <Cta variant="soft" icon={null} lead="description" h="h-11" label={L('Read the paper', 'Lire l’épreuve')} onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version })} />
+                  <>
+                    <Cta label={L('Sit the paper', 'Composer l’épreuve')} icon="timer" onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />
+                    <Cta variant="soft" icon={null} lead="description" h="h-11" label={L('Read the paper', 'Lire l’épreuve')} onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version })} />
+                  </>
                 ) : (
                   <Cta label={L('Start answering', 'Commencer à répondre')} icon="edit_note" onPress={() => openQ(0, 'answer')} />
                 )}

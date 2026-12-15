@@ -9,6 +9,17 @@ import { solveOne, task } from './study.js';
 import { subjectTitle } from './subjects.js';
 
 export const levelOf = (subject) => (String(subject).startsWith('a-') ? 'A' : 'O');
+
+// A paper kept as its printed pages: one image per page in PAST_DOCS/<id>/<n>.png.
+export const PAST_DOCS = () => process.env.PAST_DOCS || `${process.env.DATA_DIR || '/data'}/past-docs`;
+export const docPages = (p) => {
+  try {
+    const list = p?.doc_pages ? JSON.parse(p.doc_pages) : null;
+    return Array.isArray(list) && list.length ? list : null;
+  } catch {
+    return null;
+  }
+};
 // The examination class a paper is written for (the AI explains at that level).
 const examClass = (subject) => (levelOf(subject) === 'A' ? 'Upper Sixth' : 'Form 5');
 
@@ -367,6 +378,7 @@ export const paperOut = (p, extra = {}) => ({
   status: p.status,
   version: p.version,
   updatedAt: p.updated_at,
+  ...(docPages(p) ? { format: 'document', docPages: docPages(p).length } : {}),
   ...extra,
 });
 

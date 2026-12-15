@@ -22,6 +22,9 @@ export const SUBJECT_LOOK = {
   citizenship: { icon: 'how_to_vote', tint: '#2e7d32', bg: '#e3f1e4' },
   geology: { icon: 'landscape', tint: '#8a5a44', bg: '#f3e7e0' },
   logic: { icon: 'psychology', tint: '#4b3f72', bg: '#e9e6f2' },
+  addmaths: { icon: 'function', tint: '#0f5f74', bg: '#dbecf1' },
+  food: { icon: 'nutrition', tint: '#a4522a', bg: '#f7e6dc' },
+  religion: { icon: 'church', tint: '#6a4a8c', bg: '#ece4f4' },
   // Advanced Level: the same colour as the Ordinary Level subject, a deeper shade.
   'a-biology': { icon: 'genetics', tint: '#24613d', bg: '#dcebe1' },
   'a-chemistry': { icon: 'experiment', tint: '#5e3591', bg: '#e6dcf4' },
@@ -39,6 +42,8 @@ export const SUBJECT_LOOK = {
   'a-economics': { icon: 'stacked_line_chart', tint: '#0b5e74', bg: '#dceef3' },
   'a-geology': { icon: 'terrain', tint: '#6b4a2b', bg: '#efe4d8' },
   'a-philosophy': { icon: 'psychology', tint: '#5a3d6b', bg: '#ece3f1' },
+  'a-food': { icon: 'nutrition', tint: '#8a4322', bg: '#f3e0d5' },
+  'a-religion': { icon: 'church', tint: '#583a78', bg: '#e7ddf1' },
 };
 const look = (id) => SUBJECT_LOOK[id] || SUBJECT_LOOK.biology;
 

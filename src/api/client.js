@@ -89,7 +89,7 @@ async function raw(path, { method = 'GET', body, token, timeout = 20000, binary 
       headers: {
         Accept: 'application/json',
         // This build follows the server's paywall (see worker/src/lib/auth.js).
-        'x-klass8-client': '2',
+        'x-klass8-client': '3', // 3: reads papers kept as printed pages
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
