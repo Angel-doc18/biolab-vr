@@ -6,7 +6,13 @@
 //   Solve all (AI, once: each question solved step by step and checked) ->
 //   Publish (Klass8 confirms it has the right to publish the paper).
 // Using a paper: the list of papers a person can see, and the whole paper as
-// one pack the phone keeps for offline use.
+// one pack the phone keeps for offline use. Klass8's GCE papers are kept as
+// their printed pages (images on the server, the klass8.com watermark already
+// in them) and are read in the app only: each page comes through a signed link
+// that lasts a few hours, never as a file to save.
+import { createReadStream, existsSync, rmSync, statSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { HttpError, created, now, ok, readJson } from '../lib/http.js';
 import { requireAccess, requireUser } from '../lib/auth.js';
 import { requireAdmin } from '../lib/adminAuth.js';
@@ -16,7 +22,7 @@ import { isSubjectId, subjectTitle } from '../lib/subjects.js';
 import { readDocument } from '../lib/docs.js';
 import { notify } from '../lib/notify.js';
 import { securityEvent } from '../lib/monitor.js';
-import { buildPack, isRunning, jobOf, levelOf, paperOut, questionOut, startExtract, startSolve, visiblePapers } from '../lib/past.js';
+import { PAST_DOCS, buildPack, docPages, isRunning, jobOf, levelOf, paperOut, questionOut, startExtract, startSolve, visiblePapers } from '../lib/past.js';
 import { PAPER_PRICE, unlockPaper } from './billing.js';
 import { publicAdmin } from '../lib/adminAuth.js';
 import { signJwt, verifyJwt } from '../lib/crypto.js';
@@ -182,9 +188,12 @@ const EDIT = {
       if (status === 'published' && p.status !== 'published') {
         busy(p);
         const info = await fullPaper(env, p);
-        if (!info.counts.questions) throw new HttpError(400, 'Find the questions first.', 'invalid_input');
-        if (info.counts.solved < info.counts.questions) throw new HttpError(400, 'Solve every question first, so students get every answer and the board works offline.', 'invalid_input');
-        if (info.counts.mcqWithoutKey) throw new HttpError(400, `Give the correct letter for the ${info.counts.mcqWithoutKey} multiple-choice question${info.counts.mcqWithoutKey > 1 ? 's' : ''} without one.`, 'invalid_input');
+        // a paper kept as its printed pages has no questions to check
+        if (!docPages(p)) {
+          if (!info.counts.questions) throw new HttpError(400, 'Find the questions first.', 'invalid_input');
+          if (info.counts.solved < info.counts.questions) throw new HttpError(400, 'Solve every question first, so students get every answer and the board works offline.', 'invalid_input');
+          if (info.counts.mcqWithoutKey) throw new HttpError(400, `Give the correct letter for the ${info.counts.mcqWithoutKey} multiple-choice question${info.counts.mcqWithoutKey > 1 ? 's' : ''} without one.`, 'invalid_input');
+        }
         if (who.kind === 'klass8') {
           if (b.rightsConfirmed !== true) throw new HttpError(400, 'Confirm that Klass8 has the right to publish this paper.', 'rights_needed');
           f.rights = JSON.stringify({ by: who.name, id: who.id, at: now(), statement: 'Klass8 has permission to publish this paper to everyone, or wrote it.' });
@@ -226,6 +235,7 @@ const EDIT = {
       env.DB.prepare('DELETE FROM past_sources WHERE paper_id = ?').bind(id),
       env.DB.prepare('DELETE FROM past_papers WHERE id = ?').bind(id),
     ]);
+    if (docPages(p)) rmSync(docDir(id), { recursive: true, force: true });
     return ok({ deleted: true });
   },
 
@@ -404,7 +414,9 @@ export const teacher = Object.fromEntries(Object.entries(EDIT).map(([k, f]) => [
 export async function listPapers(request, env) {
   const user = await requireUser(request, env);
   const subject = new URL(request.url).searchParams.get('subject');
-  const papers = await visiblePapers(env, user, { subject: subject && isSubjectId(subject) ? subject : null });
+  // apps from before papers were kept as pages cannot open them: they get the others
+  const readsPages = Number(request.headers.get('x-klass8-client')) >= 3;
+  const papers = (await visiblePapers(env, user, { subject: subject && isSubjectId(subject) ? subject : null })).filter((p) => readsPages || !docPages(p));
   const counts = new Map();
   if (papers.length) {
     const { results } = await env.DB.prepare(`SELECT paper_id, COUNT(*) AS n, SUM(CASE WHEN kind = 'mcq' THEN 1 ELSE 0 END) AS mcq FROM past_questions WHERE paper_id IN (${papers.map(() => '?').join(', ')}) GROUP BY paper_id`)
@@ -424,14 +436,54 @@ export async function paperPack(request, env, id) {
   const p = papers.find((x) => x.id === id);
   if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
   if (p.kind === 'practice') requireAccess(user, env);
+  if (docPages(p)) throw new HttpError(409, 'This paper opens in the reader. Update Klass8 to read it.', 'read_only');
   return ok({ pack: await buildPack(env, p) });
+}
+
+// ---------- reading a paper kept as its printed pages ----------
+const PAGE_LINK_TTL = 6 * 3600;
+const docDir = (id) => resolve(PAST_DOCS(), id);
+
+// GET /v1/past/:id/view  -> the paper, the size of each page, and where each
+// page is read from (a signed link, for this person, for a few hours)
+export async function paperView(request, env, id) {
+  const user = await requireUser(request, env);
+  const p = (await visiblePapers(env, user)).find((x) => x.id === id);
+  const sizes = p && docPages(p);
+  if (!sizes) throw new HttpError(404, 'Paper not found.', 'not_found');
+  const token = await signJwt({ sub: p.id, u: user.id, kind: 'past_page' }, env.JWT_SECRET, PAGE_LINK_TTL);
+  return ok({ paper: paperOut(p), pages: sizes.map(([w, h], i) => ({ n: i + 1, w, h })), base: `/v1/past-page/${token}/`, expiresIn: PAGE_LINK_TTL });
+}
+
+// GET /v1/past-page/:token/:n  -> one page image (shown in the reader, never offered as a download)
+export async function pageImage(request, env, token, n) {
+  const claims = await verifyJwt(token, env.JWT_SECRET).catch(() => null);
+  if (!claims || claims.kind !== 'past_page' || !/^[A-Za-z0-9-]{8,64}$/.test(claims.sub || '')) throw new HttpError(404, 'Not found.', 'not_found');
+  const dir = docDir(claims.sub);
+  const path = resolve(dir, `${Number(n)}.png`);
+  if (!path.startsWith(dir + sep) || !existsSync(path)) throw new HttpError(404, 'Not found.', 'not_found');
+  return new Response(Readable.toWeb(createReadStream(path)), {
+    status: 200,
+    headers: {
+      'content-type': 'image/png',
+      'content-length': String(statSync(path).size),
+      'content-disposition': 'inline',
+      'cache-control': 'private, max-age=21600',
+      'x-content-type-options': 'nosniff',
+      'x-robots-tag': 'noindex, noimageindex',
+    },
+  });
 }
 
 // ---------- downloading a paper ----------
 // Klass8's GCE papers download (as PDFs, made on the phone) for 50 FCFA each,
 // solutions included; a teacher's own papers are free for their classes, and
 // staff accounts are free. The app shows the download only when allowed.
+// Klass8's GCE papers are read in the app only for now (owner's decision, 2026-12-10):
+// no PDF download, no unlock. Set to true to open downloads again.
+const KLASS8_DOWNLOADS_OPEN = false;
 async function downloadState(env, user, p) {
+  if (p.owner_kind === 'klass8' && !KLASS8_DOWNLOADS_OPEN && !user.is_admin) return { download: false, free: false, closed: true, price: PAPER_PRICE, credits: 0 };
   const free = p.owner_kind !== 'klass8' || Boolean(user.is_admin);
   const unlocked = free || Boolean(await env.DB.prepare('SELECT 1 FROM paper_unlocks WHERE user_id = ? AND paper_id = ?').bind(user.id, p.id).first());
   const c = await env.DB.prepare('SELECT credits FROM paper_credits WHERE user_id = ?').bind(user.id).first();
@@ -452,6 +504,7 @@ export async function unlockForDownload(request, env, id) {
   const p = (await visiblePapers(env, user)).find((x) => x.id === id);
   if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
   const state = await downloadState(env, user, p);
+  if (state.closed) throw new HttpError(403, 'Downloads are closed for now. Read the paper in the app.', 'closed');
   if (state.download) return ok(state);
   if (!(await unlockPaper(env, user.id, id))) throw new HttpError(402, `Buy paper credits first (${PAPER_PRICE} FCFA a paper).`, 'no_credits');
   return ok(await downloadState(env, user, p));
@@ -479,6 +532,11 @@ export async function exportZip(request, env, token) {
   const files = {};
   const index = [];
   for (const p of papers) {
+    if (docPages(p)) {
+      // kept as printed pages on the server (the owners have the original PDFs)
+      index.push(`${subjectTitle(p.subject)}, ${p.year}${p.session ? ` ${p.session}` : ''} Paper ${p.paper}: ${docPages(p).length} printed pages, ${p.status}`);
+      continue;
+    }
     const dir = `Klass8 past papers/${safeName(subjectTitle(p.subject))}/${safeName(`${p.year} Paper ${p.paper}${p.session ? ` ${p.session}` : ''}${p.kind === 'practice' ? ' (Klass8 practice)' : ''}${p.status !== 'published' ? ' (draft)' : ''}`)}`;
     const { results: rows } = await env.DB.prepare('SELECT * FROM past_questions WHERE paper_id = ? ORDER BY n').bind(p.id).all();
     const questions = rows.map((r) => questionOut(r, { solution: true }));

@@ -44,6 +44,8 @@ export async function initiatePayment(request, env) {
   const planId = oneOf(b.plan, 'Plan', Object.keys(PLANS));
   const plan = PLANS[planId];
   // papers: how many papers (credits); months: how many months of the plan
+  // Paper downloads are closed for now (2026-12-10), so paper credits are not sold.
+  if (planId === 'papers') throw new HttpError(403, 'Past paper downloads are closed for now. Read the papers in the app.', 'closed');
   const months = planId === 'month' ? int(b.months ?? 1, 'Months', { min: 1, max: MAX_MONTHS }) : planId === 'papers' ? oneOf(Number(b.papers), 'Papers', PAPER_PACKS) : 1;
   const mode = checkoutMode(env);
   if (setting('payments_off') === 'on') throw new HttpError(503, 'Payments are paused for a short while. Please try again later; your account stays open meanwhile.', 'payments_paused');

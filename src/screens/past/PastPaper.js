@@ -4,6 +4,7 @@
 // download, its solutions then free), and every question to open, answer, or watch solved on the board.
 // The paper is kept on the phone the first time it opens, so all of this
 // works without internet.
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -50,6 +51,7 @@ function DownloadRow({ icon, title, sub, busy, onPress, first }) {
 const firstLine = (q) => String(q.text || q.parts?.[0]?.text || '').replace(/\s+/g, ' ').trim();
 
 export default function PastPaper({ navigation, route }) {
+  usePreventScreenCapture();
   const { prefs } = useApp();
   const L = useL();
   const lang = prefs.lang;
@@ -88,12 +90,17 @@ export default function PastPaper({ navigation, route }) {
     let live = true;
     openPaper(id, version).then(
       (p) => live && setPack(p),
-      (e) => live && setError(e)
+      (e) => {
+        if (!live) return;
+        // a GCE paper kept as its printed pages opens in the reader
+        if (e?.code === 'read_only') navigation.replace('PastRead', { id, doc: true, title });
+        else setError(e);
+      }
     );
     return () => {
       live = false;
     };
-  }, [id, version]);
+  }, [id, version, navigation, title]);
 
   const makePdf = async (variant) => {
     setPdf(variant);
@@ -154,7 +161,10 @@ export default function PastPaper({ navigation, route }) {
                 </V>
                 {!!pack.teacher && <T c="font-body-sm text-body-sm text-secondary">{`${L('Added by', 'Ajoutée par')} ${pack.teacher}`}</T>}
                 {mcq > 0 ? (
-                  <Cta label={L('Sit the paper', 'Composer l’épreuve')} icon="timer" onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />
+                  <>
+                    <Cta label={L('Sit the paper', 'Composer l’épreuve')} icon="timer" onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />
+                    <Cta variant="soft" icon={null} lead="description" h="h-11" label={L('Read the paper', 'Lire l’épreuve')} onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version })} />
+                  </>
                 ) : (
                   <Cta label={L('Start answering', 'Commencer à répondre')} icon="edit_note" onPress={() => openQ(0, 'answer')} />
                 )}
@@ -172,7 +182,7 @@ export default function PastPaper({ navigation, route }) {
                   <DownloadRow icon="fact_check" title={L('Answers and marking guide', 'Réponses et barème')} sub={L('To check your answers quickly', 'Pour vérifier vos réponses vite')} busy={pdf === 'guide'} onPress={() => makePdf('guide')} />
                 </V>
                 </V>
-              ) : access && !STORE_BUILD ? (
+              ) : access && !access.closed && !STORE_BUILD ? (
                 <V c="rounded-2xl border border-surface-container bg-surface-container-lowest p-space-md gap-space-sm">
                   <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '800' }}>
                     {L(`Download this paper: ${access.price} FCFA`, `Télécharger cette épreuve : ${access.price} FCFA`)}

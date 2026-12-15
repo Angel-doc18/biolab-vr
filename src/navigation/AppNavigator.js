@@ -51,6 +51,7 @@ import PastPapers from '../screens/past/PastPapers';
 import PastPaper from '../screens/past/PastPaper';
 import PastQuestion from '../screens/past/PastQuestion';
 import PastSit from '../screens/past/PastSit';
+import PastRead from '../screens/past/PastRead';
 import PastEdit from '../screens/past/PastEdit';
 import PastEditor from '../screens/past/PastEditor';
 import TestPapers from '../screens/past/TestPapers';
@@ -160,7 +161,7 @@ const PUBLIC = ['Splash', 'Welcome', 'Language', 'Register', 'Login', 'Otp', 'Fo
 // What a student whose free month has ended (and who has not paid) can still
 // open: signing in and out, setting up the account, the platform charges and
 // settings. Anything else leads to the platform charges.
-const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'FollowChild', 'SchoolSystem', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'AiProfile', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit'];
+const OPEN_WHEN_LOCKED = [...PUBLIC, 'Role', 'FollowChild', 'SchoolSystem', 'SchoolKind', 'ClassPick', 'ExamYear', 'Series', 'Subjects', 'School', 'Grade', 'StudyTime', 'Reminder', 'SetupDone', 'Paywall', 'Pay', 'Voucher', 'Settings', 'AiProfile', 'Offline', 'Invite', 'PartnerKind', 'PastPapers', 'PastPaper', 'PastQuestion', 'PastSit', 'PastRead'];
 
 // Parents and teachers whose time has ended keep their own tools: a parent's
 // children, reports and payments for them, a teacher's classes. The lessons,
@@ -264,6 +265,7 @@ export default function AppNavigator() {
         <Stack.Screen name="PastPaper" component={PastPaper} />
         <Stack.Screen name="PastQuestion" component={PastQuestion} />
         <Stack.Screen name="PastSit" component={PastSit} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="PastRead" component={PastRead} />
         <Stack.Screen name="PastEdit" component={PastEdit} />
         <Stack.Screen name="PastEditor" component={PastEditor} />
         <Stack.Screen name="TestPapers" component={TestPapers} />

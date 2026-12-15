@@ -1,6 +1,7 @@
 // Sitting the multiple-choice part of a GCE past paper, timed as in the
 // examination, then marked on the phone (no internet, no AI) with every
 // correction: the right letter, and the worked solution of each question.
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ic, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
@@ -11,6 +12,7 @@ import { markChoices, openPaper, optionLetter, optionText } from '../../lib/past
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 export default function PastSit({ navigation, route }) {
+  usePreventScreenCapture();
   const { prefs } = useApp();
   const L = useL();
   const { id, version } = route.params || {};

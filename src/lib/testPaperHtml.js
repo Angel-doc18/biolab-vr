@@ -209,3 +209,30 @@ ${structured.length ? `<table class="sec"><tr><td>Marking scheme</td><td class="
 <div class="copy">Marking guide prepared by Klass8</div>
 </body></html>`;
 }
+
+// The same paper for reading in the app: Klass8's watermark over every page,
+// text that cannot be selected, sized for a phone screen.
+const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="170"><text x="120" y="92" text-anchor="middle" transform="rotate(-28 120 85)" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" fill="rgb(2,40,123)" fill-opacity="0.11">klass8.com</text></svg>`;
+const VIEW_CSS = `html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{padding:14px 14px 28px;max-width:820px;margin:0 auto}
+body::after{content:"";position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:50;background-image:url("data:image/svg+xml,${encodeURIComponent(MARK_SVG)}");background-repeat:repeat}
+img{-webkit-user-drag:none;pointer-events:none}`;
+export function gceViewHtml(pack, subjectTitle) {
+  // a paper still as its printed pages (not yet read by the night engine): the pages themselves
+  // (or each question cut from the printed page): the printed images, each under its label
+  const asPages = pack.questions.length > 0 && pack.questions.every((q) => q.page && !q.text);
+  if (asPages) {
+    const pageOf = (n) => (pack.pages || []).find((x) => x.n === n);
+    const imgs = pack.questions
+      .map((q) => {
+        const pg = pageOf(q.page);
+        return pg ? `<div class="lab">${esc(q.label)}</div><img class="pg" src="data:${pg.mime};base64,${pg.data}"/>` : '';
+      })
+      .join('');
+    return `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>body{margin:0;background:#fff}.lab{font:bold 13px Arial,sans-serif;color:#02287B;padding:10px 10px 4px}.pg{display:block;width:100%;margin:0 0 6px;border-bottom:1px solid #ddd}${VIEW_CSS}</style></head><body>${imgs}<div class="copy" style="text-align:center;font:12px Arial;padding:8px">Klass8, klass8.com. Read in the app only.</div></body></html>`;
+  }
+  return gcePaperHtml({ ...pack, pages: [] }, subjectTitle)
+    .replace('<meta charset="utf-8"/>', '<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>')
+    .replace('</style>', `${VIEW_CSS}</style>`)
+    .replace('Past paper copy from Klass8', 'Klass8, klass8.com. Read in the app only.');
+}

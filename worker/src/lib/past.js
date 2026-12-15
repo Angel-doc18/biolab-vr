@@ -9,6 +9,17 @@ import { solveOne, task } from './study.js';
 import { subjectTitle } from './subjects.js';
 
 export const levelOf = (subject) => (String(subject).startsWith('a-') ? 'A' : 'O');
+
+// A paper kept as its printed pages: one image per page in PAST_DOCS/<id>/<n>.png.
+export const PAST_DOCS = () => process.env.PAST_DOCS || `${process.env.DATA_DIR || '/data'}/past-docs`;
+export const docPages = (p) => {
+  try {
+    const list = p?.doc_pages ? JSON.parse(p.doc_pages) : null;
+    return Array.isArray(list) && list.length ? list : null;
+  } catch {
+    return null;
+  }
+};
 // The examination class a paper is written for (the AI explains at that level).
 const examClass = (subject) => (levelOf(subject) === 'A' ? 'Upper Sixth' : 'Form 5');
 
@@ -84,6 +95,7 @@ export const questionText = (q) =>
 // ---------- reading a paper, word for word ----------
 const PAPER_SYSTEM = (subject) => `You copy pages of a ${subjectTitle(subject)} examination paper (Cameroon GCE Board) into data, exactly as they are printed, so students see the real questions of that paper.
 - Copy every word, number, unit, symbol, chemical formula and punctuation mark exactly as printed. Do not correct, reword, shorten, summarise, explain, translate or add anything. Keep the spelling and the capital letters. Write powers and indices as printed (cm³, m s⁻², H₂O, 10⁻³).
+- Write all mathematics in plain text with Unicode symbols: x², √(x + 1), (3x + 2)/(x − 1), ∫, Σ, ≤, ≥, ≠, π, θ, °. Never use LaTeX and never write a backslash.
 - One item per numbered question (1, 2, 3 ...). The text before its parts goes in "stem"; its parts (a), (b), (i), (ii) ... go in "parts" in order, each with its label as printed (for example "a", "b(i)") and its text and marks exactly as printed.
 - Multiple choice: the question in "stem" and every option in "options" exactly as printed, each starting with its letter ("A. ..."). Never say which option is correct.
 - Leave out the cover page, instructions to candidates, page numbers, headers, footers, "Turn over" and the blank lines for answers.
@@ -147,7 +159,7 @@ function pieces(text, size = 20_000) {
   return out;
 }
 
-async function readPaper(env, subject, { text, image }, test = false) {
+export async function readPaper(env, subject, { text, image }, test = false) {
   const r = await task(env, {
     system: test ? TEST_SYSTEM(subject) : PAPER_SYSTEM(subject),
     prompt: text ? `The paper's text:\n\"\"\"\n${text}\n\"\"\"` : 'The page is in the photo.',
@@ -227,11 +239,20 @@ export function startExtract(env, paper) {
     const failed = [];
     await setJob(env, paper.id, { kind: 'extract', done, total });
     const read = async (args, page) => {
-      try {
-        for (const q of await readPaper(env, paper.subject, args, paper.kind === 'test')) found.push({ ...q, page });
-      } catch (e) {
-        failed.push(page ? `page ${page}` : 'a file');
-        console.error('past_extract', e?.message);
+      // The free vision keys allow only a few pages a minute: wait and try again.
+      for (let tries = 0; ; tries++) {
+        try {
+          for (const q of await readPaper(env, paper.subject, args, paper.kind === 'test')) found.push({ ...q, page });
+          break;
+        } catch (e) {
+          if (tries < 12) {
+            await new Promise((r) => setTimeout(r, 16_000));
+            continue;
+          }
+          failed.push(page ? `page ${page}` : 'a file');
+          console.error('past_extract', e?.message);
+          break;
+        }
       }
       done += 1;
       await setJob(env, paper.id, { kind: 'extract', done, total });
@@ -357,6 +378,7 @@ export const paperOut = (p, extra = {}) => ({
   status: p.status,
   version: p.version,
   updatedAt: p.updated_at,
+  ...(docPages(p) ? { format: 'document', docPages: docPages(p).length } : {}),
   ...extra,
 });
 
