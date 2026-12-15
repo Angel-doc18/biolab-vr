@@ -16,6 +16,8 @@ import { subjectName, userLevel } from '../../data/subjects';
 const KIND = { 1: ['Multiple choice', 'QCM'], 2: ['Structured', 'Structurée'], 3: ['Practical', 'Pratique'] };
 export const duration = (m) => (m ? (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`) : null);
 const isMock = (p) => /mock/i.test(p.session || '');
+// the note a printed-page paper carries (A Level: "Multiple choice", "Practical, Group 1"), in French where common
+const NOTE_FR = { 'Multiple choice': 'QCM', Theory: 'Théorie', Practical: 'Pratique', Literature: 'Littérature' };
 
 function Chip({ on, label, onPress }) {
   return (
@@ -49,7 +51,7 @@ function PaperRow({ p, L, lang, first, locked, onPress }) {
   const doc = p.format === 'document';
   const facts = [
     isMock(p) ? `${p.session} ${p.year}` : null,
-    kind[lang === 'fr' ? 1 : 0],
+    p.note != null ? (lang === 'fr' && NOTE_FR[p.note]) || p.note : kind[lang === 'fr' ? 1 : 0],
     doc ? `${p.docPages} ${L(p.docPages === 1 ? 'page' : 'pages', p.docPages === 1 ? 'page' : 'pages')}` : `${p.questions} ${L('questions', 'questions')}`,
     duration(p.minutes),
   ];

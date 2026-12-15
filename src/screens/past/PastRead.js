@@ -17,7 +17,11 @@ import { subjectName } from '../../data/subjects';
 const WebView = Platform.OS === 'web' ? null : require('react-native-webview').WebView;
 
 // "History Paper 1, 2020" / "History Paper 1, Littoral Mock 2025"
-export const paperName = (p, lang, L) => `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}, ${p.session ? `${p.session} ` : ''}${p.year}`;
+// a collection of several years is named by its years ("Economics Paper 2, 2009 to 2024")
+export const paperName = (p, lang, L) => {
+  const span = String(p.note || '').match(/from (\d{4}) to (\d{4})/);
+  return `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}, ${span ? `${span[1]} ${L('to', 'à')} ${span[2]}` : `${p.session ? `${p.session} ` : ''}${p.year}`}`;
+};
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 

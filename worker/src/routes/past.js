@@ -460,12 +460,13 @@ export async function pageImage(request, env, token, n) {
   const claims = await verifyJwt(token, env.JWT_SECRET).catch(() => null);
   if (!claims || claims.kind !== 'past_page' || !/^[A-Za-z0-9-]{8,64}$/.test(claims.sub || '')) throw new HttpError(404, 'Not found.', 'not_found');
   const dir = docDir(claims.sub);
-  const path = resolve(dir, `${Number(n)}.png`);
-  if (!path.startsWith(dir + sep) || !existsSync(path)) throw new HttpError(404, 'Not found.', 'not_found');
+  // a page is a PNG (the black and white O Level scans) or a JPEG (papers kept in their own colours)
+  const [path, type] = [['jpg', 'image/jpeg'], ['png', 'image/png']].map(([ext, t]) => [resolve(dir, `${Number(n)}.${ext}`), t]).find(([f]) => existsSync(f)) || [];
+  if (!path || !path.startsWith(dir + sep)) throw new HttpError(404, 'Not found.', 'not_found');
   return new Response(Readable.toWeb(createReadStream(path)), {
     status: 200,
     headers: {
-      'content-type': 'image/png',
+      'content-type': type,
       'content-length': String(statSync(path).size),
       'content-disposition': 'inline',
       'cache-control': 'private, max-age=21600',
