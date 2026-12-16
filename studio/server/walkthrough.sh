@@ -11,6 +11,10 @@
 #      until it is made, so walkthrough-all.sh can make the next one after it.
 # Progress: /opt/klass8-studio/walkthrough.log
 #   nohup sh /opt/klass8-studio/repo/studio/server/walkthrough.sh [topic] > /dev/null 2>&1 &
+# Switches (environment):
+#   ONLY_AI=1     only the AI passes (to check the answers before filming)
+#   SKIP_AI=1     no AI passes (the answers are already stored)
+#   NO_PUBLISH=1  keep the video in the Studio, off klass8.com/videos
 set -u
 TOPIC=${1:-student-tour}
 ROOT=/opt/klass8-studio
@@ -22,9 +26,13 @@ case "$TOPIC" in
   student-tour) DEFAULT_AI=lesson,listen,diagram,label,practical,workspace,chat,paper2,board,written ;;
   teacher-tour) DEFAULT_AI=ttest,tapprove,tassist ;;
   parent-tour) DEFAULT_AI=phelp ;;
+  tutor-diagram) DEFAULT_AI=open,explain,labels ;;
+  tutor-board) DEFAULT_AI=open,type,solve ;;
+  tutor-experiment) DEFAULT_AI=open,whole,starch,sugar,protein,fat ;;
   *) DEFAULT_AI= ;;
 esac
 AI_CLIPS=${AI_CLIPS:-$DEFAULT_AI}
+[ "${SKIP_AI:-}" = 1 ] && AI_CLIPS=
 say() { echo "$(date -u +%FT%TZ) $*" >> "$LOG"; }
 
 say "start: $TOPIC"
@@ -49,8 +57,9 @@ if [ -n "$AI_CLIPS" ]; then
     rm -f /tmp/k8-misses.jsonl
   done
 else
-  say "no step of $TOPIC uses the AI: straight to the video"
+  say "no AI passes for $TOPIC: straight to the video"
 fi
+if [ "${ONLY_AI:-}" = 1 ]; then say "AI passes of $TOPIC done (no video asked)"; exit 0; fi
 JOB=$(docker exec klass8-studio sh -c "cd /repo/studio && STUDIO_QUEUE=/queue node src/enqueue.js $TOPIC en now keep" 2>> "$LOG" | tail -1)
 say "the video: queued as $JOB"
 # wait for it (the Studio makes one video at a time; at most 17 hours)
@@ -60,7 +69,8 @@ while [ $i -lt 1020 ]; do
   case "$status" in
     ready)
       say "done: $TOPIC is made (see the Studio tab, or $ROOT/out)"
-      # straight onto the videos page of the website
+      # straight onto the videos page of the website (unless held back)
+      if [ "${NO_PUBLISH:-}" = 1 ]; then say "kept in the Studio, not published: $TOPIC ($JOB)"; exit 0; fi
       if sh $ROOT/repo/studio/server/publish-video.sh "$JOB" >> $ROOT/walkthrough.log 2>&1; then say "published: $TOPIC is on klass8.com/videos"; else say "publishing $TOPIC failed (see above)"; fi
       exit 0 ;;
     failed|deleted|missing) say "the video of $TOPIC did not finish: $status (see $ROOT/out/$JOB.log)"; exit 1 ;;
