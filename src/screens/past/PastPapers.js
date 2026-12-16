@@ -1,8 +1,9 @@
 // GCE past papers: every paper this person can see, by level, subject, paper
 // and year. Klass8's GCE papers are their printed pages and open straight into
-// the reader (one tap); regional mock papers are listed apart, as they are not
-// set by the GCE Board. Practice papers and teachers' papers open their own
-// page. Teachers can add their own papers from here.
+// the reader (one tap). Mock exams (set by regional boards, not the GCE Board)
+// have their own tab, apart from the real GCE papers. Practice papers and
+// teachers' papers open their own page. Teachers can add their own papers from
+// here.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
 import { Ic, P, T, V } from '../../ui/kit';
@@ -16,6 +17,8 @@ import { subjectName, userLevel } from '../../data/subjects';
 const KIND = { 1: ['Multiple choice', 'QCM'], 2: ['Structured', 'Structurée'], 3: ['Practical', 'Pratique'] };
 export const duration = (m) => (m ? (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`) : null);
 const isMock = (p) => /mock/i.test(p.session || '');
+// the tab a paper belongs to: the real GCE papers, the mock exams or the practice papers
+const tabOf = (p) => (p.kind === 'practice' ? 'practice' : isMock(p) ? 'mock' : 'past');
 // the note a printed-page paper carries (A Level: "Multiple choice", "Practical, Group 1"), in French where common
 const NOTE_FR = { 'Multiple choice': 'QCM', Theory: 'Théorie', Practical: 'Pratique', Literature: 'Littérature' };
 
@@ -95,7 +98,7 @@ export default function PastPapers({ navigation, route }) {
   const [refreshing, setRefreshing] = useState(false);
   const [subject, setSubject] = useState(route.params?.subject || current || 'all');
   const [paper, setPaper] = useState(0);
-  const [kind, setKind] = useState(route.params?.kind || 'past'); // 'past' (free) | 'practice' (full access)
+  const [kind, setKind] = useState(route.params?.kind || 'past'); // 'past' (GCE, free) | 'mock' (free) | 'practice' (full access)
   const [level, setLevel] = useState(userLevel(user));
 
   const load = useCallback(async () => {
@@ -112,8 +115,8 @@ export default function PastPapers({ navigation, route }) {
   }, [load, navigation]);
 
   const every = data?.papers || [];
-  const hasPractice = every.some((p) => p.kind === 'practice');
-  const ofKind = every.filter((p) => (p.kind || 'past') === kind);
+  const tabs = ['past', 'mock', 'practice'].filter((k) => every.some((p) => tabOf(p) === k));
+  const ofKind = every.filter((p) => tabOf(p) === kind);
   const levels = ['O', 'A'].filter((l) => ofKind.some((p) => p.level === l));
   const lv = levels.includes(level) ? level : levels[0] || level;
   const all = ofKind.filter((p) => p.level === lv);
@@ -128,9 +131,7 @@ export default function PastPapers({ navigation, route }) {
   const inSubject = all.filter((p) => sub === 'all' || p.subject === sub);
   const kinds = [...new Set(inSubject.map((p) => p.paper))].sort();
   const shown = inSubject.filter((p) => !paper || p.paper === paper);
-  const real = shown.filter((p) => !isMock(p));
-  const mocks = shown.filter(isMock);
-  const years = [...new Set(real.map((p) => p.year))].sort((a, b) => b - a);
+  const years = [...new Set(shown.map((p) => p.year))].sort((a, b) => b - a);
   const kept = all.filter((p) => p.kept).length;
   const span = all.length ? [Math.min(...all.map((p) => p.year)), Math.max(...all.map((p) => p.year))] : null;
 
@@ -158,7 +159,7 @@ export default function PastPapers({ navigation, route }) {
                 {data ? `${all.length} ${L(all.length === 1 ? 'paper' : 'papers', all.length === 1 ? 'épreuve' : 'épreuves')}` : L('Past papers', 'Annales')}
               </T>
               <T c="font-body-sm text-body-sm" style={{ color: 'rgba(255,255,255,0.82)' }}>
-                {kind === 'past'
+                {kind !== 'practice'
                   ? [lv === 'A' ? L('Advanced Level', 'Advanced Level') : L('Ordinary Level', 'Ordinary Level'), span ? (span[0] === span[1] ? String(span[0]) : `${span[0]} ${L('to', 'à')} ${span[1]}`) : null].filter(Boolean).join(', ')
                   : kept
                     ? `${kept} ${L('saved on this phone', 'sur ce téléphone')}`
@@ -169,7 +170,9 @@ export default function PastPapers({ navigation, route }) {
           <T c="font-body-sm text-body-sm" style={{ color: 'rgba(255,255,255,0.9)', lineHeight: 20 }}>
             {kind === 'past'
               ? L('Every paper exactly as it was printed, page by page. Tap a paper to read it.', 'Chaque épreuve telle qu’elle a été imprimée, page par page. Touchez une épreuve pour la lire.')
-              : L('The questions, each solved step by step. Saved papers work without internet.', 'Les questions, chacune résolue pas à pas. Les épreuves gardées marchent sans internet.')}
+              : kind === 'mock'
+                ? L('Mock exams set by regional boards to prepare for the GCE, not by the GCE Board. Each one exactly as it was printed.', 'Des examens blancs préparés par les régions pour le GCE, pas par l’Office du GCE. Chacun tel qu’il a été imprimé.')
+                : L('The questions, each solved step by step. Saved papers work without internet.', 'Les questions, chacune résolue pas à pas. Les épreuves gardées marchent sans internet.')}
           </T>
         </V>
 
@@ -184,14 +187,15 @@ export default function PastPapers({ navigation, route }) {
           </P>
         )}
 
-        {hasPractice && (
+        {tabs.length > 1 && (
           <Segments
             value={kind}
             onChange={(k) => (setKind(k), setPaper(0))}
             items={[
-              ['past', L('GCE past papers', 'Annales du GCE'), L('Free', 'Gratuites')],
-              ['practice', L('Practice papers', 'Épreuves d’entraînement'), L('Full access', 'Accès complet')],
-            ]}
+              ['past', L('GCE papers', 'Annales GCE'), L('Free', 'Gratuites')],
+              ['mock', L('Mock exams', 'Examens blancs'), L('Free', 'Gratuits')],
+              ['practice', L('Practice', 'Entraînement'), L('Full access', 'Accès complet')],
+            ].filter(([k]) => tabs.includes(k))}
           />
         )}
         {kind === 'practice' && (
@@ -253,14 +257,9 @@ export default function PastPapers({ navigation, route }) {
             ))
           : years.map((y) => (
               <Group key={y} title={String(y)}>
-                {rows(real.filter((p) => p.year === y).sort(bySubject))}
+                {rows(shown.filter((p) => p.year === y).sort(bySubject))}
               </Group>
             ))}
-        {kind === 'past' && mocks.length > 0 && (
-          <Group title={L('Regional mock papers', 'Examens blancs régionaux')} note={L('Set by regional examination boards to prepare for the GCE.', 'Préparés par les régions pour s’entraîner au GCE.')}>
-            {rows([...mocks].sort((a, b) => b.year - a.year || bySubject(a, b)))}
-          </Group>
-        )}
       </V>
     </Screen>
   );
