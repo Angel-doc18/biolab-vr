@@ -4,7 +4,7 @@
 // download, its solutions then free), and every question to open, answer, or watch solved on the board.
 // The paper is kept on the phone the first time it opens, so all of this
 // works without internet.
-import { usePreventScreenCapture } from 'expo-screen-capture';
+import { useNoCapture } from '../../lib/noCapture';
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -51,7 +51,7 @@ function DownloadRow({ icon, title, sub, busy, onPress, first }) {
 const firstLine = (q) => String(q.text || q.parts?.[0]?.text || '').replace(/\s+/g, ' ').trim();
 
 export default function PastPaper({ navigation, route }) {
-  usePreventScreenCapture();
+  useNoCapture();
   const { prefs } = useApp();
   const L = useL();
   const lang = prefs.lang;
