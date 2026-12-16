@@ -101,6 +101,8 @@ export default function Workspace({ navigation, route }) {
   const run = useRef(0);
   const timer = useRef(null);
   const scroller = useRef(null);
+  // where the board and each step sit on the page (to keep the step being written in view)
+  const where = useRef({ page: 0, board: 0, steps: {} });
   // Where the explanation is: the step and the sentence being said. When a
   // question is asked in the middle, the place is kept (also on the phone,
   // with the questions asked, for this question) and the explanation goes back
@@ -400,9 +402,20 @@ export default function Workspace({ navigation, route }) {
   const answered = sol && cursor >= n;
   const visible = (i) => showAll || i <= cursor;
 
+  // keep the step being written in view, as the Study board does: on a phone
+  // the page follows the tutor down to the last step
+  useEffect(() => {
+    if (!playing || cursor < 0 || where.current.steps[cursor] == null) return undefined;
+    const t = setTimeout(() => {
+      const w = where.current;
+      scroller.current?.scrollTo?.({ y: Math.max(0, w.page + w.board + w.steps[cursor] - 110), animated: true });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [playing, cursor]);
+
   return (
     <Screen bg="bg-surface" keyboard scrollRef={scroller} header={<StackHeader title={L('Workspace', 'Espace de travail')} subtitle={ctx?.short || name} subtitleColor="on-surface-variant" avatar={false} />}>
-      <V c="pt-space-md pb-space-xl gap-space-md">
+      <V c="pt-space-md pb-space-xl gap-space-md" onLayout={(e) => (where.current.page = e.nativeEvent.layout.y)}>
         {!sol && !busy && (
           <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
             {L(
@@ -423,7 +436,7 @@ export default function Workspace({ navigation, route }) {
 
         {sol && !busy && (
           <>
-            <V c="rounded-xl border border-outline-variant overflow-hidden" style={{ backgroundColor: BOARD }}>
+            <V c="rounded-xl border border-outline-variant overflow-hidden" style={{ backgroundColor: BOARD }} onLayout={(e) => (where.current.board = e.nativeEvent.layout.y)}>
               <V c="px-space-md py-space-sm border-b border-outline-variant gap-1">
                 <T c="font-label-md text-label-md text-on-surface-variant">{fromPhoto ? L('The question read from your photo', 'La question lue sur votre photo') : L('Question', 'Question')}</T>
                 <T c="font-body-md text-body-md text-on-surface" style={{ lineHeight: 22 }}>
@@ -440,7 +453,7 @@ export default function Workspace({ navigation, route }) {
 
               {sol.steps.map((st, i) =>
                 !visible(i) ? null : (
-                  <V key={i} c={`flex-row gap-space-sm px-space-md py-space-sm ${i === cursor && playing ? 'bg-surface-container-low' : ''}`}>
+                  <V key={i} c={`flex-row gap-space-sm px-space-md py-space-sm ${i === cursor && playing ? 'bg-surface-container-low' : ''}`} onLayout={(e) => (where.current.steps[i] = e.nativeEvent.layout.y)}>
                     <P c={`w-8 h-8 rounded-full items-center justify-center ${i === cursor && playing ? 'bg-primary-container' : 'border border-outline-variant'}`} onPress={() => playFrom(i)} accessibilityLabel={`${L('Play step', 'Lire l’étape')} ${i + 1}`} hitSlop={6}>
                       <T c={`font-label-md text-label-md ${i === cursor && playing ? 'text-on-primary' : 'text-on-surface'}`} style={{ fontWeight: '700' }}>
                         {i + 1}
