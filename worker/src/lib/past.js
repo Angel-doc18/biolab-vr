@@ -378,7 +378,7 @@ export const paperOut = (p, extra = {}) => ({
   status: p.status,
   version: p.version,
   updatedAt: p.updated_at,
-  ...(docPages(p) ? { format: 'document', docPages: docPages(p).length } : {}),
+  ...(docPages(p) ? { format: 'document', docPages: docPages(p).length, ...(p.doc_note != null ? { note: p.doc_note } : {}) } : {}),
   ...extra,
 });
 
