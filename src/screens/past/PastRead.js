@@ -3,7 +3,7 @@
 // (only on the paper, never over the print). Other papers are laid out exactly
 // as the GCE prints them. Nothing can be downloaded, copied, saved or printed,
 // and on a phone screenshots and screen recordings of it come out black.
-import { usePreventScreenCapture } from 'expo-screen-capture';
+import { useNoCapture } from '../../lib/noCapture';
 import { createElement, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import { T, V } from '../../ui/kit';
@@ -28,7 +28,12 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // The pages, one under the other on a light desk, a page counter at the bottom.
 // Pages are pictures that cannot be pressed, dragged or selected, so there is
 // nothing to save; printing shows nothing.
-function documentHtml(pages, label) {
+// guard (web only; the apps block capture in the system itself): a web page
+// cannot stop the system's own screenshot tools, so the pages are hidden the
+// moment one is reached for (the Windows or Command key that starts every
+// screenshot shortcut, Print Screen) and whenever Klass8 is not the window in
+// front, so a capture shows blank sheets.
+function documentHtml(pages, label, guard = null) {
   const sheets = pages
     .map(
       (p, i) =>
@@ -48,14 +53,37 @@ body{padding:12px 10px 76px;font-family:system-ui,-apple-system,"Segoe UI",Robot
 .count{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;padding:7px 15px;border-radius:999px;background:rgba(2,40,123,.92);color:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px rgba(2,40,123,.25)}
 .count[hidden]{display:none}
 @media print{html,body{display:none!important}}
+body.shield .sheet img{visibility:hidden}
+.hide{display:none;position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:4;width:min(320px,84vw);padding:16px 18px;border-radius:14px;background:#fff;color:#0f1d3a;text-align:center;font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(2,40,123,.18)}
+.hide b{display:block;font-size:15px;margin-bottom:4px}
+body.shield .hide{display:block}
 </style></head><body>
 ${sheets}
+${guard ? `<div class="hide" role="status"><b>${esc(guard.title)}</b>${esc(guard.body)}</div>` : ''}
 <div class="count" id="count"${pages.length > 1 ? '' : ' hidden'}>1 / ${pages.length}</div>
 <script>
 (function(){
   var stop=function(e){e.preventDefault();return false;};
   ['contextmenu','dragstart','copy','cut','selectstart'].forEach(function(t){document.addEventListener(t,stop,true);});
   document.addEventListener('keydown',function(e){var k=(e.key||'').toLowerCase();if((e.ctrlKey||e.metaKey)&&(k==='s'||k==='p'||k==='c')){e.preventDefault();}},true);
+  ${guard ? `(function(){
+    var held=false,t=null,dead=false;
+    var cover=function(on){if(!dead&&document.body)document.body.classList.toggle('shield',on);};
+    var front=function(){try{return top.document.hasFocus()&&!top.document.hidden;}catch(e){return document.hasFocus()&&!document.hidden;}};
+    var check=function(){if(!held)cover(!front());};
+    var keys=function(e){var k=e.key||'';
+      if(k==='Meta'||k==='OS'||k==='PrintScreen'||e.metaKey||(e.shiftKey&&e.ctrlKey)){held=true;cover(true);clearTimeout(t);t=setTimeout(function(){held=false;check();},1800);}
+      if(k==='PrintScreen'&&navigator.clipboard){navigator.clipboard.writeText('GCE papers on Klass8 cannot be copied.').catch(function(){});}};
+    var docs=[document];try{if(top.document!==document)docs.push(top.document);}catch(e){}
+    docs.forEach(function(d){d.addEventListener('keydown',keys,true);d.addEventListener('keyup',keys,true);d.addEventListener('visibilitychange',check);});
+    var tops=[window];try{if(top!==window)tops.push(top);}catch(e){}
+    tops.forEach(function(w){w.addEventListener('blur',check);w.addEventListener('focus',check);});
+    var poll=setInterval(check,250);
+    window.addEventListener('pagehide',function(){dead=true;clearInterval(poll);
+      docs.forEach(function(d){d.removeEventListener('keydown',keys,true);d.removeEventListener('keyup',keys,true);d.removeEventListener('visibilitychange',check);});
+      tops.forEach(function(w){w.removeEventListener('blur',check);w.removeEventListener('focus',check);});});
+    check();
+  })();` : ''}
   var total=${pages.length},el=document.getElementById('count'),seen={};
   if(!('IntersectionObserver' in window)||total<2)return;
   var io=new IntersectionObserver(function(es){es.forEach(function(e){seen[e.target.getAttribute('data-n')]=e.intersectionRatio;});
@@ -67,7 +95,7 @@ ${sheets}
 }
 
 export default function PastRead({ route }) {
-  usePreventScreenCapture();
+  useNoCapture();
   const { id, version, doc } = route.params || {};
   const { prefs } = useApp();
   const L = useL();
@@ -90,7 +118,17 @@ export default function PastRead({ route }) {
   // made once per paper, so the reader never reloads while it is open
   const html = useMemo(() => {
     if (!view) return '';
-    if (view.pages) return documentHtml(view.pages, 'Page');
+    if (view.pages)
+      return documentHtml(
+        view.pages,
+        L('Page', 'Page'),
+        Platform.OS === 'web'
+          ? {
+              title: L('Paper hidden', 'Épreuve masquée'),
+              body: L('GCE papers are hidden while Klass8 is not in front and cannot be captured. Come back to the paper to read it.', 'Les épreuves du GCE sont masquées quand Klass8 n’est pas au premier plan et ne peuvent pas être capturées. Revenez sur l’épreuve pour la lire.'),
+            }
+          : null
+      );
     return gceViewHtml(view.pack, subjectName(view.pack.subject, 'en'));
   }, [view]);
   const source = useMemo(() => ({ html }), [html]);

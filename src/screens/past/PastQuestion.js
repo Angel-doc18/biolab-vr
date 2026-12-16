@@ -6,7 +6,7 @@
 //   Answer it: multiple choice marked at once on the phone; a written answer
 //     (typed or photographed) marked against the marking guide (one request),
 //     or, with no internet, the marking guide to mark it yourself.
-import { usePreventScreenCapture } from 'expo-screen-capture';
+import { useNoCapture } from '../../lib/noCapture';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, Pressable, useWindowDimensions } from 'react-native';
 import { Ic, Input, P, T, V } from '../../ui/kit';
@@ -124,7 +124,7 @@ function Guide({ q, L }) {
 }
 
 export default function PastQuestion({ navigation, route }) {
-  usePreventScreenCapture();
+  useNoCapture();
   const { prefs, user } = useApp();
   const L = useL();
   const lang = prefs.lang;
