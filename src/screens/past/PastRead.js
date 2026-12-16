@@ -98,7 +98,7 @@ export default function PastRead({ route }) {
   const title = paper ? paperName(paper, prefs.lang, L) : route.params?.title || L('Past paper', 'Épreuve');
 
   return (
-    <Screen scroll={false} pad="" header={<StackHeader title={title} avatar={false} />}>
+    <Screen scroll={false} pad="" header={<StackHeader title={title} titleLines={2} avatar={false} />}>
       {error ? (
         <V c="flex-1 items-center justify-center gap-space-md px-space-lg">
           <ErrorNote error={error} />
