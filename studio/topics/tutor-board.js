@@ -13,7 +13,13 @@ const QUESTION =
   '25.0 cm³ of sodium hydroxide solution was titrated with 0.100 mol/dm³ sulfuric acid. The mean titre was 20.0 cm³. (a) Write the balanced equation for the reaction. (b) Calculate the number of moles of sulfuric acid used. (c) Calculate the concentration of the sodium hydroxide in mol/dm³. (d) Calculate its concentration in g/dm³. (Na = 23, O = 16, H = 1)';
 
 const clips = {
-  open: { account: 'student', max: 25, setup: [LEARN], ops: [w(1000), any('Workspace'), w(3000)] },
+  // opened from the Chemistry topic on titration, so the board works in that topic
+  open: {
+    account: 'student',
+    max: 40,
+    setup: [LEARN],
+    ops: [w(1000), any('Chemistry'), w(2200), { op: 'tap', target: { text: 'Solutions and Titration', exact: true } }, w(2500), any('Workspace: solve on the board'), w(3000)],
+  },
   type: { continue: true, max: 60, ops: [w(600), { op: 'type', target: { placeholder: 'Type or paste a question' }, value: QUESTION, quick: true }, w(1500)] },
   // the play button reads "Pause" while the tutor works and "Replay" once the
   // whole answer has been given
@@ -34,7 +40,7 @@ export default {
   intro: { say: t('This is the Klass8 board. A student types a hard chemistry question, and the tutor solves it on the board, step by step, out loud. Everything happens in real time.') },
   clips,
   steps: [
-    S('open', 'The question', 'Open the Workspace', 'The student opens the Workspace, where any question can be typed or pasted.'),
+    S('open', 'The question', 'Open the Workspace', 'The student opens Chemistry, the topic on solutions and titration, and its Workspace, where any question can be typed or pasted.'),
     S('type', 'The question', 'A four-part titration question', 'Here is a full GCE titration question in four parts, with sulfuric acid, so one mole of acid reacts with two moles of sodium hydroxide. That ratio is the step many candidates miss.'),
     S('solve', 'The board', 'Watch the tutor solve it', 'The student taps Solve it on the board. Watch and listen: the tutor writes each step and explains it, from the balanced equation to the final answer in grams per cubic decimetre.'),
     S('review', 'The board', 'Every step stays on the board', 'Every step stays on the board, so the student can go back over the working at any time.'),

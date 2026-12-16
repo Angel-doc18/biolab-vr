@@ -405,11 +405,13 @@ export default function Workspace({ navigation, route }) {
   // keep the step being written in view, as the Study board does: on a phone
   // the page follows the tutor down to the last step
   useEffect(() => {
-    if (!playing || cursor < 0 || where.current.steps[cursor] == null) return undefined;
+    if (!playing || cursor < 0) return undefined;
+    // a new step is measured just after it appears, so look a moment later
     const t = setTimeout(() => {
       const w = where.current;
+      if (w.steps[cursor] == null) return;
       scroller.current?.scrollTo?.({ y: Math.max(0, w.page + w.board + w.steps[cursor] - 110), animated: true });
-    }, 120);
+    }, 300);
     return () => clearTimeout(t);
   }, [playing, cursor]);
 
