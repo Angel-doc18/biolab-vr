@@ -31,6 +31,19 @@ export const SUBJECTS = {
   'a-physics': { en: 'Physics', fr: 'physique', level: 'A' },
   'a-geology': { en: 'Geology', fr: 'géologie', level: 'A' },
   'a-religion': { en: 'Religious Studies', fr: 'études religieuses', level: 'A' },
+  'a-computer': { en: 'Computer Science', fr: 'informatique', level: 'A' },
+  'a-economics': { en: 'Economics', fr: 'économie', level: 'A' },
+  'a-english': { en: 'English Language', fr: 'anglais', level: 'A' },
+  'a-food': { en: 'Food Science and Nutrition', fr: 'science alimentaire et nutrition', level: 'A' },
+  'a-french': { en: 'French', fr: 'français', level: 'A' },
+  'a-further-maths': { en: 'Further Mathematics', fr: 'mathématiques approfondies', level: 'A' },
+  'a-geography': { en: 'Geography', fr: 'géographie', level: 'A' },
+  'a-history': { en: 'History', fr: 'histoire', level: 'A' },
+  'a-ict': { en: 'Information and Communication Technology', fr: 'technologies de l’information et de la communication', level: 'A' },
+  'a-literature': { en: 'Literature in English', fr: 'littérature anglaise', level: 'A' },
+  'a-maths-mech': { en: 'Pure Mathematics with Mechanics', fr: 'mathématiques pures et mécanique', level: 'A' },
+  'a-maths-stat': { en: 'Pure Mathematics with Statistics', fr: 'mathématiques pures et statistiques', level: 'A' },
+  'a-philosophy': { en: 'Philosophy', fr: 'philosophie', level: 'A' },
 };
 export const SUBJECT_IDS = Object.keys(SUBJECTS);
 // Most subjects one student may take.
