@@ -20,7 +20,8 @@ const clips = {
     account: 'student',
     max: 45,
     setup: [any('Lab')],
-    ops: [w(1000), BIO, w(2200), tap('Nutrition and Health'), w(2200), tap('Food tests: starch, reducing sugar, protein & fat'), w(3500)],
+    // the card opens from its button (the title itself is not a button)
+    ops: [w(1000), BIO, w(2200), tap('Nutrition and Health'), w(3000), any('Start this practical', 'Do it again'), w(3500)],
   },
   whole: { continue: true, max: 420, ops: [w(800), any(WHOLE), w(5000), until(WHOLE, 180000), until(WHOLE, 180000), w(1500)] },
   starch: { continue: true, max: 150, ops: [w(600), ...test('Iodine')] },
