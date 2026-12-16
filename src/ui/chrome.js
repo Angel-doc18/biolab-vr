@@ -99,7 +99,8 @@ export function TabHeader({ title = 'Klass8', subtitle, switcher }) {
 
 // Stack screens: back arrow, optional logo, title + subtitle, right slot.
 // noBack: no back button, for a screen the user cannot leave (the payment gate).
-export function StackHeader({ title, subtitle, subtitleColor = 'primary', logo = false, right, onBack, close, noBack = false, avatar = true, transparent }) {
+// titleLines: 2 lets a long title (a paper's full name) wrap instead of being cut.
+export function StackHeader({ title, subtitle, subtitleColor = 'primary', logo = false, right, onBack, close, noBack = false, avatar = true, transparent, titleLines = 1 }) {
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   const back = onBack || (() => (nav.canGoBack() ? nav.goBack() : nav.navigate('Main')));
@@ -114,7 +115,7 @@ export function StackHeader({ title, subtitle, subtitleColor = 'primary', logo =
           )}
           {logo && <Logo size={30} />}
           <V c="flex-1 min-w-0">
-            <T c="font-headline-sm text-headline-sm text-on-surface" style={{ lineHeight: 20 }} numberOfLines={1}>
+            <T c="font-headline-sm text-headline-sm text-on-surface" style={{ lineHeight: 20 }} numberOfLines={titleLines}>
               {title}
             </T>
             {!!subtitle && (

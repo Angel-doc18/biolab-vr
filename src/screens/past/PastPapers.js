@@ -62,7 +62,7 @@ function PaperRow({ p, L, lang, first, locked, onPress }) {
     <P c={`flex-row items-center gap-space-sm px-space-md py-space-sm ${first ? '' : 'border-t border-surface-container'}`} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}, ${p.session ? `${p.session} ` : ''}${p.year}`}>
       <SubjectIcon id={p.subject} size={44} />
       <V c="flex-1 gap-0.5">
-        <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }} numberOfLines={1}>
+        <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }} numberOfLines={2}>
           {practice ? `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}, ${L('Set', 'Série')} ${String(p.title).match(/Set (\d+)/)?.[1] || ''}` : `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}`}
         </T>
         <T c="font-body-sm text-body-sm text-on-surface-variant" numberOfLines={2}>
