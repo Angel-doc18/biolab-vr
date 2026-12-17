@@ -2,6 +2,13 @@
 // and picks a profile picture.
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
+
+// Choosing a picture needs no permission on Android: the picker opens Android's
+// own photo picker, which hands over only the pictures chosen. Asking for the
+// whole photo library (READ_MEDIA_IMAGES) is blocked in app.json: Google Play
+// allows it only for apps whose main purpose is photos.
+const libraryAccess = () => (Platform.OS === 'android' ? Promise.resolve({ granted: true }) : ImagePicker.requestMediaLibraryPermissionsAsync());
 
 const MAX_B64 = 3_000_000;
 const MAX_SIDE = 1600;
@@ -29,7 +36,7 @@ export async function pickAnswerPhoto(source = 'camera') {
     if (!perm.granted) throw new Error('Camera permission is needed to photograph your answer.');
     res = await ImagePicker.launchCameraAsync(opts);
   } else {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const perm = await libraryAccess();
     if (!perm.granted) throw new Error('Photo library permission is needed to choose your answer.');
     res = await ImagePicker.launchImageLibraryAsync(opts);
   }
@@ -56,7 +63,7 @@ export async function pickProfilePhoto(source = 'library') {
     if (!perm.granted) throw new Error('Camera permission is needed to take your photo.');
     res = await ImagePicker.launchCameraAsync({ ...opts, cameraType: 'front' });
   } else {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const perm = await libraryAccess();
     if (!perm.granted) throw new Error('Photo library permission is needed to choose a picture.');
     res = await ImagePicker.launchImageLibraryAsync(opts);
   }
@@ -82,7 +89,7 @@ export async function pickProfilePhoto(source = 'library') {
 const MAX_RECEIPT_B64 = 1_100_000;
 const RECEIPT_SIDE = 1280;
 export async function pickReceiptPhoto() {
-  const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  const perm = await libraryAccess();
   if (!perm.granted) throw new Error('Photo library permission is needed to choose the screenshot.');
   const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: false, exif: false });
   if (res.canceled || !res.assets?.[0]) return null;
