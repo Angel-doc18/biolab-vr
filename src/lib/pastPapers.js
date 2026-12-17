@@ -175,7 +175,7 @@ export function pdfArgs(pack, variant, lang) {
     messages: pack.questions.map((q) => ({
       role: 'assistant',
       kind: 'solution',
-      body: { ...(q.solution || { steps: [], answer: '' }), label: q.label, question: `${questionText(q)}${q.diagram ? `\n${lang === 'fr' ? '(Le schéma est dans l’application Klass8.)' : '(The diagram is in the Klass8 app.)'}` : ''}` },
+      body: { ...(q.solution || { steps: [], answer: '' }), label: q.label, key: q.key || null, held: !!q.held, question: `${questionText(q)}${q.diagram ? `\n${lang === 'fr' ? '(Le schéma est dans l’application Klass8.)' : '(The diagram is in the Klass8 app.)'}` : ''}` },
     })),
   };
 }

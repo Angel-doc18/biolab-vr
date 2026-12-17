@@ -436,7 +436,13 @@ export async function paperPack(request, env, id) {
   const p = papers.find((x) => x.id === id);
   if (!p) throw new HttpError(404, 'Paper not found.', 'not_found');
   if (p.kind === 'practice') requireAccess(user, env);
-  if (docPages(p)) throw new HttpError(409, 'This paper opens in the reader. Update Klass8 to read it.', 'read_only');
+  if (docPages(p)) {
+    // a printed-page GCE paper: its questions and checked solutions (full access),
+    // once the solutions engine has prepared some
+    const s = parse(p.solutions);
+    if (!s?.verified) throw new HttpError(409, 'The solutions of this paper are being prepared.', 'no_solutions');
+    requireAccess(user, env);
+  }
   return ok({ pack: await buildPack(env, p) });
 }
 

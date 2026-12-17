@@ -6,7 +6,7 @@
 import { useNoCapture } from '../../lib/noCapture';
 import { createElement, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
-import { T, V } from '../../ui/kit';
+import { Ic, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
@@ -94,10 +94,10 @@ ${guard ? `<div class="hide" role="status"><b>${esc(guard.title)}</b>${esc(guard
 </body></html>`;
 }
 
-export default function PastRead({ route }) {
+export default function PastRead({ navigation, route }) {
   useNoCapture();
   const { id, version, doc } = route.params || {};
-  const { prefs } = useApp();
+  const { prefs, pro } = useApp();
   const L = useL();
   const [view, setView] = useState(null); // { paper, pages } for a printed paper, { pack } otherwise
   const [error, setError] = useState(null);
@@ -136,7 +136,29 @@ export default function PastRead({ route }) {
   const title = paper ? paperName(paper, prefs.lang, L) : route.params?.title || L('Past paper', 'Épreuve');
 
   return (
-    <Screen scroll={false} pad="" header={<StackHeader title={title} titleLines={2} avatar={false} />}>
+    <Screen
+      scroll={false}
+      pad=""
+      header={<StackHeader title={title} titleLines={2} avatar={false} />}
+      footer={
+        // a GCE paper whose answers are ready: one tap to sit it, see its
+        // solutions on the board or take the answers as a PDF (full access)
+        view?.paper?.solutions?.ready ? (
+          <P
+            c="mx-margin my-2 h-12 px-space-md rounded-xl bg-primary flex-row items-center gap-space-sm"
+            onPress={() => (pro ? navigation.navigate('PastPaper', { id: view.paper.id, version: view.paper.version, title, doc: true }) : navigation.navigate('Paywall'))}
+            accessibilityRole="button"
+          >
+            <Ic n="fact_check" s={22} c="on-primary" />
+            <T c="flex-1 font-label-lg text-label-lg text-on-primary" style={{ fontWeight: '700' }} numberOfLines={1}>
+              {L('Answers and solutions', 'Réponses et solutions')}
+            </T>
+            <T c="font-label-md text-label-md text-on-primary">{pro ? L('Sit it, solve it', 'Composer, résoudre') : L('Full access', 'Accès complet')}</T>
+            <Ic n="chevron_right" s={20} c="on-primary" />
+          </P>
+        ) : null
+      }
+    >
       {error ? (
         <V c="flex-1 items-center justify-center gap-space-md px-space-lg">
           <ErrorNote error={error} />

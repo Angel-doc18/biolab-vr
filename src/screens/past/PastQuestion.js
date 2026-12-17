@@ -138,6 +138,8 @@ export default function PastQuestion({ navigation, route }) {
   const [marking, setMarking] = useState(false);
   const [marked, setMarked] = useState(null);
   const [selfMark, setSelfMark] = useState(false);
+  // "Next question on the board": the next question opens straight on the board
+  const [autoBoard, setAutoBoard] = useState(false);
 
   useEffect(() => {
     openPaper(id, version).then(setPack, setError);
@@ -165,6 +167,11 @@ export default function PastQuestion({ navigation, route }) {
     setView('board');
     setTimeout(() => explain(boardId, solutionParts(solution, lang), { lang, from: 0 }), 50);
   };
+  useEffect(() => {
+    if (!autoBoard || !q) return;
+    setAutoBoard(false);
+    if (solution) playBoard();
+  }, [autoBoard, q?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markWritten = async (photo) => {
     setMarking(true);
@@ -304,6 +311,25 @@ export default function PastQuestion({ navigation, route }) {
               <V c="bg-surface-container-lowest rounded-xl p-space-md border border-surface-container">
                 <SolutionAnswer id={boardId} body={solution} L={L} lang={lang} teacher={user?.role === 'teacher'} live={view === 'board'} />
               </V>
+            )}
+            {view === 'board' && solution && index < total - 1 && (
+              <Cta
+                variant="dark"
+                icon={null}
+                lead="skip_next"
+                h="h-11"
+                label={L('Next question on the board', 'Question suivante au tableau')}
+                onPress={() => {
+                  stopTalking();
+                  setAutoBoard(true);
+                  setIndex((i) => i + 1);
+                }}
+              />
+            )}
+            {!solution && q.held && (
+              <T c="font-body-sm text-body-sm text-on-surface-variant text-center" style={{ lineHeight: 20 }}>
+                {L('The answer to this question is still being checked by our examiners. It appears here once it is confirmed.', 'La réponse à cette question est encore vérifiée par nos examinateurs. Elle apparaît ici une fois confirmée.')}
+              </T>
             )}
 
             {view === 'answer' && q.kind !== 'mcq' && (
