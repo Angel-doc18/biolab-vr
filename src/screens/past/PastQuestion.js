@@ -142,8 +142,12 @@ export default function PastQuestion({ navigation, route }) {
   const [autoBoard, setAutoBoard] = useState(false);
 
   useEffect(() => {
-    openPaper(id, version).then(setPack, setError);
-  }, [id, version]);
+    openPaper(id, version).then((p) => {
+      setPack(p);
+      // "Solve the whole paper on the board": the first question opens playing
+      if (route.params?.mode === 'board') setAutoBoard(true);
+    }, setError);
+  }, [id, version]); // eslint-disable-line react-hooks/exhaustive-deps
   // a new question: everything starts again (and the voice stops)
   useEffect(() => {
     stopTalking();
@@ -288,7 +292,13 @@ export default function PastQuestion({ navigation, route }) {
               </V>
             )}
             {figure && <Figure source={figure} L={L} />}
-            {q.page && !figure && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('This question uses a figure on the printed page (not kept on the web).', 'Cette question utilise une figure de la page imprimée (non gardée sur le web).')}</T>}
+            {q.page && !figure && !pack.document && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('This question uses a figure on the printed page (not kept on the web).', 'Cette question utilise une figure de la page imprimée (non gardée sur le web).')}</T>}
+            {pack.document && q.figure && (
+              <P c="self-start flex-row items-center gap-1.5 py-1" onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version, doc: true })} accessibilityRole="button">
+                <Ic n="image" s={18} c="primary-container" />
+                <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>{`${L('See the figure on page', 'Voir la figure page')} ${q.page}`}</T>
+              </P>
+            )}
 
             {/* the three ways to work on it */}
             <V c="flex-row p-1 rounded-xl bg-surface-container-low">
