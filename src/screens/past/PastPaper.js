@@ -169,6 +169,9 @@ export default function PastPaper({ navigation, route }) {
                   <Cta label={L('Start answering', 'Commencer à répondre')} icon="edit_note" onPress={() => openQ(0, 'answer')} />
                 )}
                 {mcq > 0 && structured > 0 && <Cta variant="soft" icon={null} lead="edit_note" h="h-11" label={L('Answer the structured questions', 'Répondre aux questions structurées')} onPress={() => openQ(pack.questions.findIndex((q) => q.kind !== 'mcq'), 'answer')} />}
+                {pack.questions.some((q) => q.solution) && (
+                  <Cta variant="soft" icon={null} lead="co_present" h="h-11" label={L('Solve the whole paper on the board', 'Résoudre toute l’épreuve au tableau')} onPress={() => openQ(Math.max(0, pack.questions.findIndex((q) => q.solution)), 'board')} />
+                )}
               </V>
 
               {pack.document ? (
