@@ -36,6 +36,7 @@ import * as keys from './routes/keys.js';
 import * as study from './routes/study.js';
 import * as tests from './routes/tests.js';
 import * as videos from './routes/videos.js';
+import { updateManifest } from './routes/updates.js';
 import { isBlocked, loadBlocks, securityEvent, serverProblem, track } from './lib/monitor.js';
 
 const ID = '([A-Za-z0-9-]{8,64})';
@@ -46,6 +47,8 @@ const routes = [
   ['GET', '/v1/health', (req, env) => json({ ok: true, ai: aiProvider(env), messaging: channels(env), payments: paymentsConfigured(env), voices: voice.voiceChoices(env), voice: voice.voiceTag(env) })],
   ['POST', '/v1/voice', voice.speak],
   ['POST', '/v1/app/errors', reportAppError],
+  // over-the-air updates of the Android app (expo-updates); the files come from nginx at /ota/
+  ['GET', '/v1/updates/manifest', updateManifest],
   ['POST', '/v1/contact', sendContact],
   // the videos page of the public website
   ['GET', '/v1/videos', videos.listVideos],

@@ -13,6 +13,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { OfflineBanner } from './src/ui/Offline';
 import WebUpdate from './src/ui/WebUpdate';
 import InstallApp from './src/ui/InstallApp';
+import AppUpdates from './src/ui/AppUpdates';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -52,6 +53,7 @@ function Root() {
       <OfflineBanner />
       <WebUpdate />
       <InstallApp />
+      <AppUpdates />
       <StatusBar style="dark" />
     </LangContext.Provider>
   );

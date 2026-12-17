@@ -541,17 +541,6 @@
     }
   }
 
-  // ---------- download page: the version and size of the newest app ----------
-  const apkMeta = document.querySelector('[data-apk-meta]');
-  if (apkMeta) {
-    fetch('/download/version.json', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((v) => {
-        if (v && v.version && v.size) apkMeta.textContent = `Version ${String(v.version).replace(/^v/, '')} for Android phones, ${Math.round(v.size / 1048576)} MB`;
-      })
-      .catch(() => {});
-  }
-
   // ---------- questions page: search every question ----------
   const findInput = document.querySelector('[data-find-input]');
   if (findInput) {

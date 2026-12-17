@@ -276,11 +276,13 @@ function waitFrom(res, body) {
 // The keys to try, in order: by provider (fastest first, or Gemini first
 // for photos), and within a provider the least busy key, so the load is
 // spread instead of always falling on the first key.
-async function orderFor(env, vision) {
+// providers: only these providers (a check made by another AI family than the answer it checks)
+async function orderFor(env, vision, providers = null) {
   const now = Date.now();
   const ready = [];
   let resting = 0;
   for (const slot of SLOTS) {
+    if (providers && !providers.includes(slot.provider)) continue;
     const { value } = await keyOf(env, slot);
     if (!value) continue;
     const st = stateOf(slot.id);
@@ -451,7 +453,7 @@ export async function aiChat(env, opts, until = null) {
   const { maxTokens = 2000, patience = 25_000, vision = false } = opts;
   const deadline = until ?? Date.now() + patience;
   await restore(env);
-  const { ready, resting } = await orderFor(env, vision);
+  const { ready, resting } = await orderFor(env, vision, opts.providers || null);
   if (!ready.length && !resting) {
     if (!(await aiConfigured(env))) throw new HttpError(503, 'The AI tutor is not available yet.', 'ai_unavailable');
   }
@@ -507,6 +509,7 @@ export async function aiChat(env, opts, until = null) {
   if (outcome.busy || resting) {
     let soonest = Infinity;
     for (const slot of SLOTS) {
+      if (opts.providers && !opts.providers.includes(slot.provider)) continue;
       if (!(await keyOf(env, slot)).value) continue;
       const st = stateOf(slot.id);
       if ((st.reason === 'busy' || st.reason === 'failing') && st.restUntil > Date.now()) soonest = Math.min(soonest, st.restUntil);
