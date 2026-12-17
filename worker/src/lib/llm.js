@@ -35,9 +35,11 @@ export const PROVIDERS = {
   gemini: {
     name: 'Google Gemini',
     base: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    text: ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
-    vision: ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
-    fast: ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'],
+    // newest first (2026-12-17: gemini-2.5-flash answers 404 to new keys; the
+    // list Google serves these keys starts at gemini-3.8-flash)
+    text: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'],
+    vision: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'],
+    fast: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'],
     reasoning: (model) => /gemini-(2\.5|3)/.test(model) && !/lite/.test(model),
     // only the general "flash" chat models: not images, speech, live or embeddings
     pick: (ids) =>
