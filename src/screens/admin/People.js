@@ -5,6 +5,7 @@ import { RefreshControl } from 'react-native';
 import { Avatar, Ic, Input, P, T, V } from '../../ui/kit';
 import { ErrorNote, Screen } from '../../ui/chrome';
 import { useL } from '../../i18n';
+import PeopleOverview from './PeopleOverview';
 import { AdminHeader, Card, Chips, Empty, Loading, Pill, Row, date, phoneText, useAdminLoad } from './kit';
 
 // The short status shown beside each person.
@@ -31,11 +32,14 @@ export default function AdminPeople({ navigation, route }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [role, setRole] = useState(route.params?.role || '');
+  // the overview (totals, classes, activity) or the list of people
+  const [view, setView] = useState(route.params?.role ? 'list' : 'overview');
   // Opened again from Home with a filter: show that filter.
   const [askedAt, setAskedAt] = useState(route.params?.at);
   if (route.params?.at !== askedAt) {
     setAskedAt(route.params?.at);
     setRole(route.params?.role || '');
+    if (route.params?.role) setView('list');
   }
   const { data, error, busy, reload } = useAdminLoad(`/v1/admin/users?q=${encodeURIComponent(query)}${role ? `&role=${role}` : ''}`);
   const [refreshing, setRefreshing] = useState(false);
@@ -48,6 +52,18 @@ export default function AdminPeople({ navigation, route }) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await reload(), setRefreshing(false))} />}
     >
       <V c="gap-space-md pt-space-md pb-space-xl">
+        <Chips
+          items={[
+            ['overview', L('Overview', 'Vue d’ensemble')],
+            ['list', L('Everyone', 'Tout le monde')],
+          ]}
+          value={view}
+          onChange={setView}
+        />
+        {view === 'overview' ? (
+          <PeopleOverview />
+        ) : (
+        <>
         <V c="flex-row items-center h-[52px] rounded-xl bg-surface-container-lowest border border-surface-container shadow-sm px-3.5 gap-2">
           <Ic n="search" s={22} c="outline" />
           <Input
@@ -105,6 +121,8 @@ export default function AdminPeople({ navigation, route }) {
         )}
         {data?.items.length >= 60 && (
           <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{L('Showing the 60 newest. Search to find someone else.', 'Les 60 plus récents. Cherchez pour trouver quelqu’un d’autre.')}</T>
+        )}
+        </>
         )}
       </V>
     </Screen>

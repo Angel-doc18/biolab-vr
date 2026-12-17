@@ -176,6 +176,31 @@ export default function AdminMoney({ navigation, route }) {
           </Card>
         )}
 
+        {!!s?.insight && (
+          <Section title={L('Performance', 'Performance')}>
+            <Card>
+              <V c="p-space-md gap-space-md">
+                <V c="flex-row flex-wrap gap-2">
+                  <Figure
+                    value={s.insight.previousTotal ? `${s.total >= s.insight.previousTotal ? '+' : ''}${Math.round(((s.total - s.insight.previousTotal) / s.insight.previousTotal) * 100)}%` : s.total ? L('New', 'Nouveau') : '0'}
+                    label={`${L('vs the period before', 'vs la période d’avant')} (${money(s.insight.previousTotal)})`}
+                    tone={s.total >= s.insight.previousTotal ? 'ok' : 'warn'}
+                  />
+                  <Figure value={s.insight.successRate == null ? '-' : `${s.insight.successRate}%`} label={L('of payment tries went through', 'des tentatives de paiement ont abouti')} tone={s.insight.successRate != null && s.insight.successRate < 50 ? 'warn' : undefined} />
+                  <Figure value={money(s.insight.averagePayment)} label={L('average payment', 'paiement moyen')} />
+                  <Figure value={`${s.insight.payingStudents} / ${s.insight.students}`} label={`${L('students with paid access now', 'élèves avec accès payé')} (${s.insight.students ? Math.round((s.insight.payingStudents / s.insight.students) * 100) : 0}%)`} tone="ok" />
+                </V>
+                <V>
+                  {s.insight.operators.map((o, i) => (
+                    <Row key={o.name} first={i === 0} icon="smartphone" title={o.name === 'mobile money' ? L('Mobile money', 'Mobile money') : o.name} sub={`${o.n} ${L(o.n === 1 ? 'payment' : 'payments', o.n === 1 ? 'paiement' : 'paiements')}`} right={<T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '800' }}>{money(o.amount)}</T>} />
+                  ))}
+                  <Row first={!s.insight.operators.length} icon="pending" iconBg="#fff3d6" iconTint="tertiary" title={`${s.open.pending} ${L('waiting', 'en attente')}, ${s.open.review} ${L('to check', 'à vérifier')}`} sub={`${s.open.failed} ${L('failed or expired in this period', 'échoués ou expirés sur la période')}`} />
+                </V>
+              </V>
+            </Card>
+          </Section>
+        )}
+
         {!!d && (
           <Section title={L('Prices', 'Prix')}>
             <Card>

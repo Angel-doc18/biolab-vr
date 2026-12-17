@@ -175,6 +175,7 @@ const routes = [
   ['POST', `/v1/admin/ai-reports/${ID}/resolve`, admin.resolveAiReport],
   ['POST', '/v1/admin/announce', admin.announce],
   ['GET', '/v1/admin/money', admin.money],
+  ['GET', '/v1/admin/people-stats', admin.peopleStats],
   // each admin's own account
   ['GET', '/v1/admin/account', adminAccount.getAccount],
   ['PATCH', '/v1/admin/account', adminAccount.patchAccount],

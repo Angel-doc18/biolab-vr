@@ -513,11 +513,30 @@ export async function money(request, env) {
     .bind(from, to, status, status)
     .all();
   const afterFees = Math.round((sums?.total || 0) * (1 - FAPSHI_FEE));
+  // for a professional view: the same span just before (to compare), by
+  // operator, how many payments go through, the average payment, and the
+  // share of students who pay
+  const before = await env.DB.prepare("SELECT COALESCE(SUM(amount - credit), 0) AS total, COUNT(*) AS n FROM payments WHERE status = 'SUCCESSFUL' AND created_at >= ? AND created_at < ?").bind(from - (to - from), from).first();
+  const { results: operators } = await env.DB.prepare(
+    "SELECT COALESCE(NULLIF(operator, ''), 'mobile money') AS name, COUNT(*) AS n, COALESCE(SUM(amount - credit), 0) AS amount FROM payments WHERE status = 'SUCCESSFUL' AND created_at >= ? AND created_at < ? GROUP BY 1 ORDER BY amount DESC"
+  ).bind(from, to).all();
+  const tries = (sums?.paid || 0) + (sums?.failed || 0);
+  const studentsNow = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN pro_until > ? THEN 1 ELSE 0 END) AS paid FROM users WHERE role = 'student' AND deleted_at IS NULL AND preview_of IS NULL AND is_admin = 0").bind(t).first();
+  const insight = {
+    previousTotal: before?.total || 0,
+    previousCount: before?.n || 0,
+    successRate: tries ? Math.round(((sums?.paid || 0) / tries) * 100) : null,
+    averagePayment: sums?.paid ? Math.round((sums.total || 0) / sums.paid) : 0,
+    payingStudents: studentsNow?.paid || 0,
+    students: studentsNow?.n || 0,
+    operators,
+  };
   const firstDay = await env.DB.prepare('SELECT MIN(created_at) AS t FROM users').first();
   return ok({
     from,
     to,
     step,
+    insight,
     startedAt: firstDay?.t || null,
     total: sums?.total || 0,
     afterFees,
@@ -532,5 +551,117 @@ export async function money(request, env) {
     joined: { accounts: joined?.n || 0, students: joined?.students || 0 },
     series,
     items,
+  });
+}
+
+// GET /v1/admin/people-stats: who uses Klass8, for the People dashboard: the
+// totals by kind of account, who is active, sign-ups, students by class (with
+// how many have paid), the largest teacher classes, the top schools, levels,
+// school systems, languages and the most taken subjects.
+export async function peopleStats(request, env) {
+  await requireAdmin(request, env);
+  const t = now();
+  const base = 'FROM users WHERE deleted_at IS NULL AND preview_of IS NULL';
+  const { results: roleRows } = await env.DB.prepare(`SELECT role, COUNT(*) AS n ${base} GROUP BY role`).all();
+  const roles = Object.fromEntries(roleRows.map((r) => [r.role || 'other', r.n]));
+  const total = roleRows.reduce((a, r) => a + r.n, 0);
+  const extra = await env.DB.prepare(
+    `SELECT SUM(CASE WHEN is_admin = 1 THEN 1 ELSE 0 END) AS admins,
+            SUM(CASE WHEN special_partner = 1 THEN 1 ELSE 0 END) AS specialPartners,
+            SUM(CASE WHEN blocked_at IS NOT NULL THEN 1 ELSE 0 END) AS blocked,
+            SUM(CASE WHEN last_seen_at > ? THEN 1 ELSE 0 END) AS active1,
+            SUM(CASE WHEN last_seen_at > ? THEN 1 ELSE 0 END) AS active7,
+            SUM(CASE WHEN last_seen_at > ? THEN 1 ELSE 0 END) AS active30,
+            SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS new1,
+            SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS new7,
+            SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS new30
+     ${base}`
+  )
+    .bind(t - DAY, t - 7 * DAY, t - 30 * DAY, t - DAY, t - 7 * DAY, t - 30 * DAY)
+    .first();
+  const students = await env.DB.prepare(
+    `SELECT SUM(CASE WHEN pro_until > ? THEN 1 ELSE 0 END) AS paid,
+            SUM(CASE WHEN (pro_until IS NULL OR pro_until <= ?) AND created_at > ? THEN 1 ELSE 0 END) AS freeMonth,
+            SUM(CASE WHEN (pro_until IS NULL OR pro_until <= ?) AND created_at <= ? THEN 1 ELSE 0 END) AS ended
+     ${base} AND role = 'student' AND is_admin = 0`
+  )
+    .bind(t, t, t - freeDays() * DAY, t, t - freeDays() * DAY)
+    .first();
+  // sign-ups per day over the last 30 days, by kind of account
+  const { results: joinedRows } = await env.DB.prepare(`SELECT created_at AS t, role ${base} AND created_at > ?`).bind(t - 30 * DAY).all();
+  const dayOf = (ms) => {
+    const d = new Date(ms);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  };
+  const signups = [];
+  const at = new Map();
+  for (let k = dayOf(t - 29 * DAY); k <= dayOf(t); k += DAY) {
+    at.set(k, signups.length);
+    signups.push({ t: k, count: 0, students: 0, teachers: 0, parents: 0 });
+  }
+  for (const r of joinedRows) {
+    const i = at.get(dayOf(r.t));
+    if (i == null) continue;
+    signups[i].count += 1;
+    if (r.role === 'student') signups[i].students += 1;
+    else if (r.role === 'teacher') signups[i].teachers += 1;
+    else if (r.role === 'parent') signups[i].parents += 1;
+  }
+  const by = async (column, where = "role = 'student'", limit = 30) =>
+    (
+      await env.DB.prepare(
+        `SELECT COALESCE(NULLIF(${column}, ''), '') AS name, COUNT(*) AS n, SUM(CASE WHEN pro_until > ? THEN 1 ELSE 0 END) AS paid
+         ${base} AND ${where} GROUP BY 1 ORDER BY n DESC LIMIT ${limit}`
+      )
+        .bind(t)
+        .all()
+    ).results;
+  const classes = await by('class_name');
+  const levels = await by('level');
+  const systems = await by('school_system');
+  const langs = await by('lang', '1 = 1');
+  const { results: schools } = await env.DB.prepare(
+    `SELECT school_name AS name, SUM(CASE WHEN role = 'student' THEN 1 ELSE 0 END) AS students, SUM(CASE WHEN role = 'teacher' THEN 1 ELSE 0 END) AS teachers, COUNT(*) AS n
+     ${base} AND school_name IS NOT NULL AND school_name != '' GROUP BY school_name ORDER BY students DESC, n DESC LIMIT 15`
+  ).all();
+  const { results: teacherClasses } = await env.DB.prepare(
+    `SELECT c.id, c.name, c.subject, u.name AS teacher, COUNT(m.student_id) AS students, c.created_at AS createdAt
+     FROM classes c LEFT JOIN users u ON u.id = c.teacher_id LEFT JOIN class_members m ON m.class_id = c.id
+     GROUP BY c.id ORDER BY students DESC, c.created_at DESC LIMIT 15`
+  ).all();
+  const classTotals = await env.DB.prepare('SELECT COUNT(*) AS classes, (SELECT COUNT(*) FROM class_members) AS members FROM classes').first();
+  // the subjects students take (a JSON list on each student)
+  const { results: subjectRows } = await env.DB.prepare(`SELECT subjects ${base} AND role = 'student' AND subjects IS NOT NULL`).all();
+  const counts = new Map();
+  for (const r of subjectRows) {
+    // stored as "biology,chemistry" (older accounts may hold a JSON list)
+    let list = [];
+    try {
+      list = String(r.subjects).trim().startsWith('[') ? JSON.parse(r.subjects) : String(r.subjects).split(',');
+    } catch {
+      list = [];
+    }
+    list = (Array.isArray(list) ? list : []).map((x) => String(x).trim()).filter(Boolean);
+    for (const s of list) counts.set(s, (counts.get(s) || 0) + 1);
+  }
+  const subjects = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([id, n]) => ({ id, n }));
+  return ok({
+    total,
+    roles,
+    admins: extra?.admins || 0,
+    specialPartners: extra?.specialPartners || 0,
+    blocked: extra?.blocked || 0,
+    active: { day: extra?.active1 || 0, week: extra?.active7 || 0, month: extra?.active30 || 0 },
+    joined: { day: extra?.new1 || 0, week: extra?.new7 || 0, month: extra?.new30 || 0 },
+    students: { paid: students?.paid || 0, freeMonth: students?.freeMonth || 0, ended: students?.ended || 0 },
+    signups,
+    classes,
+    levels,
+    systems,
+    langs,
+    schools,
+    teacherClasses,
+    classTotals: { classes: classTotals?.classes || 0, members: classTotals?.members || 0 },
+    subjects,
   });
 }
