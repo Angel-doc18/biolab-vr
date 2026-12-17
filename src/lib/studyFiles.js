@@ -6,6 +6,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
+// Choosing pictures needs no permission on Android: the picker opens Android's
+// own photo picker, which hands over only the pictures chosen. Asking for the
+// whole photo library (READ_MEDIA_IMAGES) is blocked in app.json: Google Play
+// allows it only for apps whose main purpose is photos.
+const libraryAccess = () => (Platform.OS === 'android' ? Promise.resolve({ granted: true }) : ImagePicker.requestMediaLibraryPermissionsAsync());
+
 const MAX_SIDE = 1800;
 const MAX_DOC_BYTES = 5 * 1024 * 1024;
 export const DOC_TYPES = {
@@ -32,7 +38,7 @@ export async function pickStudyPhotos(source = 'camera') {
     if (!perm.granted) throw new Error('Camera permission is needed to photograph the page.');
     res = await ImagePicker.launchCameraAsync(opts);
   } else {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const perm = await libraryAccess();
     if (!perm.granted) throw new Error('Photo library permission is needed to choose the pages.');
     res = await ImagePicker.launchImageLibraryAsync(opts);
   }
