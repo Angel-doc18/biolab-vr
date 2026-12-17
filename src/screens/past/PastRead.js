@@ -143,7 +143,7 @@ export default function PastRead({ navigation, route }) {
       footer={
         // a GCE paper whose answers are ready: one tap to sit it, see its
         // solutions on the board or take the answers as a PDF (full access)
-        view?.paper?.solutions?.ready ? (
+        view?.paper?.solutions?.done && view.paper.solutions.ready ? (
           <P
             c="mx-margin my-2 h-12 px-space-md rounded-xl bg-primary flex-row items-center gap-space-sm"
             onPress={() => (pro ? navigation.navigate('PastPaper', { id: view.paper.id, version: view.paper.version, title, doc: true }) : navigation.navigate('Paywall'))}

@@ -119,7 +119,8 @@ export default function PastPapers({ navigation, route }) {
 
   const every = data?.papers || [];
   const tabs = ['past', 'mock', 'practice'].filter((k) => every.some((p) => tabOf(p) === k));
-  const ofKind = every.filter((p) => tabOf(p) === kind && (!sitting || p.solutions?.ready));
+  // sitting: only papers whose answers are all prepared (a paper half done could only be partly marked)
+  const ofKind = every.filter((p) => tabOf(p) === kind && (!sitting || (p.solutions?.done && p.solutions?.ready)));
   const levels = ['O', 'A'].filter((l) => ofKind.some((p) => p.level === l));
   const lv = levels.includes(level) ? level : levels[0] || level;
   const all = ofKind.filter((p) => p.level === lv);
@@ -172,7 +173,9 @@ export default function PastPapers({ navigation, route }) {
             </V>
           </V>
           <T c="font-body-sm text-body-sm" style={{ color: 'rgba(255,255,255,0.9)', lineHeight: 20 }}>
-            {kind === 'past'
+            {sitting
+              ? L('Real GCE papers whose answers are ready. Tap one to sit it: timed, marked and scored, then every solution on the board.', 'Les vraies épreuves du GCE dont les réponses sont prêtes. Touchez-en une pour la composer : chronométrée, corrigée et notée, puis chaque solution au tableau.')
+              : kind === 'past'
               ? L('Every paper exactly as it was printed, page by page. Tap a paper to read it.', 'Chaque épreuve telle qu’elle a été imprimée, page par page. Touchez une épreuve pour la lire.')
               : kind === 'mock'
                 ? L('Mock exams set by regional boards to prepare for the GCE, not by the GCE Board. Each one exactly as it was printed.', 'Des examens blancs préparés par les régions pour le GCE, pas par l’Office du GCE. Chacun tel qu’il a été imprimé.')
