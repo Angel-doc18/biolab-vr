@@ -169,13 +169,15 @@ const times = (t) => String(t || '').replace(/(?<=[\d)²³½a-z])\s*\*\s*(?=[\d(
 const spoken = (t) => clean(t).replace(/\*\*|[#`$]/g, '').replace(/\s+/g, ' ').trim();
 
 // guide: also the marking guide (always for teachers; past papers too).
-export async function solveOne(env, { question, subject, className, lang, mode, images = [], guide = mode === 'teacher' }) {
+// hint: what independent examiners found (the GCE solutions engine); providers,
+// onAnswer: as for task().
+export async function solveOne(env, { question, subject, className, lang, mode, images = [], guide = mode === 'teacher', hint = null, providers, onAnswer }) {
   const ctx = context({ subject, className, lang, mode });
   let note = null;
   let best = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const prompt = `${ctx}\n\nQuestion:\n"""\n${question}\n"""${note ? `\n\nA first solution was checked by an examiner and was wrong: ${note}\nSolve it again from the start and get it right.` : ''}`;
-    const r = await task(env, { system: SOLVE_SYSTEM(mode, guide), prompt, images, schema: Solved, maxTokens: 10000, reasoning: 'high' });
+    const prompt = `${ctx}\n\nQuestion:\n"""\n${question}\n"""${hint ? `\n\n${hint}` : ''}${note ? `\n\nA first solution was checked by an examiner and was wrong: ${note}\nSolve it again from the start and get it right.` : ''}`;
+    const r = await task(env, { system: SOLVE_SYSTEM(mode, guide), prompt, images, schema: Solved, maxTokens: 10000, reasoning: 'high', providers, onAnswer });
     const sol = {
       interpretation: r.interpretation,
       concepts: r.concepts.filter((c) => c.name && c.explanation),

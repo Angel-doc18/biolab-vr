@@ -173,7 +173,7 @@ export async function readPaper(env, subject, { text, image }, test = false) {
 
 // Joins what was read page by page: a question that goes on over a page
 // ("cont", or the same number again) is one question.
-function joinQuestions(list) {
+export function joinQuestions(list) {
   const out = [];
   for (const q of list) {
     const prev = out[out.length - 1];
