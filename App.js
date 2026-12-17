@@ -21,12 +21,22 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const DEV_WEB = __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined';
 const GALLERY = DEV_WEB && window.location.search.includes('gallery');
 const MODEL_PREVIEW = DEV_WEB && window.location.search.includes('model3d');
+// Test builds only: the Android 3D check (EXPO_PUBLIC_DIAG_3D=1) opens the 3D views with no sign-in.
+const DIAG_3D = process.env.EXPO_PUBLIC_DIAG_3D === '1';
 
 function Root() {
   const { prefs } = useApp();
   if (GALLERY) {
     const DiagramGallery = require('./src/dev/DiagramGallery').default;
     return <DiagramGallery />;
+  }
+  if (DIAG_3D) {
+    const Diag3D = require('./src/dev/Diag3D').default;
+    return (
+      <LangContext.Provider value={prefs.lang}>
+        <Diag3D />
+      </LangContext.Provider>
+    );
   }
   if (MODEL_PREVIEW) {
     const ModelPreview = require('./src/dev/ModelPreview').default;
