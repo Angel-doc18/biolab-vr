@@ -128,8 +128,8 @@ export default function PastPaper({ navigation, route }) {
           {error?.status === 402 ? (
             <V c="items-center gap-space-sm p-space-lg rounded-2xl bg-surface-container-lowest border border-surface-container">
               <Ic n="lock" s={32} c="primary-container" />
-              <T c="font-label-lg text-label-lg text-on-surface text-center" style={{ fontWeight: '700' }}>{L('Practice papers come with full access', 'Les épreuves d’entraînement sont dans l’accès complet')}</T>
-              <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{L('GCE past papers stay free for everyone.', 'Les annales du GCE restent gratuites pour tous.')}</T>
+              <T c="font-label-lg text-label-lg text-on-surface text-center" style={{ fontWeight: '700' }}>{route.params?.doc ? L('The solutions come with full access', 'Les solutions sont dans l’accès complet') : L('Practice papers come with full access', 'Les épreuves d’entraînement sont dans l’accès complet')}</T>
+              <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{route.params?.doc ? L('Reading the GCE papers stays free for everyone. Full access adds every answer, solved on the board, the marking of a sat paper and the answers as a PDF.', 'Lire les annales du GCE reste gratuit pour tous. L’accès complet ajoute chaque réponse résolue au tableau, la correction d’une épreuve composée et les réponses en PDF.') : L('GCE past papers stay free for everyone.', 'Les annales du GCE restent gratuites pour tous.')}</T>
               <Cta label={L('See access', 'Voir l’accès')} icon="arrow_forward" onPress={() => navigation.navigate('Paywall')} />
             </V>
           ) : (
@@ -163,7 +163,7 @@ export default function PastPaper({ navigation, route }) {
                 {mcq > 0 ? (
                   <>
                     <Cta label={L('Sit the paper', 'Composer l’épreuve')} icon="timer" onPress={() => navigation.navigate('PastSit', { id: pack.id, version: pack.version })} />
-                    <Cta variant="soft" icon={null} lead="description" h="h-11" label={L('Read the paper', 'Lire l’épreuve')} onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version })} />
+                    <Cta variant="soft" icon={null} lead="description" h="h-11" label={L('Read the paper', 'Lire l’épreuve')} onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version, doc: !!pack.document })} />
                   </>
                 ) : (
                   <Cta label={L('Start answering', 'Commencer à répondre')} icon="edit_note" onPress={() => openQ(0, 'answer')} />
@@ -171,7 +171,16 @@ export default function PastPaper({ navigation, route }) {
                 {mcq > 0 && structured > 0 && <Cta variant="soft" icon={null} lead="edit_note" h="h-11" label={L('Answer the structured questions', 'Répondre aux questions structurées')} onPress={() => openQ(pack.questions.findIndex((q) => q.kind !== 'mcq'), 'answer')} />}
               </V>
 
-              {access?.download ? (
+              {pack.document ? (
+                <V c="gap-space-xs">
+                  <T c="font-label-lg text-label-lg text-on-surface px-1" style={{ fontWeight: '800' }}>
+                    {L('Download', 'Télécharger')}
+                  </T>
+                  <V c="rounded-2xl bg-surface-container-lowest border border-surface-container overflow-hidden">
+                    <DownloadRow first icon="fact_check" title={L('Answers and solutions', 'Réponses et solutions')} sub={L('Numbered like the questions, every step worked out', 'Numérotées comme les questions, chaque étape détaillée')} busy={pdf === 'answers'} onPress={() => makePdf('answers')} />
+                  </V>
+                </V>
+              ) : access?.download ? (
                 <V c="gap-space-xs">
                   <T c="font-label-lg text-label-lg text-on-surface px-1" style={{ fontWeight: '800' }}>
                     {L('Download', 'Télécharger')}
@@ -230,6 +239,7 @@ export default function PastPaper({ navigation, route }) {
                             {[q.kind === 'mcq' ? L('Multiple choice', 'QCM') : (q.parts || []).length ? `${q.parts.length} ${L('parts', 'parties')}` : L('Structured', 'Structurée'), q.marks ? `${q.marks} ${L(q.marks === 1 ? 'mark' : 'marks', q.marks === 1 ? 'point' : 'points')}` : null].filter(Boolean).join(', ')}
                           </T>
                           {q.figure && <Ic n="image" s={14} c="outline" />}
+                          {q.held && <T c="font-label-sm text-label-sm text-tertiary">{L('Answer being checked', 'Réponse en vérification')}</T>}
                         </V>
                       </V>
                       <Ic n="chevron_right" s={22} c="outline" />

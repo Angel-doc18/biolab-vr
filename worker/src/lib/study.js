@@ -32,14 +32,17 @@ function parseJson(text) {
 }
 
 // One JSON task with a shape check and one retry. images: [{ mediaType, data }]
-export async function task(env, { system, prompt, images = [], schema, maxTokens = 6000, reasoning = 'medium', hedge }) {
+// providers: only these AI providers; onAnswer({ provider, model }) says which one answered
+export async function task(env, { system, prompt, images = [], schema, maxTokens = 6000, reasoning = 'medium', hedge, providers, onAnswer }) {
   if (!groqConfigured(env)) throw new HttpError(503, 'The AI is not available yet.', 'ai_unavailable');
   const content = images.length ? [{ type: 'text', text: prompt }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] : prompt;
   let last = null;
   for (const temperature of [0.2, 0]) {
-    const { text } = await groqChat(env, { json: true, vision: images.length > 0, maxTokens, temperature, reasoning, patience: 55_000, ...(hedge === false ? { hedge: false } : {}), messages: [{ role: 'system', content: system }, { role: 'user', content }] });
+    const { text, provider, model } = await groqChat(env, { json: true, vision: images.length > 0, maxTokens, temperature, reasoning, patience: 55_000, ...(hedge === false ? { hedge: false } : {}), ...(providers ? { providers } : {}), messages: [{ role: 'system', content: system }, { role: 'user', content }] });
     try {
-      return schema.parse(parseJson(text));
+      const out = schema.parse(parseJson(text));
+      onAnswer?.({ provider, model });
+      return out;
     } catch (e) {
       last = e;
     }
@@ -166,13 +169,15 @@ const times = (t) => String(t || '').replace(/(?<=[\d)²³½a-z])\s*\*\s*(?=[\d(
 const spoken = (t) => clean(t).replace(/\*\*|[#`$]/g, '').replace(/\s+/g, ' ').trim();
 
 // guide: also the marking guide (always for teachers; past papers too).
-export async function solveOne(env, { question, subject, className, lang, mode, images = [], guide = mode === 'teacher' }) {
+// hint: what independent examiners found (the GCE solutions engine); providers,
+// onAnswer: as for task().
+export async function solveOne(env, { question, subject, className, lang, mode, images = [], guide = mode === 'teacher', hint = null, providers, onAnswer }) {
   const ctx = context({ subject, className, lang, mode });
   let note = null;
   let best = null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const prompt = `${ctx}\n\nQuestion:\n"""\n${question}\n"""${note ? `\n\nA first solution was checked by an examiner and was wrong: ${note}\nSolve it again from the start and get it right.` : ''}`;
-    const r = await task(env, { system: SOLVE_SYSTEM(mode, guide), prompt, images, schema: Solved, maxTokens: 10000, reasoning: 'high' });
+    const prompt = `${ctx}\n\nQuestion:\n"""\n${question}\n"""${hint ? `\n\n${hint}` : ''}${note ? `\n\nA first solution was checked by an examiner and was wrong: ${note}\nSolve it again from the start and get it right.` : ''}`;
+    const r = await task(env, { system: SOLVE_SYSTEM(mode, guide), prompt, images, schema: Solved, maxTokens: 10000, reasoning: 'high', providers, onAnswer });
     const sol = {
       interpretation: r.interpretation,
       concepts: r.concepts.filter((c) => c.name && c.explanation),

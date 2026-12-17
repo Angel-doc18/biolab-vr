@@ -35,9 +35,11 @@ export const PROVIDERS = {
   gemini: {
     name: 'Google Gemini',
     base: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    text: ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
-    vision: ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
-    fast: ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'],
+    // newest first (2026-12-17: gemini-2.5-flash answers 404 to new keys; the
+    // list Google serves these keys starts at gemini-3.8-flash)
+    text: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'],
+    vision: ['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'],
+    fast: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'],
     reasoning: (model) => /gemini-(2\.5|3)/.test(model) && !/lite/.test(model),
     // only the general "flash" chat models: not images, speech, live or embeddings
     pick: (ids) =>
@@ -276,11 +278,13 @@ function waitFrom(res, body) {
 // The keys to try, in order: by provider (fastest first, or Gemini first
 // for photos), and within a provider the least busy key, so the load is
 // spread instead of always falling on the first key.
-async function orderFor(env, vision) {
+// providers: only these providers (a check made by another AI family than the answer it checks)
+async function orderFor(env, vision, providers = null) {
   const now = Date.now();
   const ready = [];
   let resting = 0;
   for (const slot of SLOTS) {
+    if (providers && !providers.includes(slot.provider)) continue;
     const { value } = await keyOf(env, slot);
     if (!value) continue;
     const st = stateOf(slot.id);
@@ -451,7 +455,7 @@ export async function aiChat(env, opts, until = null) {
   const { maxTokens = 2000, patience = 25_000, vision = false } = opts;
   const deadline = until ?? Date.now() + patience;
   await restore(env);
-  const { ready, resting } = await orderFor(env, vision);
+  const { ready, resting } = await orderFor(env, vision, opts.providers || null);
   if (!ready.length && !resting) {
     if (!(await aiConfigured(env))) throw new HttpError(503, 'The AI tutor is not available yet.', 'ai_unavailable');
   }
@@ -507,6 +511,7 @@ export async function aiChat(env, opts, until = null) {
   if (outcome.busy || resting) {
     let soonest = Infinity;
     for (const slot of SLOTS) {
+      if (opts.providers && !opts.providers.includes(slot.provider)) continue;
       if (!(await keyOf(env, slot)).value) continue;
       const st = stateOf(slot.id);
       if ((st.reason === 'busy' || st.reason === 'failing') && st.restUntil > Date.now()) soonest = Math.min(soonest, st.restUntil);

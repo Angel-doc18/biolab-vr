@@ -51,6 +51,18 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      # The runtime of this build for over-the-air updates (expo-updates): an
+      # update published by /opt/klass8-web/build-update.sh reaches it only when
+      # that script prints the same runtime.
+      - name: Runtime version for updates
+        env:
+          EXPO_PUBLIC_STORE: play
+        run: |
+          npx expo-updates runtimeversion:resolve --platform android > runtime.json
+          RT=$(node -e "console.log(JSON.parse(require('fs').readFileSync('runtime.json','utf8')).runtimeVersion)")
+          echo "Runtime version for updates: $RT"
+          echo "Runtime version for over-the-air updates: \`$RT\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Generate native Android project
         env:
           EXPO_PUBLIC_STORE: play

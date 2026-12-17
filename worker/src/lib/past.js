@@ -173,7 +173,7 @@ export async function readPaper(env, subject, { text, image }, test = false) {
 
 // Joins what was read page by page: a question that goes on over a page
 // ("cont", or the same number again) is one question.
-function joinQuestions(list) {
+export function joinQuestions(list) {
   const out = [];
   for (const q of list) {
     const prev = out[out.length - 1];
@@ -363,6 +363,15 @@ export async function visiblePapers(env, user, { subject } = {}) {
   return [...mine, ...theirs];
 }
 
+// A printed-page GCE paper's solutions (server/gce-solve.mjs): how many of its
+// questions are checked and ready. Its version rises as more are ready, so a
+// phone's saved copy is refreshed.
+const solutionsOf = (p) => {
+  const s = parse(p.solutions);
+  return s && s.questions ? { ready: s.verified || 0, questions: s.questions, held: s.held || 0, done: s.stage === 'done' } : null;
+};
+export const verifiedState = (sol) => ['agreed', 'majority', 'corrected'].includes(sol?.verify?.state);
+
 export const paperOut = (p, extra = {}) => ({
   id: p.id,
   subject: p.subject,
@@ -376,9 +385,9 @@ export const paperOut = (p, extra = {}) => ({
   kind: p.kind || 'past', // 'past' (free) | 'practice' (with full access) | 'test' (a teacher's own)
   ...(p.kind === 'test' ? { header: parse(p.header, {}), approvedAt: p.approved_at || null } : {}),
   status: p.status,
-  version: p.version,
+  version: docPages(p) && solutionsOf(p) ? p.version * 100000 + solutionsOf(p).ready : p.version,
   updatedAt: p.updated_at,
-  ...(docPages(p) ? { format: 'document', docPages: docPages(p).length, ...(p.doc_note != null ? { note: p.doc_note } : {}) } : {}),
+  ...(docPages(p) ? { format: 'document', docPages: docPages(p).length, ...(p.doc_note != null ? { note: p.doc_note } : {}), ...(solutionsOf(p) ? { solutions: solutionsOf(p) } : {}) } : {}),
   ...extra,
 });
 
@@ -386,7 +395,13 @@ export const paperOut = (p, extra = {}) => ({
 // keys, and the page photos its questions are on.
 export async function buildPack(env, p) {
   const { results: rows } = await env.DB.prepare('SELECT * FROM past_questions WHERE paper_id = ? ORDER BY n').bind(p.id).all();
-  const questions = rows.map((r) => questionOut(r, { solution: true }));
+  let questions = rows.map((r) => questionOut(r, { solution: true }));
+  // a printed-page GCE paper: only checked keys and solutions reach phones; a
+  // question still being checked comes without them (held)
+  if (docPages(p)) {
+    questions = questions.map((q) => (verifiedState(q.solution) ? q : { ...q, key: null, solution: null, solved: false, held: true }));
+    return { ...paperOut(p), document: true, questions, pages: [] };
+  }
   const want = [...new Set(questions.map((q) => q.page).filter(Boolean))];
   const pages = [];
   for (const n of want) {

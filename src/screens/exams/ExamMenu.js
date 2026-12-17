@@ -179,6 +179,13 @@ export default function ExamMenu({ navigation, route }) {
               />
             )}
             <Choice
+              icon="verified"
+              tint={tint}
+              title={L('Sit a real GCE paper', 'Composer une vraie épreuve du GCE')}
+              sub={L('The real questions, timed, marked and scored, with every solution.', 'Les vraies questions, chronométrées, corrigées et notées, avec chaque solution.')}
+              onPress={() => navigation.navigate('PastPapers', { subject, sit: true })}
+            />
+            <Choice
               icon="history_edu"
               tint={tint}
               title={L('Past and practice papers', 'Annales et épreuves d’entraînement')}

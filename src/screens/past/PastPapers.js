@@ -55,6 +55,7 @@ function PaperRow({ p, L, lang, first, locked, onPress }) {
   const facts = [
     isMock(p) ? `${p.session} ${p.year}` : null,
     p.note != null ? (lang === 'fr' && NOTE_FR[p.note]) || p.note : kind[lang === 'fr' ? 1 : 0],
+    p.solutions?.ready ? L('answers ready', 'réponses prêtes') : null,
     doc ? `${p.docPages} ${L(p.docPages === 1 ? 'page' : 'pages', p.docPages === 1 ? 'page' : 'pages')}` : `${p.questions} ${L('questions', 'questions')}`,
     duration(p.minutes),
   ];
@@ -99,6 +100,8 @@ export default function PastPapers({ navigation, route }) {
   const [subject, setSubject] = useState(route.params?.subject || current || 'all');
   const [paper, setPaper] = useState(0);
   const [kind, setKind] = useState(route.params?.kind || 'past'); // 'past' (GCE, free) | 'mock' (free) | 'practice' (full access)
+  // from the Exams tab: the GCE papers whose answers are ready, to sit them
+  const sitting = !!route.params?.sit;
   const [level, setLevel] = useState(userLevel(user));
 
   const load = useCallback(async () => {
@@ -116,7 +119,8 @@ export default function PastPapers({ navigation, route }) {
 
   const every = data?.papers || [];
   const tabs = ['past', 'mock', 'practice'].filter((k) => every.some((p) => tabOf(p) === k));
-  const ofKind = every.filter((p) => tabOf(p) === kind);
+  // sitting: only papers whose answers are all prepared (a paper half done could only be partly marked)
+  const ofKind = every.filter((p) => tabOf(p) === kind && (!sitting || (p.solutions?.done && p.solutions?.ready)));
   const levels = ['O', 'A'].filter((l) => ofKind.some((p) => p.level === l));
   const lv = levels.includes(level) ? level : levels[0] || level;
   const all = ofKind.filter((p) => p.level === lv);
@@ -137,6 +141,7 @@ export default function PastPapers({ navigation, route }) {
 
   const open = (p) => {
     if (p.kind === 'practice' && !pro) return navigation.navigate('Paywall');
+    if (sitting && p.format === 'document') return pro ? navigation.navigate('PastPaper', { id: p.id, version: p.version, title: `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}`, doc: true }) : navigation.navigate('Paywall');
     if (p.format === 'document') return navigation.navigate('PastRead', { id: p.id, doc: true, title: `${subjectName(p.subject, lang)} ${L('Paper', 'Épreuve')} ${p.paper}` });
     return navigation.navigate('PastPaper', { id: p.id, version: p.version, title: p.title });
   };
@@ -145,7 +150,7 @@ export default function PastPapers({ navigation, route }) {
 
   return (
     <Screen
-      header={<StackHeader title={L('GCE past papers', 'Annales du GCE')} avatar={false} />}
+      header={<StackHeader title={sitting ? L('Sit a real GCE paper', 'Composer une épreuve du GCE') : L('GCE past papers', 'Annales du GCE')} avatar={false} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
     >
       <V c="gap-space-md pt-space-md pb-space-xl">
@@ -168,7 +173,9 @@ export default function PastPapers({ navigation, route }) {
             </V>
           </V>
           <T c="font-body-sm text-body-sm" style={{ color: 'rgba(255,255,255,0.9)', lineHeight: 20 }}>
-            {kind === 'past'
+            {sitting
+              ? L('Real GCE papers whose answers are ready. Tap one to sit it: timed, marked and scored, then every solution on the board.', 'Les vraies épreuves du GCE dont les réponses sont prêtes. Touchez-en une pour la composer : chronométrée, corrigée et notée, puis chaque solution au tableau.')
+              : kind === 'past'
               ? L('Every paper exactly as it was printed, page by page. Tap a paper to read it.', 'Chaque épreuve telle qu’elle a été imprimée, page par page. Touchez une épreuve pour la lire.')
               : kind === 'mock'
                 ? L('Mock exams set by regional boards to prepare for the GCE, not by the GCE Board. Each one exactly as it was printed.', 'Des examens blancs préparés par les régions pour le GCE, pas par l’Office du GCE. Chacun tel qu’il a été imprimé.')
@@ -245,7 +252,7 @@ export default function PastPapers({ navigation, route }) {
             </V>
             <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>{L('No papers here yet', 'Pas encore d’épreuve ici')}</T>
             <T c="font-body-md text-body-md text-on-surface-variant text-center" style={{ lineHeight: 22 }}>
-              {user?.role === 'teacher' ? L('Add one for your classes above.', 'Ajoutez-en une pour vos classes ci-dessus.') : L('Klass8 and your teachers add papers; they appear here.', 'Klass8 et vos enseignants ajoutent des épreuves ; elles apparaissent ici.')}
+              {sitting ? L('The answers of the GCE papers are being prepared and checked. Each paper appears here as soon as its answers are ready.', 'Les réponses des épreuves du GCE sont en préparation et en vérification. Chaque épreuve apparaît ici dès que ses réponses sont prêtes.') : user?.role === 'teacher' ? L('Add one for your classes above.', 'Ajoutez-en une pour vos classes ci-dessus.') : L('Klass8 and your teachers add papers; they appear here.', 'Klass8 et vos enseignants ajoutent des épreuves ; elles apparaissent ici.')}
             </T>
           </V>
         )}

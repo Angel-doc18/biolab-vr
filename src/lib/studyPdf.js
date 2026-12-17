@@ -236,6 +236,27 @@ function guideHtml(m, L) {
   return '';
 }
 
+// A GCE paper's answers and worked solutions, numbered as the questions, with
+// no question printed (variant 'answers'): the paper itself stays in the app.
+const ANSWERS_CSS = `.key{border-collapse:collapse;margin:4px 0 18px}.key td{border:1px solid #c9d3e6;padding:4px 8px;text-align:center;font-variant-numeric:tabular-nums}.key td b{color:#02287b}
+ol.steps{margin:6px 0 0 18px;padding:0}ol.steps li{margin:3px 0}.why{color:#4e5b77;font-size:11.5px}.held{color:#7a5a00}`;
+function answersHtml(m, L) {
+  const b = m.body;
+  if (m.kind !== 'solution') return '';
+  const head = `<h2>${L('Question', 'Question')} ${esc(b.label || '')}</h2>`;
+  if (b.held || !b.steps?.length) return `<div class="block">${head}<p class="held">${L('This answer is still being checked by our examiners. It appears here once it is confirmed.', 'Cette réponse est encore vérifiée par nos examinateurs. Elle apparaîtra ici une fois confirmée.')}</p></div>`;
+  const steps = b.steps.map((s) => `<li>${lines(s.board)}${s.why ? `<div class="why">${esc(s.why)}</div>` : ''}</li>`).join('');
+  return `<div class="block">${head}<div class="ans">${L('Answer', 'Réponse')}: ${lines(b.answer)}</div><ol class="steps">${steps}</ol></div>`;
+}
+function answerKey(messages, L) {
+  const keyed = messages.filter((m) => m.kind === 'solution' && m.body.key);
+  if (keyed.length < 5) return '';
+  const cells = keyed.map((m) => `<td>${esc(m.body.label)} <b>${esc(m.body.key)}</b></td>`);
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 10) rows.push(`<tr>${cells.slice(i, i + 10).join('')}</tr>`);
+  return `<h2>${L('Answer key', 'Corrigé')}</h2><table class="key">${rows.join('')}</table>`;
+}
+
 // The students' copy: the questions only, with space to answer.
 function testHtml(m, L, k) {
   const b = m.body;
@@ -265,14 +286,15 @@ export function studyHtml({ title, messages, who, lang = 'en', variant = 'full' 
   };
   const body = messages
     .filter((m) => m.role === 'assistant' && ONE[m.kind] && (messages.length <= 2 || worthKeeping(m)))
-    .map((m) => (variant === 'guide' ? guideHtml(m, L) : variant === 'test' ? testHtml(m, L, m.kind === 'solution' ? ++k : k) : ONE[m.kind](m.body, L, askedBefore(m))))
+    .map((m) => (variant === 'answers' ? answersHtml(m, L) : variant === 'guide' ? guideHtml(m, L) : variant === 'test' ? testHtml(m, L, m.kind === 'solution' ? ++k : k) : ONE[m.kind](m.body, L, askedBefore(m))))
     .filter(Boolean)
     .join('');
-  if (variant !== 'full') title = `${title}: ${variant === 'guide' ? L('marking guide', 'guide de correction') : L('questions', 'questions')}`;
+  const lead = variant === 'answers' ? `<style>${ANSWERS_CSS}</style>${answerKey(messages, L)}` : '';
+  if (variant !== 'full') title = `${title}: ${variant === 'answers' ? L('answers and solutions', 'réponses et solutions') : variant === 'guide' ? L('marking guide', 'guide de correction') : L('questions', 'questions')}`;
   const d = new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>
 <div class="brand">Klass<span>8</span></div><h1>${esc(title)}</h1><div class="sub">${who ? `${esc(who)}, ` : ''}${d}</div>
-${body || `<p>${L('Nothing solved or explained in this chat yet.', 'Rien de résolu ou d’expliqué dans cette discussion pour l’instant.')}</p>`}
+${lead}${body || `<p>${L('Nothing solved or explained in this chat yet.', 'Rien de résolu ou d’expliqué dans cette discussion pour l’instant.')}</p>`}
 <div class="foot">${L('Prepared with Klass8, the study app for secondary schools in Cameroon. Check important answers with your teacher.', 'Préparé avec Klass8, l’application d’étude des lycées et collèges du Cameroun. Vérifiez les réponses importantes avec votre enseignant.')}</div>
 </body></html>`;
 }

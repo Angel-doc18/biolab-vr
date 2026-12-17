@@ -89,7 +89,13 @@ export default function PastSit({ navigation, route }) {
               <T c="font-body-md text-body-md text-on-surface" style={{ lineHeight: 23 }}>
                 {q.text}
               </T>
-              {q.page && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('This question has a figure: open it from the paper to see the page.', 'Cette question a une figure : ouvrez-la depuis l’épreuve pour voir la page.')}</T>}
+              {q.page && !pack.document && <T c="font-body-sm text-body-sm text-on-surface-variant">{L('This question has a figure: open it from the paper to see the page.', 'Cette question a une figure : ouvrez-la depuis l’épreuve pour voir la page.')}</T>}
+              {pack.document && q.figure && (
+                <P c="self-start flex-row items-center gap-1.5 py-1" onPress={() => navigation.navigate('PastRead', { id: pack.id, version: pack.version, doc: true })} accessibilityRole="button">
+                  <Ic n="image" s={18} c="primary-container" />
+                  <T c="font-label-md text-label-md text-primary-container" style={{ fontWeight: '700' }}>{`${L('See the figure on page', 'Voir la figure page')} ${q.page}`}</T>
+                </P>
+              )}
               <V c="gap-space-xs">
                 {q.options.map((o, i) => {
                   const letter = optionLetter(o, i);
