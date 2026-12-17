@@ -1,7 +1,9 @@
 // On the website (klass8.com/app), Klass8 can be installed like an app: an icon
 // on the home screen, full screen, payments inside, updates by itself. This turns
 // on the service worker that makes it installable, and offers to install:
-// - Android and desktop Chrome: one "Install" button (the browser's own prompt);
+// - Android phones: Klass8 is on Google Play (2026-12-17), so the card opens
+//   Google Play (the app saves lessons for offline use and protects GCE papers);
+// - desktop Chrome: one "Install" button (the browser's own prompt);
 // - iPhone and iPad (Safari): how to add it from the Share menu.
 // Nothing shows once it is installed, or for a week after "Not now".
 import { useEffect, useState } from 'react';
@@ -26,12 +28,15 @@ const laterNow = () => {
     return false;
   }
 };
+const PLAY = 'https://play.google.com/store/apps/details?id=com.klass8.app';
+const isAndroid = () => /android/i.test(navigator.userAgent || '');
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent || '') && !/crios|fxios/i.test(navigator.userAgent || '');
 
 export default function InstallApp() {
   const L = useL();
   const [prompt, setPrompt] = useState(null);
   const [ios, setIos] = useState(false);
+  const [play, setPlay] = useState(false);
   const [hidden, setHidden] = useState(true);
 
   useEffect(() => {
@@ -39,6 +44,13 @@ export default function InstallApp() {
     if (location.protocol !== 'https:' || !location.pathname.startsWith('/app')) return undefined;
     navigator.serviceWorker?.register('/sw.js', { scope: '/app' }).catch(() => {});
     if (installed() || laterNow()) return undefined;
+    if (isAndroid()) {
+      const t = setTimeout(() => {
+        setPlay(true);
+        setHidden(false);
+      }, 8000);
+      return () => clearTimeout(t);
+    }
     const onPrompt = (e) => {
       e.preventDefault();
       setPrompt(e);
@@ -72,6 +84,11 @@ export default function InstallApp() {
     setHidden(true);
   };
   const install = async () => {
+    if (play) {
+      setHidden(true);
+      window.open(PLAY, '_blank', 'noopener');
+      return;
+    }
     if (!prompt) return;
     prompt.prompt();
     try {
@@ -92,10 +109,12 @@ export default function InstallApp() {
           </V>
           <V c="flex-1">
             <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
-              {L('Install Klass8 on this phone', 'Installer Klass8 sur ce téléphone')}
+              {play ? L('Get the Klass8 app on Google Play', 'Obtenez l’application Klass8 sur Google Play') : L('Install Klass8 on this phone', 'Installer Klass8 sur ce téléphone')}
             </T>
             <T c="font-body-sm text-body-sm text-on-surface-variant">
-              {ios
+              {play
+                ? L('It keeps your lessons on the phone for offline use and updates itself.', 'Elle garde vos leçons sur le téléphone hors ligne et se met à jour seule.')
+                : ios
                 ? L('Tap the Share button, then "Add to Home Screen".', 'Touchez le bouton Partager, puis « Sur l’écran d’accueil ».')
                 : L('It opens like an app and updates itself.', 'Elle s’ouvre comme une application et se met à jour seule.')}
             </T>
@@ -108,7 +127,7 @@ export default function InstallApp() {
           {!ios && (
             <P c="flex-1 h-11 rounded-xl bg-primary items-center justify-center" onPress={install} accessibilityRole="button">
               <T c="font-label-lg text-label-lg text-on-primary" style={{ fontWeight: '700' }}>
-                {L('Install', 'Installer')}
+                {play ? L('Open Google Play', 'Ouvrir Google Play') : L('Install', 'Installer')}
               </T>
             </P>
           )}

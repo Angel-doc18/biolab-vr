@@ -19,5 +19,4 @@ tar czf - -C dist . | ssh "$HOST" 'set -eu
   [ -d /var/www/klass8/site ] && mv /var/www/klass8/site /var/www/klass8/site.old
   mv /var/www/klass8/site.new /var/www/klass8/site
   # The download page lives beside the APK (which update-apk.sh keeps current).
-  install -m 644 /var/www/klass8/site/download.html /var/www/klass8/download/index.html
   echo "site updated $(date -u +%FT%TZ)"'
