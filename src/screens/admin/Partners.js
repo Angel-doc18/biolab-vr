@@ -28,7 +28,7 @@ function Rules({ p, price = 350, can, L, showToast, onSaved }) {
     try {
       const r = await put('/v1/admin/partners/settings', { on, rate: +rate || 0, months: +months || 0, minWithdraw: +min || 100, holdDays: +hold || 0, bonusDays: +bonus || 0 });
       onSaved(r.programme);
-      showToast(r.told ? L('Saved. Every partner was told what changed.', 'Enregistré. Chaque partenaire a été averti.') : L('Saved', 'Enregistré'));
+      showToast(r.told ? L('Saved. Every ambassador was told what changed.', 'Enregistré. Chaque ambassadeur a été averti.') : L('Saved', 'Enregistré'));
     } catch (e) {
       setError(e);
     } finally {
@@ -40,7 +40,7 @@ function Rules({ p, price = 350, can, L, showToast, onSaved }) {
       <Card>
         <V c="p-space-md gap-1">
           <T c="font-body-md text-body-md text-on-surface">
-            {p.on ? `${L('Partners earn', 'Les partenaires gagnent')} ${p.rate}% ${L('of what Klass8 receives after Fapshi’s fee', 'de ce que Klass8 reçoit après les frais Fapshi')}, ${p.months ? `${L('for', 'pendant')} ${p.months} ${L('months', 'mois')}` : L('for ever', 'pour toujours')}.` : L('The programme is paused.', 'Le programme est en pause.')}
+            {p.on ? `${L('Ambassadors earn', 'Les ambassadeurs gagnent')} ${p.rate}% ${L('of what Klass8 receives after Fapshi’s fee', 'de ce que Klass8 reçoit après les frais Fapshi')}, ${p.months ? `${L('for', 'pendant')} ${p.months} ${L('months', 'mois')}` : L('for ever', 'pour toujours')}.` : L('The programme is paused.', 'Le programme est en pause.')}
           </T>
           <T c="font-body-sm text-body-sm text-on-surface-variant">{L('Only the founder or the CTO can change the rules.', 'Seuls la fondatrice ou le CTO peuvent changer les règles.')}</T>
         </V>
@@ -61,7 +61,7 @@ function Rules({ p, price = 350, can, L, showToast, onSaved }) {
           </V>
           <Toggle on={on} onPress={() => setOn((v) => !v)} accessibilityLabel={L('Programme open', 'Programme ouvert')} />
         </V>
-        <Field label={L('Usual share (%)', 'Part habituelle (%)')} value={rate} onChangeText={(t) => setRate(num(t, 2))} keyboardType="number-pad" hint={`${L('On a', 'Sur un paiement de')} ${money(price)}${L(' payment, Klass8 receives', ', Klass8 reçoit')} ${money(net)} ${L('after Fapshi and the partner gets', 'après Fapshi et le partenaire gagne')} ${money(share)}.`} />
+        <Field label={L('Usual share (%)', 'Part habituelle (%)')} value={rate} onChangeText={(t) => setRate(num(t, 2))} keyboardType="number-pad" hint={`${L('On a', 'Sur un paiement de')} ${money(price)}${L(' payment, Klass8 receives', ', Klass8 reçoit')} ${money(net)} ${L('after Fapshi and the ambassador gets', 'après Fapshi et l’ambassadeur gagne')} ${money(share)}.`} />
         <Field label={L('For how many months after joining (0 = for ever)', 'Pendant combien de mois (0 = pour toujours)')} value={months} onChangeText={(t) => setMonths(num(t, 3))} keyboardType="number-pad" />
         <Field label={L('Smallest withdrawal (FCFA)', 'Retrait minimum (FCFA)')} value={min} onChangeText={(t) => setMin(num(t))} keyboardType="number-pad" />
         <Field label={L('Days before an earning can be withdrawn', 'Jours avant de pouvoir retirer un gain')} value={hold} onChangeText={(t) => setHold(num(t, 2))} keyboardType="number-pad" hint={L('Covers the 7-day refund window.', 'Couvre les 7 jours de remboursement.')} />
@@ -105,7 +105,7 @@ export default function AdminPartners({ navigation }) {
     try {
       if (sheet.mode === 'pay') await post(`/v1/admin/withdrawals/${sheet.w.id}/paid`, { reference: note.trim(), ...(proof && { proof: { mediaType: proof.mediaType, base64: proof.base64 } }) });
       else await post(`/v1/admin/withdrawals/${sheet.w.id}/reject`, { reason: note.trim() });
-      showToast(sheet.mode === 'pay' ? L('Marked as paid. The partner was told.', 'Marqué payé. Le partenaire est averti.') : L('Turned down. The partner was told why.', 'Refusé. Le partenaire sait pourquoi.'));
+      showToast(sheet.mode === 'pay' ? L('Marked as paid. The ambassador was told.', 'Marqué payé. L’ambassadeur est averti.') : L('Turned down. The ambassador was told why.', 'Refusé. L’ambassadeur sait pourquoi.'));
       setSheet(null);
       setNote('');
       setProof(null);
@@ -121,7 +121,7 @@ export default function AdminPartners({ navigation }) {
   return (
     <V c="flex-1">
       <Screen
-        header={<StackHeader title={L('Partners and promo codes', 'Partenaires et codes promo')} avatar={false} />}
+        header={<StackHeader title={L('Ambassadors and promo codes', 'Ambassadeurs et codes promo')} avatar={false} />}
         keyboard
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await Promise.all([list.reload(), queue.reload()]), setRefreshing(false))} />}
       >
@@ -133,8 +133,8 @@ export default function AdminPartners({ navigation }) {
               <V c="p-space-md flex-row flex-wrap gap-2">
                 <Figure value={`${d.totals.signups}`} label={d.totals.signups === 1 ? L('person joined with a code', 'inscrit avec un code') : L('people joined with a code', 'inscrits avec un code')} />
                 <Figure value={`${d.totals.paying}`} label={d.totals.paying === 1 ? L('of them has paid', 'a payé') : L('of them have paid', 'd’entre eux ont payé')} tone="ok" />
-                <Figure value={money(d.totals.earned)} label={L('earned by partners', 'gagné par les partenaires')} tone="warn" />
-                <Figure value={money(d.totals.paidOut)} label={L('paid out to them', 'versé aux partenaires')} />
+                <Figure value={money(d.totals.earned)} label={L('earned by ambassadors', 'gagné par les ambassadeurs')} tone="warn" />
+                <Figure value={money(d.totals.paidOut)} label={L('paid out to them', 'versé aux ambassadeurs')} />
               </V>
             </Card>
           )}
@@ -193,7 +193,7 @@ export default function AdminPartners({ navigation }) {
               />
               {!!d && !d.items.length && (
                 <Card>
-                  <Empty icon="handshake" text={L('No one has a promo code yet. Students, parents, teachers and partners get one from Invite and earn.', 'Personne n’a encore de code. Chacun en reçoit un dans Inviter et gagner.')} />
+                  <Empty icon="handshake" text={L('No one has a promo code yet. Students, parents, teachers and ambassadors get one from Invite and earn.', 'Personne n’a encore de code. Chacun en reçoit un dans Inviter et gagner.')} />
                 </Card>
               )}
               {!!d && d.items.length > 0 && (
@@ -210,7 +210,7 @@ export default function AdminPartners({ navigation }) {
                         </V>
                       }
                       title={x.name}
-                      sub={`${x.code}, ${x.role === 'partner' ? L('Partner', 'Partenaire') : roleName(x.role, L)}. ${x.signups} ${L('joined', 'inscrits')}, ${x.paying} ${L('paying', 'payants')}, ${money(x.earned)}`}
+                      sub={`${x.code}, ${x.role === 'partner' ? L('Ambassador', 'Ambassadeur') : roleName(x.role, L)}. ${x.signups} ${L('joined', 'inscrits')}, ${x.paying} ${L('paying', 'payants')}, ${money(x.earned)}`}
                       right={<Pill text={x.paused ? L('On hold', 'Suspendu') : `${x.rate}%${x.ownRate != null ? '*' : ''}`} tone={x.paused ? 'bad' : x.ownRate != null ? 'warn' : 'info'} />}
                       onPress={() => navigation.navigate('AdminPartner', { id: x.id, name: x.name })}
                     />
@@ -256,7 +256,7 @@ export default function AdminPartners({ navigation }) {
                 {proof ? L('Screenshot added', 'Capture ajoutée') : L('Add the payment screenshot', 'Ajouter la capture du paiement')}
               </T>
               <T c="font-body-sm text-body-sm text-on-surface-variant">
-                {proof ? L('Tap to choose another. The partner will see it.', 'Touchez pour en choisir une autre. Le partenaire la verra.') : L('Optional. The partner sees it with this withdrawal.', 'Facultatif. Le partenaire la voit avec ce retrait.')}
+                {proof ? L('Tap to choose another. The ambassador will see it.', 'Touchez pour en choisir une autre. L’ambassadeur la verra.') : L('Optional. The ambassador sees it with this withdrawal.', 'Facultatif. L’ambassadeur la voit avec ce retrait.')}
               </T>
             </V>
           </P>

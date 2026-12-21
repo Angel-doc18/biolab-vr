@@ -47,7 +47,7 @@ export default function AdminMore({ navigation }) {
 
         <Section title={L('Running Klass8', 'Gérer Klass8')}>
           <Card>
-            <Row first icon="handshake" iconBg="#fff3d6" iconTint="tertiary" title={L('Partners and promo codes', 'Partenaires et codes promo')} sub={L('Who brings people, shares, withdrawals', 'Qui amène du monde, parts, retraits')} badge={d?.withdrawRequests?.count || 0} onPress={() => go('AdminPartners')} />
+            <Row first icon="handshake" iconBg="#fff3d6" iconTint="tertiary" title={L('Ambassadors and promo codes', 'Ambassadeurs et codes promo')} sub={L('Who brings people, shares, withdrawals', 'Qui amène du monde, parts, retraits')} badge={d?.withdrawRequests?.count || 0} onPress={() => go('AdminPartners')} />
             {can.system && <Row icon="school" title={L('Schools', 'Écoles')} sub={L('Codes and licences', 'Codes et licences')} onPress={() => go('AdminSchoolsPage')} />}
             <Row icon="mail" title={L('Messages from the website', 'Messages du site')} sub={L('What visitors wrote on the contact page', 'Ce que les visiteurs ont écrit')} badge={d?.newMessages || 0} onPress={() => go('AdminMessages')} />
             <Row icon="flag" title={L('Reports on AI answers', 'Signalements de réponses IA')} sub={L('Answers students said were wrong', 'Réponses jugées fausses par les élèves')} badge={d?.openReports || 0} onPress={() => go('AdminReports')} />

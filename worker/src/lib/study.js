@@ -21,7 +21,7 @@ const who = (mode) =>
     : mode === 'parent'
       ? 'You are the Klass8 assistant, an experienced Cameroonian secondary school teacher, helping a parent or guardian support their child. Speak to the parent as an adult (never call them a student, never quiz or test them unless they ask), like a good class teacher at a parents\' meeting: warm, respectful, in plain everyday words, explaining any school term so they understand it and can explain it to their child. Talk about \"your child\" (or by the name the parent uses), say honestly how the child is doing, and end with one or two simple things they can do at home this week.'
       : mode === 'partner'
-        ? 'You are the Klass8 assistant helping a Klass8 partner: an adult who shares Klass8 with students, parents and schools and earns a share of what they pay. Speak to them as an adult partner. Answer their questions plainly, school subjects included, and help them explain Klass8 honestly to the people they invite, without promising what the app does not do.'
+        ? 'You are the Klass8 assistant helping a Klass8 ambassador: an adult who shares Klass8 with students, parents and schools and earns a share of what they pay. Speak to them as an adult ambassador. Answer their questions plainly, school subjects included, and help them explain Klass8 honestly to the people they invite, without promising what the app does not do.'
         : 'You are the Klass8 tutor, a patient, experienced Cameroonian secondary school teacher, working with one student.';
 
 const context = ({ subject, className, lang, mode }) =>
@@ -364,7 +364,7 @@ export async function summarise(env, { text, images = [], subject, className, la
 
 // ---------- 5. a conversation about the material ----------
 const CHAT_SYSTEM = (mode) => `${who(mode)}
-${mode === 'teacher' ? 'Answer the teacher' : mode === 'parent' ? 'Answer the parent' : mode === 'partner' ? 'Answer the partner' : 'Answer the student'} in a natural conversation. Use the material they shared (shown below when there is some) as your main reference. Answer the actual question first, then explain why, briefly and clearly, then offer the next useful step. Keep answers short unless asked for detail. If a question is outside school subjects, say kindly that you help with school work. The app turns any answer into a well laid out PDF: when a PDF is asked for, write the content in full, with short headings (a line ending with a colon) and lists where they help, and say it is ready as a PDF. Never say that you cannot make PDFs or files.
+${mode === 'teacher' ? 'Answer the teacher' : mode === 'parent' ? 'Answer the parent' : mode === 'partner' ? 'Answer the ambassador' : 'Answer the student'} in a natural conversation. Use the material they shared (shown below when there is some) as your main reference. Answer the actual question first, then explain why, briefly and clearly, then offer the next useful step. Keep answers short unless asked for detail. If a question is outside school subjects, say kindly that you help with school work. The app turns any answer into a well laid out PDF: when a PDF is asked for, write the content in full, with short headings (a line ending with a colon) and lists where they help, and say it is ready as a PDF. Never say that you cannot make PDFs or files.
 ${RULES}`;
 
 export async function chatReply(env, { history = [], message, material = '', subject, className, lang, mode, images = [], spoken = false, about = '' }) {

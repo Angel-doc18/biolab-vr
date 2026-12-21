@@ -28,7 +28,7 @@ export default function AdminAnnounce({ navigation, route }) {
     student: L('every student', 'chaque élève'),
     parent: L('every parent', 'chaque parent'),
     teacher: L('every teacher', 'chaque enseignant'),
-    partner: L('every partner', 'chaque partenaire'),
+    partner: L('every ambassador', 'chaque ambassadeur'),
   }[audience];
 
   const check = () => {
@@ -75,7 +75,7 @@ export default function AdminAnnounce({ navigation, route }) {
                 ['student', L('Students', 'Élèves')],
                 ['parent', L('Parents', 'Parents')],
                 ['teacher', L('Teachers', 'Enseignants')],
-                ['partner', L('Partners', 'Partenaires')],
+                ['partner', L('Ambassadors', 'Ambassadeurs')],
               ]}
             />
           </V>

@@ -49,7 +49,7 @@ export async function putProgramme(request, env) {
   await saveSettings(env, c, admin.id || 'operator');
   const after = programme();
   const lines = [];
-  if (after.on !== before.on) lines.push(after.on ? 'The partner programme is open again: promo codes work and payments earn again.' : 'The partner programme is paused: new promo codes cannot be used and new payments do not earn until it opens again. What you already earned stays yours.');
+  if (after.on !== before.on) lines.push(after.on ? 'The ambassador programme is open again: promo codes work and payments earn again.' : 'The ambassador programme is paused: new promo codes cannot be used and new payments do not earn until it opens again. What you already earned stays yours.');
   if (after.rate !== before.rate) lines.push(`The usual share is now ${after.rate}% (it was ${before.rate}%) of what Klass8 receives after Fapshi's fee, for payments from today.`);
   if (after.months !== before.months) lines.push(after.months ? `You now earn for ${after.months} months after each person joins (it was ${before.months ? `${before.months} months` : 'for ever'}), for people who join from today.` : 'You now earn for as long as the people you invite keep paying, for people who join from today.');
   if (after.minWithdraw !== before.minWithdraw) lines.push(`The smallest withdrawal is now ${fcfa(after.minWithdraw)} (it was ${fcfa(before.minWithdraw)}).`);
@@ -63,7 +63,7 @@ export async function putProgramme(request, env) {
         results.slice(i, i + 200).map((u) => {
           // Someone with their own share is not affected by the usual share.
           const mine = lines.filter((l) => !(u.ref_rate != null && l.startsWith('The usual share')));
-          const text = mine.join(' ') || 'The partner programme rules changed. Your own share stays the same.';
+          const text = mine.join(' ') || 'The ambassador programme rules changed. Your own share stays the same.';
           return env.DB.prepare("INSERT INTO notifications (id, user_id, kind, title, body, data, read, created_at) VALUES (lower(hex(randomblob(16))), ?, 'partner', 'Partner programme update', ?, NULL, 0, ?)").bind(u.id, text.slice(0, 500), t);
         })
       );
@@ -124,7 +124,7 @@ export async function patchPartner(request, env, id) {
   if (b.paused !== undefined) {
     const paused = bool(b.paused, 'Paused');
     const reason = str(b.reason, 'Reason', { max: 300, optional: true });
-    if (paused && !reason) throw new HttpError(400, 'Say why the earnings are put on hold. The partner will see it.', 'reason_required');
+    if (paused && !reason) throw new HttpError(400, 'Say why the earnings are put on hold. The ambassador will see it.', 'reason_required');
     await env.DB.prepare('UPDATE users SET ref_paused = ?, updated_at = ? WHERE id = ?').bind(paused ? 1 : 0, now(), id).run();
     if (paused !== Boolean(u.ref_paused)) {
       await notify(
@@ -138,14 +138,14 @@ export async function patchPartner(request, env, id) {
   }
   if (b.special !== undefined) {
     await requireAdminCan(request, env, 'owner');
-    const special = bool(b.special, 'Special partner');
+    const special = bool(b.special, 'Special ambassador');
     await env.DB.prepare('UPDATE users SET special_partner = ?, updated_at = ? WHERE id = ?').bind(special ? 1 : 0, now(), id).run();
     if (special !== Boolean(u.special_partner)) {
       await notify(
         env,
         id,
         'partner',
-        special ? 'You are now a special partner' : 'Special partner access ended',
+        special ? 'You are now a special ambassador' : 'Special ambassador access ended',
         special
           ? 'You can now see Klass8 as a student, a teacher and a parent, to show people every part of the app. Open Me and choose an account type.'
           : 'You can no longer switch to the student, teacher and parent views. Your promo code and earnings are unchanged.'

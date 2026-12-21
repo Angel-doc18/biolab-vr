@@ -275,7 +275,7 @@ export async function ask(request, env, id) {
       out.push(await addMessage(env, chat.id, 'assistant', 'solution', { question: text, ...sol }));
     } else {
       const message = during
-        ? `${{ teacher: 'The teacher', parent: 'The parent', partner: 'The partner' }[opts.mode] || 'The student'} stopped your explanation to ask something. Where you were:\n"""\n${during}\n"""\nAnswer what was asked, clearly and briefly${b.spoken ? ' (your answer is read aloud)' : ''}: a few sentences, more only when the question truly needs it. Build on what you already explained and on the questions asked before. Do not explain the parts still to come and do not say that you will continue: the explanation goes on from where it stopped right after your answer.\n\nQuestion: ${text}`
+        ? `${{ teacher: 'The teacher', parent: 'The parent', partner: 'The ambassador' }[opts.mode] || 'The student'} stopped your explanation to ask something. Where you were:\n"""\n${during}\n"""\nAnswer what was asked, clearly and briefly${b.spoken ? ' (your answer is read aloud)' : ''}: a few sentences, more only when the question truly needs it. Build on what you already explained and on the questions asked before. Do not explain the parts still to come and do not say that you will continue: the explanation goes on from where it stopped right after your answer.\n\nQuestion: ${text}`
         : text || 'Explain what is in the file I just shared.';
       const reply = await chatReply(env, { history, message, material: all.text, images: fileIds.length ? files.images.slice(0, 4) : [], spoken: !!b.spoken, ...opts, about: await about });
       await said(text || '…', files);

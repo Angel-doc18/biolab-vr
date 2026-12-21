@@ -22,7 +22,7 @@ export async function patchMe(request, env) {
     fields.role = oneOf(b.role, 'Role', ['student', 'parent', 'teacher', 'partner']);
   }
   // A partner says who they invite for: themselves, a school or a business.
-  if ('partnerKind' in b) fields.partner_kind = b.partnerKind === null ? null : oneOf(b.partnerKind, 'Partner type', ['person', 'school', 'business']);
+  if ('partnerKind' in b) fields.partner_kind = b.partnerKind === null ? null : oneOf(b.partnerKind, 'Ambassador type', ['person', 'school', 'business']);
   if ('name' in b) fields.name = str(b.name, 'Full name', { min: 2, max: 80 });
   if ('email' in b) {
     const em = b.email ? email(b.email, 'Email', { optional: false }) : null;

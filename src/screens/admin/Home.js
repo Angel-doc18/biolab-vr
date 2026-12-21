@@ -33,7 +33,7 @@ export default function AdminHome({ navigation }) {
   const attention = d
     ? [
         d.alerts?.critical > 0 && d.me?.can?.system && { icon: 'error', title: plural(d.alerts.critical, L('urgent system alert', 'alerte système urgente'), L('urgent system alerts', 'alertes système urgentes')), sub: L('Open System to see what to do.', 'Ouvrez Système pour savoir quoi faire.'), to: () => go('AdminSystem') },
-        d.withdrawRequests?.count > 0 && { icon: 'account_balance_wallet', title: plural(d.withdrawRequests.count, L('partner waiting to be paid', 'partenaire attend son paiement'), L('partners waiting to be paid', 'partenaires attendent leur paiement')), sub: `${d.withdrawRequests.amount.toLocaleString('en-US')} FCFA ${L('in all', 'au total')}`, to: () => go('AdminPartners') },
+        d.withdrawRequests?.count > 0 && { icon: 'account_balance_wallet', title: plural(d.withdrawRequests.count, L('ambassador waiting to be paid', 'ambassadeur attend son paiement'), L('ambassadors waiting to be paid', 'ambassadeurs attendent leur paiement')), sub: `${d.withdrawRequests.amount.toLocaleString('en-US')} FCFA ${L('in all', 'au total')}`, to: () => go('AdminPartners') },
         d.unreadNotices > 0 && { icon: 'shield', title: plural(d.unreadNotices, L('notice about your account', 'avis sur votre compte'), L('notices about your account', 'avis sur votre compte')), to: () => go('AdminNotices') },
         d.newMessages > 0 && { icon: 'mail', title: plural(d.newMessages, L('new message from the website', 'nouveau message du site'), L('new messages from the website', 'nouveaux messages du site')), to: () => go('AdminMessages') },
         d.openReports > 0 && { icon: 'flag', title: plural(d.openReports, L('report on an AI answer', 'signalement sur une réponse IA'), L('reports on AI answers', 'signalements sur des réponses IA')), to: () => go('AdminReports') },
@@ -82,7 +82,7 @@ export default function AdminHome({ navigation }) {
         <Section title={L('Quick actions', 'Actions rapides')}>
           <TileGrid
             items={[
-              { icon: 'handshake', bg: '#fff3d6', tint: 'tertiary', title: L('Partners', 'Partenaires'), sub: L('Promo codes and withdrawals', 'Codes promo et retraits'), onPress: () => go('AdminPartners') },
+              { icon: 'handshake', bg: '#fff3d6', tint: 'tertiary', title: L('Ambassadors', 'Ambassadeurs'), sub: L('Promo codes and withdrawals', 'Codes promo et retraits'), onPress: () => go('AdminPartners') },
               { icon: 'redeem', bg: '#e3f4ec', tint: 'secondary', title: L('Make school codes', 'Créer des codes d’école'), sub: L('Klass8 for a whole class', 'Klass8 pour toute une classe'), onPress: () => go(schools) },
               { icon: 'campaign', title: L('Send an announcement', 'Envoyer une annonce'), sub: L('A message in everyone’s app', 'Un message dans l’application'), onPress: () => go('AdminAnnounce') },
               d?.me?.can?.owner

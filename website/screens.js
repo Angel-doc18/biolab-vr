@@ -151,7 +151,7 @@ ${tabbar('me')}</div>
 ${notes([icon.check, 'Nothing renews automatically'], [icon.shield, 'Your PIN stays on your phone'])}`,
 
   invite: () => `<div class="phone__screen">${status}
-${head('Invite and earn', 'Klass8 partner')}
+${head('Invite and earn', 'Klass8 ambassador')}
 <div class="scr scr--invite">
   <div class="inv-code"><small>Your promo code</small><b>GRAC6457</b><span>You earn <span data-ref="rate">20%</span> each time someone who joined with it pays.</span><i class="inv-share">Share my code</i></div>
   <div class="inv-money"><div><b>4,074 FCFA</b><small>you can withdraw now</small></div><div><b>679 FCFA</b><small>waiting 7 days</small></div></div>

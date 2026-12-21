@@ -6,6 +6,6 @@ import { STORE_BUILD } from '../../lib/payments';
 
 export default function PartnerHome() {
   const L = useL();
-  const header = <TabHeader subtitle={L('Klass8 partner', 'Partenaire Klass8')} />;
+  const header = <TabHeader subtitle={L('Klass8 ambassador', 'Ambassadeur Klass8')} />;
   return STORE_BUILD ? <StoreNote header={header} /> : <InviteBody header={header} />;
 }

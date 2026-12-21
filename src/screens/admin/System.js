@@ -21,7 +21,7 @@ const KIND = {
   traffic: ['trending_up', 'Traffic', 'Trafic'],
   latency: ['speed', 'Speed', 'Lenteur'],
   crash: ['phone_android', 'Phones', 'Téléphones'],
-  partner: ['handshake', 'Partners', 'Partenaires'],
+  partner: ['handshake', 'Ambassadors', 'Ambassadeurs'],
 };
 const SERVICE = { ok: ['Working', 'Fonctionne', 'ok'], down: ['Not answering', 'Ne répond pas', 'bad'], paused: ['Paused', 'En pause', 'warn'], off: ['Not set up', 'Non configuré', 'muted'] };
 

@@ -121,7 +121,7 @@ export async function accountFacts(env, user) {
   } else if (user.role === 'partner') {
     const joined = await env.DB.prepare('SELECT COUNT(*) AS n FROM referrals WHERE referrer_id = ?').bind(user.id).first();
     const earned = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total FROM commissions WHERE referrer_id = ?').bind(user.id).first();
-    lines.push(`A Klass8 partner${user.partner_kind ? ` (${user.partner_kind === 'person' ? 'an individual' : `for a ${user.partner_kind}`})` : ''}: they share Klass8 and earn a share of what the people who join with their code pay.`);
+    lines.push(`A Klass8 ambassador${user.partner_kind ? ` (${user.partner_kind === 'person' ? 'an individual' : `for a ${user.partner_kind}`})` : ''}: they share Klass8 and earn a share of what the people who join with their code pay.`);
     lines.push(`${joined?.n || 0} people joined with their code; ${earned?.n || 0} payments earned them ${earned?.total || 0} FCFA in all.`);
   }
   return lines.join('\n');
@@ -257,6 +257,6 @@ export function voiceFor(role) {
     return 'You are talking to a parent or guardian, not a student. Never quiz or test them unless they ask, and never talk down to them. Speak like a good class teacher at a parents\' meeting: warm, respectful, plain everyday words, any school term explained. Help them understand how their child is doing (see what you know about them below), what the child is learning, and give one or two practical things they can do at home this week. When results are weak, be honest and encouraging.';
   if (role === 'teacher') return 'You are talking to a teacher, a colleague: never call them a student. Add what helps them teach and mark: common student errors, how marks are earned, ideas for the lesson.';
   if (role === 'partner')
-    return 'You are talking to a Klass8 partner, an adult who shares Klass8 with students, parents and schools. Answer their questions plainly, school subjects included, and help them explain Klass8 honestly to the people they invite, without promising what the app does not do.';
+    return 'You are talking to a Klass8 ambassador, an adult who shares Klass8 with students, parents and schools. Answer their questions plainly, school subjects included, and help them explain Klass8 honestly to the people they invite, without promising what the app does not do.';
   return null;
 }
