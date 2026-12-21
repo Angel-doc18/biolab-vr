@@ -16,6 +16,7 @@ import { pickProfilePhoto } from '../../lib/photo';
 import { ViewAsButtons, usePartnerViewAs, useViewAs } from '../../ui/ViewAs';
 import CommunityLinks from '../../ui/CommunityLinks';
 import { STORE_BUILD } from '../../lib/payments';
+import { useLocked } from '../../ui/Upgrade';
 
 function MenuRow({ title, sub, onPress, first }) {
   return (
@@ -90,7 +91,9 @@ export default function Me({ navigation }) {
   const lang = useLang();
   const student = user?.role === 'student';
   // Practice grade per subject from the last three Paper 1 attempts.
+  const scoresLocked = useLocked();
   const predicted = (id) => {
+    if (scoresLocked) return null;
     const p1 = progress.exams.filter((e) => e.kind === 'p1' && examSubject(e) === id).slice(-3);
     return p1.length ? gradeFor(Math.round(p1.reduce((a, e) => a + e.pct, 0) / p1.length)) : null;
   };
@@ -109,7 +112,7 @@ export default function Me({ navigation }) {
     : user?.role === 'teacher'
       ? [L('Teacher', 'Enseignant'), user?.schoolName].filter(Boolean).join(', ')
       : partner
-        ? [L('Klass8 partner', 'Partenaire Klass8'), user?.schoolName].filter(Boolean).join(', ')
+        ? [L('Klass8 ambassador', 'Ambassadeur Klass8'), user?.schoolName].filter(Boolean).join(', ')
         : L('Parent or guardian', 'Parent ou tuteur');
 
   return (
@@ -266,7 +269,7 @@ export default function Me({ navigation }) {
 function PreviewCard({ navigation, role }) {
   const L = useL();
   const look = useViewAs(navigation);
-  const NAME = { student: L('a student', 'un élève'), teacher: L('a teacher', 'un enseignant'), parent: L('a parent', 'un parent'), partner: L('a partner', 'un partenaire') };
+  const NAME = { student: L('a student', 'un élève'), teacher: L('a teacher', 'un enseignant'), parent: L('a parent', 'un parent'), partner: L('an ambassador', 'un ambassadeur') };
   return (
     <V c="rounded-xl bg-surface-container-lowest border border-surface-container p-space-md gap-space-sm">
       <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
@@ -293,7 +296,7 @@ function SpecialPartnerCard({ navigation }) {
     <V c="rounded-2xl bg-surface-container-lowest border border-surface-container p-space-md gap-space-sm">
       <V c="gap-0.5">
         <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
-          {L('Special partner: see the app as', 'Partenaire spécial : voir l’application comme')}
+          {L('Special ambassador: see the app as', 'Ambassadeur spécial : voir l’application comme')}
         </T>
         <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>
           {L('Opens Klass8 exactly as each kind of user sees it, free. Come back from its Me page.', 'Ouvre Klass8 exactement comme chaque type d’utilisateur le voit, gratuitement. Revenez depuis sa page Moi.')}
@@ -318,7 +321,7 @@ function PartnerPreviewCard({ navigation, role }) {
       <P c="h-12 rounded-xl bg-primary flex-row items-center justify-center gap-2" onPress={() => look.viewAs('partner')} disabled={!!look.busy} accessibilityRole="button">
         <Ic n="handshake" s={20} c="on-primary" />
         <T c="font-label-lg text-label-lg text-on-primary" style={{ fontWeight: '700' }}>
-          {look.busy === 'partner' ? L('Opening...', 'Ouverture...') : L('Back to my partner account', 'Retour à mon compte partenaire')}
+          {look.busy === 'partner' ? L('Opening...', 'Ouverture...') : L('Back to my ambassador account', 'Retour à mon compte ambassadeur')}
         </T>
       </P>
     </V>

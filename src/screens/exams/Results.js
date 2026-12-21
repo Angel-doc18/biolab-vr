@@ -14,10 +14,28 @@ import { subjectName } from '../../data/subjects';
 import { examSubject } from '../../state/progress';
 import { gradeFor } from '../../state/selectors';
 import { Section } from '../tabs/Home';
+import { LockedResult, useLocked } from '../../ui/Upgrade';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export default function Results({ navigation, route }) {
+// Free month ended without payment: the paper is handed in and kept, but its
+// score and corrections wait for full access (ui/Upgrade).
+export default function Results(props) {
+  const locked = useLocked();
+  const { progress } = useApp();
+  const L = useL();
+  if (!locked) return <ResultsShown {...props} />;
+  const exam = props.route.params?.exam || progress.exams.filter((e) => e.kind === 'p1').slice(-1)[0];
+  const total = exam?.total || exam?.items?.length || 0;
+  const answered = (exam?.items || []).filter((it) => it.p != null && it.p >= 0).length;
+  return (
+    <Screen header={<StackHeader title={L('Handed in', 'Rendue')} avatar={false} />}>
+      <LockedResult title={L('Your paper', 'Votre épreuve')} answered={answered} total={total} onAgain={() => props.navigation.goBack()} />
+    </Screen>
+  );
+}
+
+function ResultsShown({ navigation, route }) {
   const { user, progress } = useApp();
   const L = useL();
   const lang = useLang();

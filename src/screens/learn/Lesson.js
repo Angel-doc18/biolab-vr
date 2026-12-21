@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { askUpgrade, isLocked } from '../../lib/access';
 import { Animated, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Speech from '../../lib/voice';
@@ -149,6 +150,7 @@ function LessonQuiz({ lesson, L }) {
                   disabled={reveal}
                   scale={0.99}
                   onPress={() => {
+                    if (isLocked()) return askUpgrade('quiz');
                     setPicks((x) => ({ ...x, [qi]: i }));
                     answer(key, qi, o.ok, i);
                   }}

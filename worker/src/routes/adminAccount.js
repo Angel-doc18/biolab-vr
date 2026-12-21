@@ -225,13 +225,13 @@ export async function previewAsPartner(request, env) {
   else if (me.preview_of && String(me.phone || '').startsWith('ppreview-')) {
     owner = await env.DB.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').bind(me.preview_of).first();
   }
-  if (!owner) throw new HttpError(403, 'Only special partners can switch accounts.', 'forbidden');
+  if (!owner) throw new HttpError(403, 'Only special ambassadors can switch accounts.', 'forbidden');
   if (role === 'partner') {
     const session = await issueSession(env, owner);
     return ok({ kind: 'user', user: publicUser(owner, env), ...session });
   }
   // A partner who is no longer special can still go back, but not switch.
-  if (!owner.special_partner) throw new HttpError(403, 'Your special partner access has ended. Go back to your partner account.', 'forbidden');
+  if (!owner.special_partner) throw new HttpError(403, 'Your special ambassador access has ended. Go back to your ambassador account.', 'forbidden');
   const user = await previewUser(env, { id: owner.id, name: owner.name }, role, 'ppreview');
   const session = await issueSession(env, user);
   return ok({ kind: 'user', user: publicUser(user, env), ...session, preview: true });

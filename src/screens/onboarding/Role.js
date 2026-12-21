@@ -31,7 +31,7 @@ export default function Role({ navigation }) {
     },
     {
       id: 'partner',
-      name: L('Partner', 'Partenaire'),
+      name: L('Ambassador', 'Ambassadeur'),
       body: L('A person, school or business that invites students with a promo code and earns a share of what they pay.', 'Une personne, école ou entreprise qui invite des élèves avec un code promo et gagne une part de leurs paiements.'),
     },
   ];

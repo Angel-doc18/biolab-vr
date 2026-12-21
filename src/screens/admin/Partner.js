@@ -27,7 +27,7 @@ export default function AdminPartner({ navigation, route }) {
       if (!shot) return;
       setAdding(w.id);
       await put(`/v1/admin/withdrawals/${w.id}/proof`, { mediaType: shot.mediaType, base64: shot.base64 });
-      showToast(L('Screenshot added. The partner was told.', 'Capture ajoutée. Le partenaire est averti.'));
+      showToast(L('Screenshot added. The ambassador was told.', 'Capture ajoutée. L’ambassadeur est averti.'));
       reload();
     } catch (e) {
       showToast(e?.message || L('The screenshot was not added.', 'La capture n’a pas été ajoutée.'), 'error');
@@ -68,7 +68,7 @@ export default function AdminPartner({ navigation, route }) {
     try {
       const r = await patch(`/v1/admin/partners/${id}`, { special: on });
       setData(() => r);
-      showToast(on ? L('Now a special partner. They were told.', 'Désormais partenaire spécial. La personne est avertie.') : L('No longer a special partner.', 'N’est plus partenaire spécial.'));
+      showToast(on ? L('Now a special ambassador. They were told.', 'Désormais ambassadeur spécial. La personne est avertie.') : L('No longer a special ambassador.', 'N’est plus ambassadeur spécial.'));
     } catch (e) {
       setSaveError(e);
     } finally {
@@ -107,7 +107,7 @@ export default function AdminPartner({ navigation, route }) {
               <Card>
                 <V c="p-space-md gap-space-sm">
                   <V c="flex-row items-center gap-2 flex-wrap">
-                    <Pill text={x.role === 'partner' ? L('Partner', 'Partenaire') : roleName(x.role, L)} tone="info" />
+                    <Pill text={x.role === 'partner' ? L('Ambassador', 'Ambassadeur') : roleName(x.role, L)} tone="info" />
                     {x.paused && <Pill text={L('Earnings on hold', 'Gains suspendus')} tone="bad" />}
                     <T c="font-body-sm text-body-sm text-on-surface-variant">{phoneText(x.phone)}</T>
                   </V>
@@ -122,18 +122,18 @@ export default function AdminPartner({ navigation, route }) {
               </Card>
 
               {can.owner && (
-                <Section title={L('Special partner', 'Partenaire spécial')}>
+                <Section title={L('Special ambassador', 'Ambassadeur spécial')}>
                   <Card>
                     <V c="p-space-md flex-row items-center gap-space-sm">
                       <V c="flex-1 gap-0.5">
                         <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
-                          {x.special ? L('Special partner', 'Partenaire spécial') : L('Make them a special partner', 'En faire un partenaire spécial')}
+                          {x.special ? L('Special ambassador', 'Ambassadeur spécial') : L('Make them a special ambassador', 'En faire un ambassadeur spécial')}
                         </T>
                         <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>
                           {L('They can see the app as a student, a teacher and a parent, free, to advertise every part of Klass8.', 'La personne peut voir l’application comme un élève, un enseignant et un parent, gratuitement, pour présenter tout Klass8.')}
                         </T>
                       </V>
-                      <Toggle on={!!x.special} onPress={() => !specialBusy && setSpecial(!x.special)} accessibilityLabel={L('Special partner', 'Partenaire spécial')} />
+                      <Toggle on={!!x.special} onPress={() => !specialBusy && setSpecial(!x.special)} accessibilityLabel={L('Special ambassador', 'Ambassadeur spécial')} />
                     </V>
                   </Card>
                 </Section>

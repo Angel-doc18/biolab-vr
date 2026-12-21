@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { askUpgrade, isLocked } from '../../lib/access';
 import { Bar, Ic, P, T, V } from '../../ui/kit';
 import { Cta, Screen, StackHeader } from '../../ui/chrome';
 import { useApp } from '../../state/store';
@@ -25,6 +26,7 @@ export default function Quiz({ navigation, route }) {
   const locked = unitLocked(unit.id, pro);
 
   const choose = (orig) => {
+    if (isLocked()) return askUpgrade('quiz');
     if (pick != null) return;
     setPicks((p) => ({ ...p, [i]: orig }));
     answer(unit.id, q.qi, orig === 0, orig);

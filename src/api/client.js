@@ -3,6 +3,7 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { knownOffline } from '../lib/online';
+import { askUpgrade } from '../lib/access';
 
 import { API_BASE } from './base';
 
@@ -117,7 +118,10 @@ async function raw(path, { method = 'GET', body, token, timeout = 20000, binary 
     data = null;
   }
   if (!res.ok) {
-    if (res.status === 402 && data?.code === 'payment_required') paymentListeners.forEach((fn) => fn());
+    if (res.status === 402 && data?.code === 'payment_required') {
+      paymentListeners.forEach((fn) => fn());
+      askUpgrade(path.includes('/explain') || path.includes('/voice') ? 'explain' : path.includes('/mark') ? 'mark' : path.includes('/study') || path.includes('/tutor') || path.includes('/solve') ? 'ask' : 'generic');
+    }
     throw new ApiError(data?.error || 'Something went wrong. Please try again.', { status: res.status, code: data?.code || 'error', details: data });
   }
   return data;

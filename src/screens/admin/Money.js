@@ -150,13 +150,13 @@ export default function AdminMoney({ navigation, route }) {
               </V>
               <V c="flex-row flex-wrap gap-2">
                 <Figure value={money(s.afterFees)} label={L('after Fapshi’s 3%', 'après les 3 % de Fapshi')} />
-                <Figure value={money(s.partnerShare)} label={L('earned by partners', 'gagné par les partenaires')} tone="warn" />
+                <Figure value={money(s.partnerShare)} label={L('earned by ambassadors', 'gagné par les ambassadeurs')} tone="warn" />
                 <Figure value={money(s.kept)} label={L('Klass8 keeps', 'Klass8 garde')} tone="ok" />
                 <Figure value={`${s.payments}`} label={`${L('payments from', 'paiements de')} ${s.payers} ${s.payers === 1 ? L('person', 'personne') : L('people', 'personnes')}`} />
               </V>
               {s.fromEarnings > 0 && (
                 <T c="font-body-sm text-body-sm text-on-surface-variant">
-                  {L('Also', 'En plus,')} {money(s.fromEarnings)} {L('of access was paid with partner earnings (not counted above).', 'd’accès payés avec des gains de partenaires (non comptés ci-dessus).')}
+                  {L('Also', 'En plus,')} {money(s.fromEarnings)} {L('of access was paid with ambassador earnings (not counted above).', 'd’accès payés avec des gains d’ambassadeurs (non comptés ci-dessus).')}
                 </T>
               )}
               {s.series.length > 1 && (
@@ -260,7 +260,7 @@ export default function AdminMoney({ navigation, route }) {
           </V>
         </Section>
         <P c="items-center py-1" onPress={() => navigation.navigate('AdminPartners')} hitSlop={8}>
-          <T c="font-label-md text-label-md text-primary-container">{L('Partners and what they earned', 'Les partenaires et leurs gains')}</T>
+          <T c="font-label-md text-label-md text-primary-container">{L('Ambassadors and what they earned', 'Les ambassadeurs et leurs gains')}</T>
         </P>
       </V>
     </Screen>

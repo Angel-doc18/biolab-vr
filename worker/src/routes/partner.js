@@ -99,9 +99,9 @@ export async function withdraw(request, env) {
     key: `partner:withdraw:${id}`,
     kind: 'partner',
     level: 'info',
-    title: 'A partner asked to withdraw',
+    title: 'An ambassador asked to withdraw',
     detail: `${user.name} asked for ${amount.toLocaleString('en-US')} FCFA to ${to}.`,
-    action: 'Open Partners, send the money by mobile money, then mark it paid with the transaction number.',
+    action: 'Open Ambassadors, send the money by mobile money, then mark it paid with the transaction number.',
   });
   return created({ id, balance: await balance(env, user.id) });
 }

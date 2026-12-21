@@ -164,7 +164,7 @@ export function InviteBody({ header = null }) {
             <>
               {!pr.on && (
                 <V c="p-space-md rounded-xl" style={{ backgroundColor: '#fff3d6' }}>
-                  <T c="font-body-md text-body-md text-on-surface">{L('The partner programme is paused for now. What you already earned stays yours.', 'Le programme est en pause. Ce que vous avez déjà gagné reste à vous.')}</T>
+                  <T c="font-body-md text-body-md text-on-surface">{L('The ambassador programme is paused for now. What you already earned stays yours.', 'Le programme est en pause. Ce que vous avez déjà gagné reste à vous.')}</T>
                 </V>
               )}
               {p.paused && (
@@ -215,6 +215,9 @@ export function InviteBody({ header = null }) {
                 </V>
               </Box>
 
+              {/* Paying Klass8 with earnings is a payment made outside Google Play:
+                  only outside the Play build (Play's payments policy) */}
+              {!STORE_BUILD && (
               <Box>
                 <P c="p-space-md flex-row items-center gap-space-sm" onPress={switchAutopay} accessibilityRole="switch" accessibilityState={{ checked: !!p.autopay }}>
                   <V c="flex-1 gap-0.5">
@@ -228,6 +231,7 @@ export function InviteBody({ header = null }) {
                   <Toggle on={!!p.autopay} onPress={switchAutopay} accessibilityLabel={L('Pay Klass8 from my earnings', 'Payer Klass8 avec mes gains')} />
                 </P>
               </Box>
+              )}
 
               <V c="gap-space-xs">
                 <Title>{L('Withdraw to mobile money', 'Retirer par mobile money')}</Title>
@@ -359,17 +363,20 @@ export function InviteBody({ header = null }) {
 export function StoreNote({ header = null }) {
   const L = useL();
   return (
-    <Screen header={header || <StackHeader title={L('Partner account', 'Compte partenaire')} avatar={false} />}>
+    <Screen header={header || <StackHeader title={L('Ambassador account', 'Compte ambassadeur')} avatar={false} />}>
       <V c="px-space-md py-space-lg gap-space-sm">
-        <T c="font-headline-sm text-headline-sm text-on-surface">{L('Partner accounts', 'Comptes partenaires')}</T>
+        <T c="font-headline-sm text-headline-sm text-on-surface">{L('Ambassador accounts', 'Comptes ambassadeurs')}</T>
         <T c="font-body-md text-body-md text-on-surface-variant">
-          {L('The partner programme is not part of this version of the app. Your promo code and everything you earned are kept on your account.', 'Le programme partenaire ne fait pas partie de cette version de l’application. Votre code promo et vos gains restent sur votre compte.')}
+          {L('The ambassador programme is not part of this version of the app. Your promo code and everything you earned are kept on your account.', 'Le programme ambassadeur ne fait pas partie de cette version de l’application. Votre code promo et vos gains restent sur votre compte.')}
         </T>
       </V>
     </Screen>
   );
 }
 
+// The Play build has the whole programme too (codes, sharing, who joined,
+// earnings, withdrawal to mobile money); only paying Klass8 from earnings is
+// left out there (2026-12-21).
 export default function Invite() {
-  return STORE_BUILD ? <StoreNote /> : <InviteBody />;
+  return <InviteBody />;
 }

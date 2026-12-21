@@ -14,7 +14,7 @@ export const VIEW_AS = [
   ['student', 'school', 'Student', 'Élève'],
   ['teacher', 'co_present', 'Teacher', 'Enseignant'],
   ['parent', 'family_restroom', 'Parent', 'Parent'],
-  ['partner', 'handshake', 'Partner', 'Partenaire'],
+  ['partner', 'handshake', 'Ambassador', 'Ambassadeur'],
 ];
 
 const rootOf = (navigation) => {

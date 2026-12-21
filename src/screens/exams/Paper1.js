@@ -7,7 +7,6 @@ import { useL, useLang } from '../../i18n';
 import { subjectName } from '../../data/subjects';
 import { buildPaper, byKey, clearSession, loadSession, mockRef, paper1Plan, saveSession, score, seqPlan, termPlan, unitLabel } from '../../lib/exam';
 import { topicLabel, unitById } from '../../data/units';
-import { FREE_MOCKS_PER_WEEK, mocksThisWeek } from '../../data/plan';
 import { completeMatchingAssignment } from '../../lib/assignments';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -102,7 +101,6 @@ export default function Paper1({ navigation, route }) {
     (async () => {
       const existing = await loadSession(subject, slot);
       if (existing) return setS(existing);
-      if (!term && !pro && mocksThisWeek(progress.exams, subject) >= FREE_MOCKS_PER_WEEK) return navigation.replace('Paywall', { reason: 'mocks' });
       const fresh = { startedAt: Date.now(), minutes: plan.minutes, paper: buildPaper(subject, plan.count, plan.unitIds), answers: {}, flags: {}, struck: {}, index: 0 };
       setS(fresh);
       saveSession(subject, fresh, slot);

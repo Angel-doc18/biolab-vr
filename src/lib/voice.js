@@ -8,6 +8,7 @@ import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { get, postBytes } from '../api/client';
 import { forSpeech, speechChunks } from './pronounce';
+import { askUpgrade, isLocked } from './access';
 
 export const VOICES = {
   en: [
@@ -420,6 +421,12 @@ export function piecesOf(text, options = {}) {
   return options.quick ? speechChunks(forSpeech(text, lang), 360, 100, true) : speechChunks(forSpeech(text, lang));
 }
 export function speak(text, options = {}) {
+  // free month ended without payment: the tutor does not speak (lib/access)
+  if (isLocked()) {
+    askUpgrade('explain');
+    options.onStopped?.();
+    return;
+  }
   stop();
   turn += 1;
   const mine = turn;

@@ -29,7 +29,7 @@
     store('k8-viewer', viewer);
   }
 
-  var FOR = { student: 'For students', teacher: 'For teachers', parent: 'For parents', partner: 'For partners and promoters', everyone: 'For everyone' };
+  var FOR = { student: 'For students', teacher: 'For teachers', parent: 'For parents', partner: 'For ambassadors and promoters', everyone: 'For everyone' };
   var videos = [];
   var liked = {};
   var current = null;

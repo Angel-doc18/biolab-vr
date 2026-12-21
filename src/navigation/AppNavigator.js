@@ -92,6 +92,7 @@ import Notifications from '../screens/me/Notifications';
 import Search from '../screens/me/Search';
 import Settings from '../screens/me/Settings';
 import AccessReminder from '../ui/AccessReminder';
+import Upgrade from '../ui/Upgrade';
 import AiProfile from '../screens/me/AiProfile';
 import JoinClass from '../screens/me/JoinClass';
 import Legal from '../screens/me/Legal';
@@ -179,8 +180,10 @@ export default function AppNavigator() {
     if (!locked || !navRef.isReady()) return;
     const route = navRef.getCurrentRoute();
     if (!route) return;
+    // Students keep the lessons, diagrams, 3D models and papers: what needs full
+    // access opens the upgrade popup instead (ui/Upgrade, lib/access).
     if (role === 'student') {
-      if (!OPEN_WHEN_LOCKED.includes(route.name)) navRef.reset({ index: 0, routes: [{ name: 'Paywall', params: { gate: true } }] });
+      return;
     } else if (!OPEN_FOR_PARENTS_TEACHERS.includes(route.name)) {
       // Back from the charges leads Home, not to the locked lessons again.
       navRef.reset({ index: 1, routes: [{ name: 'Main', params: { screen: 'Home' } }, { name: 'Paywall', params: { locked: true } }] });
@@ -310,6 +313,7 @@ export default function AppNavigator() {
         <Stack.Screen name="Offline" component={Offline} options={modalOptions} />
       </Stack.Navigator>
       <AccessReminder navRef={navRef} />
+      <Upgrade navRef={navRef} />
     </NavigationContainer>
   );
 }

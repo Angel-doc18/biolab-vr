@@ -8,6 +8,8 @@ import { units, unitsShown } from '../data/units';
 import { lessonIdsFor } from '../data/lessons';
 import { OPEN_IDS, chosenSubjects } from '../data/subjects';
 import { setVoice } from '../lib/voice';
+import { setLocked } from '../lib/access';
+import { chargesOn } from '../lib/payments';
 import { armReminders, askIfNeeded, cancelAllReminders } from '../lib/reminders';
 import { applyKeptContent, syncContent } from '../lib/contentPacks';
 
@@ -436,6 +438,12 @@ export function AppProvider({ children }) {
       refreshQuota();
     }
   }, [auth.status, refreshUnread, refreshQuota]);
+
+  // A student whose free month ended without payment: lessons stay open,
+  // the tutor, quizzes, scores and solutions open the upgrade popup (lib/access).
+  useEffect(() => {
+    setLocked(auth.status === 'authed' && auth.user?.role === 'student' && chargesOn(auth.user) && !auth.pro);
+  }, [auth.status, auth.user, auth.pro]);
 
   const value = useMemo(
     () => ({

@@ -76,7 +76,7 @@ export default function AiProfile() {
       : user?.role === 'teacher'
         ? L('The AI speaks to you as a colleague: marking guides, common errors and ideas for your lessons.', 'L’IA vous parle en collègue : barèmes, erreurs fréquentes et idées pour vos cours.')
         : user?.role === 'partner'
-          ? L('The AI speaks to you as a partner: plain answers, and help explaining Klass8 to the people you invite.', 'L’IA vous parle en partenaire : des réponses simples, et de l’aide pour présenter Klass8 aux personnes que vous invitez.')
+          ? L('The AI speaks to you as an ambassador: plain answers, and help explaining Klass8 to the people you invite.', 'L’IA vous parle en ambassadeur : des réponses simples, et de l’aide pour présenter Klass8 aux personnes que vous invitez.')
           : L('The AI teaches you at your class level, step by step, and goes back over what you find hard.', 'L’IA vous enseigne au niveau de votre classe, pas à pas, et revient sur ce qui vous est difficile.');
 
   return (

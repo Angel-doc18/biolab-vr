@@ -19,7 +19,7 @@ export function ago(t, L) {
   if (days < 30) return `${days} ${L('days ago', 'jours')}`;
   return date(t);
 }
-export const roleName = (role, L) => ({ student: L('Student', 'Élève'), parent: L('Parent', 'Parent'), teacher: L('Teacher', 'Enseignant'), partner: L('Partner', 'Partenaire') })[role] || role;
+export const roleName = (role, L) => ({ student: L('Student', 'Élève'), parent: L('Parent', 'Parent'), teacher: L('Teacher', 'Enseignant'), partner: L('Ambassador', 'Ambassadeur') })[role] || role;
 
 // Loads an admin list or figure; again when the screen comes back into view,
 // when `path` changes, or when reload() is called.
