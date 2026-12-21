@@ -7,7 +7,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ic, P, T, V } from './kit';
 import { useL } from '../i18n';
 import { get } from '../api/client';
-import { STORE_BUILD } from '../lib/payments';
 
 // The last answer is kept while the app is open, so Home does not ask each time.
 let cached = null;
@@ -33,7 +32,7 @@ export function shareMessage(code, link, L) {
 // payments made outside Google Play (Play's payments policy). It stays on
 // klass8.com/app and the website APK.
 export default function InviteCard(props) {
-  return STORE_BUILD ? null : <InviteCardShown {...props} />;
+  return <InviteCardShown {...props} />;
 }
 
 function InviteCardShown({ navigation, compact = false, slim = false }) {

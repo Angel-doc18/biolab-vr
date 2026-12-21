@@ -215,6 +215,9 @@ export function InviteBody({ header = null }) {
                 </V>
               </Box>
 
+              {/* Paying Klass8 with earnings is a payment made outside Google Play:
+                  only outside the Play build (Play's payments policy) */}
+              {!STORE_BUILD && (
               <Box>
                 <P c="p-space-md flex-row items-center gap-space-sm" onPress={switchAutopay} accessibilityRole="switch" accessibilityState={{ checked: !!p.autopay }}>
                   <V c="flex-1 gap-0.5">
@@ -228,6 +231,7 @@ export function InviteBody({ header = null }) {
                   <Toggle on={!!p.autopay} onPress={switchAutopay} accessibilityLabel={L('Pay Klass8 from my earnings', 'Payer Klass8 avec mes gains')} />
                 </P>
               </Box>
+              )}
 
               <V c="gap-space-xs">
                 <Title>{L('Withdraw to mobile money', 'Retirer par mobile money')}</Title>
@@ -370,6 +374,9 @@ export function StoreNote({ header = null }) {
   );
 }
 
+// The Play build has the whole programme too (codes, sharing, who joined,
+// earnings, withdrawal to mobile money); only paying Klass8 from earnings is
+// left out there (2026-12-21).
 export default function Invite() {
-  return STORE_BUILD ? <StoreNote /> : <InviteBody />;
+  return <InviteBody />;
 }
