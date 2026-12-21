@@ -3,6 +3,7 @@
 // correction: the right letter, and the worked solution of each question.
 import { useNoCapture } from '../../lib/noCapture';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { LockedResult, useLocked } from '../../ui/Upgrade';
 import { Ic, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { useApp } from '../../state/store';
@@ -48,7 +49,16 @@ export default function PastSit({ navigation, route }) {
 
   const q = qs[at];
   const answered = Object.keys(answers).length;
+  const locked = useLocked();
 
+  // free month ended without payment: handed in, but no score or corrections
+  if (result && locked) {
+    return (
+      <Screen header={<StackHeader title={L('Handed in', 'Rendue')} subtitle={pack.title} avatar={false} />}>
+        <LockedResult title={pack.title} answered={answered} total={qs.length} />
+      </Screen>
+    );
+  }
   if (result) {
     const pct = result.total ? Math.round((result.score / result.total) * 100) : 0;
     return (

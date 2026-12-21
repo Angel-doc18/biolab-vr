@@ -16,6 +16,7 @@ import { pickProfilePhoto } from '../../lib/photo';
 import { ViewAsButtons, usePartnerViewAs, useViewAs } from '../../ui/ViewAs';
 import CommunityLinks from '../../ui/CommunityLinks';
 import { STORE_BUILD } from '../../lib/payments';
+import { useLocked } from '../../ui/Upgrade';
 
 function MenuRow({ title, sub, onPress, first }) {
   return (
@@ -90,7 +91,9 @@ export default function Me({ navigation }) {
   const lang = useLang();
   const student = user?.role === 'student';
   // Practice grade per subject from the last three Paper 1 attempts.
+  const scoresLocked = useLocked();
   const predicted = (id) => {
+    if (scoresLocked) return null;
     const p1 = progress.exams.filter((e) => e.kind === 'p1' && examSubject(e) === id).slice(-3);
     return p1.length ? gradeFor(Math.round(p1.reduce((a, e) => a + e.pct, 0) / p1.length)) : null;
   };

@@ -7,6 +7,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { post } from '../api/client';
+import { askUpgrade, isLocked } from './access';
 
 // Bump when the way the tutor teaches changes, so old explanations are not reused.
 const VERSION = 3;
@@ -71,6 +72,10 @@ export const keptExplanation = (req) => readKept(idOf(req));
 
 // req: { kind, subject, title, items, context, lang, className }
 export async function fetchExplanation(req) {
+  if (isLocked()) {
+    askUpgrade('explain');
+    throw Object.assign(new Error('The tutor’s explanations come with full access.'), { code: 'payment_required', status: 402 });
+  }
   const id = idOf(req);
   const kept = await readKept(id);
   if (kept) return kept;

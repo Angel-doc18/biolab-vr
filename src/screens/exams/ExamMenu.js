@@ -9,13 +9,13 @@ import { useApp } from '../../state/store';
 import { useL, useLang } from '../../i18n';
 import { examSubject } from '../../state/progress';
 import { accuracyByUnit, gradeFor, weakestUnit } from '../../state/selectors';
-import { FREE_MOCKS_PER_WEEK, mocksThisWeek } from '../../data/plan';
 import { paper1Plan, reachesExam, seqPlan, seqsFor, termPlan, termsFor } from '../../lib/exam';
 import { paper2Config, paper2Covers } from '../../data/paper2';
 import { labsFor } from '../../data/labs';
 import { formsLabel, unitsShown } from '../../data/units';
 import { examLine, minutesLabel, subjectById, subjectName } from '../../data/subjects';
 import { Section } from '../tabs/Home';
+import { useLocked } from '../../ui/Upgrade';
 
 // End-of-term class tests: one button per term of the student's class.
 function TermTests({ terms, subject, className, tint, onPick, L }) {
@@ -120,6 +120,7 @@ function Choice({ icon, title, sub, note, tint, onPress }) {
 
 export default function ExamMenu({ navigation, route }) {
   const { pro, progress, stats, setSubject, user } = useApp();
+  const scoresLocked = useLocked();
   const L = useL();
   const lang = useLang();
   const subject = route.params?.subject || 'biology';
@@ -137,14 +138,16 @@ export default function ExamMenu({ navigation, route }) {
   // Practicals of the topics the student sees.
   const seen = new Set(unitsShown(subject, user?.className).map((u) => u.id));
   const labs = labsFor(subject).filter((l) => seen.has(l.unit) || l.units?.some((u) => seen.has(u)));
-  const usedFree = !pro && mocksThisWeek(progress.exams, subject) >= FREE_MOCKS_PER_WEEK;
+  // practice is open to everyone; without full access only the score waits (ui/Upgrade)
+  const usedFree = false;
 
   const mine = progress.exams.filter((e) => examSubject(e) === subject);
   const p1 = mine.filter((e) => e.kind === 'p1');
   const history = [...mine].sort((a, b) => b.at - a.at);
   const lastThree = p1.slice(-3);
-  const recent = lastThree.length ? Math.round(lastThree.reduce((a, e) => a + e.pct, 0) / lastThree.length) : null;
-  const weak = weakestUnit(p1, stats.unitPct, subject);
+  // scores wait for full access once the free month has ended (ui/Upgrade)
+  const recent = !scoresLocked && lastThree.length ? Math.round(lastThree.reduce((a, e) => a + e.pct, 0) / lastThree.length) : null;
+  const weak = scoresLocked ? null : weakestUnit(p1, stats.unitPct, subject);
   const acc = weak ? accuracyByUnit(p1)[weak.unit.id] : null;
 
   return (
@@ -275,7 +278,7 @@ export default function ExamMenu({ navigation, route }) {
                         {e.kind === 'term' ? L(`Term ${e.term} test`, `Contrôle du trimestre ${e.term}`) : e.kind === 'seq' ? L(`Sequence ${e.seq} test`, `Séquence ${e.seq}`) : e.kind === 'p1' ? L('Paper 1', 'Épreuve 1') : L('Paper 2', 'Épreuve 2')}, {e.score} / {e.total}
                       </T>
                       <T c="font-body-sm text-body-sm text-on-surface-variant">
-                        {new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, {e.kind === 'term' || e.kind === 'seq' ? `${L('mark', 'note')} ${Math.round((e.score / e.total) * 200) / 10}/20` : `${L('grade', 'note')} ${gradeFor(e.pct)}`}
+                        {new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, {scoresLocked ? L('score with full access', 'note avec l’accès complet') : e.kind === 'term' || e.kind === 'seq' ? `${L('mark', 'note')} ${Math.round((e.score / e.total) * 200) / 10}/20` : `${L('grade', 'note')} ${gradeFor(e.pct)}`}
                       </T>
                     </V>
                     <Ic n="chevron_right" s={20} c="outline" />

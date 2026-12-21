@@ -8,6 +8,7 @@
 //     or, with no internet, the marking guide to mark it yourself.
 import { useNoCapture } from '../../lib/noCapture';
 import { useEffect, useMemo, useState } from 'react';
+import { askUpgrade, isLocked } from '../../lib/access';
 import { Image, Modal, Pressable, useWindowDimensions } from 'react-native';
 import { Ic, Input, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
@@ -258,6 +259,7 @@ export default function PastQuestion({ navigation, route }) {
                         key={i}
                         c={`flex-row items-center gap-space-sm p-space-sm rounded-xl border ${right ? 'border-secondary bg-secondary-container/30' : wrong ? 'border-error bg-error-container/30' : 'border-outline-variant bg-surface-container-lowest'}`}
                         onPress={() => {
+                          if (isLocked()) return askUpgrade('quiz');
                           if (chosen) return;
                           setView('answer');
                           setChosen(letter);
@@ -304,8 +306,8 @@ export default function PastQuestion({ navigation, route }) {
             <V c="flex-row p-1 rounded-xl bg-surface-container-low">
               {[
                 ['answer', 'edit_note', L('Answer', 'Répondre'), () => (stopTalking(), setView('answer'))],
-                ['board', 'co_present', L('Board', 'Tableau'), playBoard],
-                ['solution', 'menu_book', L('Solution', 'Solution'), () => (stopTalking(), setView('solution'))],
+                ['board', 'co_present', L('Board', 'Tableau'), () => (isLocked() ? askUpgrade('solution') : playBoard())],
+                ['solution', 'menu_book', L('Solution', 'Solution'), () => (isLocked() ? askUpgrade('solution') : (stopTalking(), setView('solution')))],
               ].map(([k, icon, label, go]) => (
                 <P key={k} c={`flex-1 h-11 rounded-lg flex-row items-center justify-center gap-1.5 ${view === k ? 'bg-surface-container-lowest shadow-sm' : ''}`} onPress={go} disabled={k !== 'answer' && !solution} accessibilityRole="tab" accessibilityState={{ selected: view === k }}>
                   <Ic n={icon} s={18} c={view === k ? 'primary-container' : 'on-surface-variant'} />

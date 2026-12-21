@@ -11,7 +11,6 @@ import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
 import { daysToExam } from '../../state/progress';
 import { examLabel } from '../../data/subjects';
-import { FREE_MOCKS_PER_WEEK, mocksThisWeek } from '../../data/plan';
 import { unitById } from '../../data/units';
 import { labById } from '../../data/labs';
 import { mockSubject } from '../../lib/exam';
@@ -47,7 +46,7 @@ export default function Exams({ navigation }) {
     if (a.kind === 'mock') {
       const s = mockSubject(a.ref) || subject;
       if (s !== subject) setSubject(s);
-      const used = !pro && mocksThisWeek(progress.exams, s) >= FREE_MOCKS_PER_WEEK;
+      const used = false; // practice is open to everyone (ui/Upgrade)
       navigation.navigate(used ? 'Paywall' : 'Paper1', used ? { reason: 'mocks' } : { subject: s });
     } else if (a.kind === 'lab' && labById(a.ref)) navigation.navigate('LabRun', { labId: a.ref });
     else if (unitById(a.ref)) navigation.navigate('Quiz', { unitId: a.ref });
