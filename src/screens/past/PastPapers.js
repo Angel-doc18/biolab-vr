@@ -12,7 +12,7 @@ import { SubjectIcon } from '../../ui/hub';
 import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
 import { listPapers } from '../../lib/pastPapers';
-import { subjectName, userLevel } from '../../data/subjects';
+import { subjectById, subjectName, userLevel } from '../../data/subjects';
 
 const KIND = { 1: ['Multiple choice', 'QCM'], 2: ['Structured', 'Structurée'], 3: ['Practical', 'Pratique'] };
 export const duration = (m) => (m ? (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` : `${m} min`) : null);
@@ -97,12 +97,14 @@ export default function PastPapers({ navigation, route }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [subject, setSubject] = useState(route.params?.subject || current || 'all');
+  // chosen in the Exams tab: only that subject's papers, never the others
+  const fixed = route.params?.subject || null;
+  const [subject, setSubject] = useState(fixed || current || 'all');
   const [paper, setPaper] = useState(0);
   const [kind, setKind] = useState(route.params?.kind || 'past'); // 'past' (GCE, free) | 'mock' (free) | 'practice' (full access)
   // from the Exams tab: the GCE papers whose answers are ready, to sit them
   const sitting = !!route.params?.sit;
-  const [level, setLevel] = useState(userLevel(user));
+  const [level, setLevel] = useState((fixed && subjectById(fixed)?.level) || userLevel(user));
 
   const load = useCallback(async () => {
     try {
@@ -117,8 +119,13 @@ export default function PastPapers({ navigation, route }) {
     return navigation.addListener('focus', load);
   }, [load, navigation]);
 
-  const every = data?.papers || [];
+  const every = (data?.papers || []).filter((p) => !fixed || p.subject === fixed);
   const tabs = ['past', 'mock', 'practice'].filter((k) => every.some((p) => tabOf(p) === k));
+  // the chosen subject may have no paper of this kind: show the kind it has
+  const tabKey = tabs.join();
+  useEffect(() => {
+    if (tabs.length && !tabs.includes(kind)) setKind(tabs[0]);
+  }, [tabKey, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   // sitting: only papers whose answers are all prepared (a paper half done could only be partly marked)
   const ofKind = every.filter((p) => tabOf(p) === kind && (!sitting || (p.solutions?.done && p.solutions?.ready)));
   const levels = ['O', 'A'].filter((l) => ofKind.some((p) => p.level === l));
@@ -150,7 +157,7 @@ export default function PastPapers({ navigation, route }) {
 
   return (
     <Screen
-      header={<StackHeader title={sitting ? L('Sit a real GCE paper', 'Composer une épreuve du GCE') : L('GCE past papers', 'Annales du GCE')} avatar={false} />}
+      header={<StackHeader title={sitting ? L('Sit a real GCE paper', 'Composer une épreuve du GCE') : L('GCE past papers', 'Annales du GCE')} subtitle={fixed ? subjectName(fixed, lang) : undefined} subtitleColor="on-surface-variant" avatar={false} />}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => (setRefreshing(true), await load(), setRefreshing(false))} />}
     >
       <V c="gap-space-md pt-space-md pb-space-xl">
@@ -250,7 +257,7 @@ export default function PastPapers({ navigation, route }) {
             <V c="w-16 h-16 rounded-2xl bg-surface-container-low items-center justify-center">
               <Ic n="history_edu" s={32} c="outline" />
             </V>
-            <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>{L('No papers here yet', 'Pas encore d’épreuve ici')}</T>
+            <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>{fixed ? L(`No ${subjectName(fixed, 'en')} papers here yet`, `Pas encore d’épreuve de ${subjectName(fixed, 'fr')} ici`) : L('No papers here yet', 'Pas encore d’épreuve ici')}</T>
             <T c="font-body-md text-body-md text-on-surface-variant text-center" style={{ lineHeight: 22 }}>
               {sitting ? L('The answers of the GCE papers are being prepared and checked. Each paper appears here as soon as its answers are ready.', 'Les réponses des épreuves du GCE sont en préparation et en vérification. Chaque épreuve apparaît ici dès que ses réponses sont prêtes.') : user?.role === 'teacher' ? L('Add one for your classes above.', 'Ajoutez-en une pour vos classes ci-dessus.') : L('Klass8 and your teachers add papers; they appear here.', 'Klass8 et vos enseignants ajoutent des épreuves ; elles apparaissent ici.')}
             </T>
