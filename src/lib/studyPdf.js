@@ -56,6 +56,7 @@ ${b.interpretation ? `<div class="lbl">${L('What the question asks', 'Ce que dem
 ${b.concepts?.length ? `<div class="lbl">${L('The ideas behind it', 'Les notions en jeu')}</div>${b.concepts.map((c) => `<div class="concept"><b>${esc(c.name)}</b><br/>${lines(c.explanation)}</div>`).join('')}` : ''}
 <div class="lbl">${L('Working', 'Résolution')}</div>${steps}
 <div class="ans">${L('Answer', 'Réponse')}: ${lines(b.answer)}</div>
+${b.others?.length ? `<div class="lbl">${L('Why not the others', 'Pourquoi pas les autres')}</div><ul>${b.others.map((w) => `<li><b>${esc(w.letter)}</b>: ${esc(w.why)}</li>`).join('')}</ul>` : ''}
 ${b.mistakes?.length ? `<div class="lbl">${L('Mistakes to avoid', 'Erreurs à éviter')}</div><ul>${b.mistakes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
 ${b.realLife ? `<div class="tip"><b>${L('In real life', 'Dans la vie courante')}:</b> ${esc(b.realLife)}</div>` : ''}
 ${b.check ? `<div class="tip"><b>${L('Check', 'Vérification')}:</b> ${esc(b.check.replace(/^check[:,]?\s*/i, ''))}</div>` : ''}
@@ -239,14 +240,15 @@ function guideHtml(m, L) {
 // A GCE paper's answers and worked solutions, numbered as the questions, with
 // no question printed (variant 'answers'): the paper itself stays in the app.
 const ANSWERS_CSS = `.key{border-collapse:collapse;margin:4px 0 18px}.key td{border:1px solid #c9d3e6;padding:4px 8px;text-align:center;font-variant-numeric:tabular-nums}.key td b{color:#02287b}
-ol.steps{margin:6px 0 0 18px;padding:0}ol.steps li{margin:3px 0}.why{color:#4e5b77;font-size:11.5px}.held{color:#7a5a00}`;
+ol.steps{margin:6px 0 0 18px;padding:0}ol.steps li{margin:3px 0}.why{color:#4e5b77;font-size:11.5px;margin-top:6px}.held{color:#7a5a00}ul.others{margin:3px 0 0 18px;padding:0}ul.others li{margin:2px 0}`;
 function answersHtml(m, L) {
   const b = m.body;
   if (m.kind !== 'solution') return '';
   const head = `<h2>${L('Question', 'Question')} ${esc(b.label || '')}</h2>`;
   if (b.held || !b.steps?.length) return `<div class="block">${head}<p class="held">${L('This answer is still being checked by our examiners. It appears here once it is confirmed.', 'Cette réponse est encore vérifiée par nos examinateurs. Elle apparaîtra ici une fois confirmée.')}</p></div>`;
   const steps = b.steps.map((s) => `<li>${lines(s.board)}${s.why ? `<div class="why">${esc(s.why)}</div>` : ''}</li>`).join('');
-  return `<div class="block">${head}<div class="ans">${L('Answer', 'Réponse')}: ${lines(b.answer)}</div><ol class="steps">${steps}</ol></div>`;
+  const others = b.others?.length ? `<div class="why"><b>${L('Why not the others', 'Pourquoi pas les autres')}:</b></div><ul class="others">${b.others.map((w) => `<li><b>${esc(w.letter)}</b>: ${esc(w.why)}</li>`).join('')}</ul>` : '';
+  return `<div class="block">${head}<div class="ans">${L('Answer', 'Réponse')}: ${lines(b.answer)}</div><ol class="steps">${steps}</ol>${others}</div>`;
 }
 function answerKey(messages, L) {
   const keyed = messages.filter((m) => m.kind === 'solution' && m.body.key);

@@ -125,7 +125,13 @@ function play(ex, from, piece = 0, quickFirst = true) {
         if (mine === turn && current) current.piece = k;
       },
       next: ex.parts[i + 1],
-      onDone: () => move(350),
+      // a voice that "finishes" far sooner than the words could be said did
+      // not really play (blocked or failed quietly): the part stays up for
+      // about the time it takes to read it
+      onDone: () => {
+        const spent = Date.now() - started;
+        move(spent < readTime(text) * 0.4 ? readTime(text) - spent : 350);
+      },
       onError: () => move(Math.max(0, readTime(text) - (Date.now() - started))),
     });
   };

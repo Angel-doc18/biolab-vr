@@ -9,6 +9,8 @@
 //   q: the stem; o: the options as printed, without their letters; k: the correct
 //   letter; p: the printed page; fig: the question needs a figure of that page;
 //   s: the worked solution, one line per board step.
+//   x: why each other option is wrong, { "A": "...", "B": "...", ... } (every
+//   letter but k); kept as solution.others and said on the board after the answer.
 //   held: "why" instead of k and s when the answer cannot be given safely (a
 //   typed copy whose figure is only described): the app says it is being checked.
 //
@@ -43,6 +45,12 @@ function check(f, paper) {
     if (q.held) continue;
     if (q.o && !LETTERS.slice(0, q.o.length).includes(q.k || '-')) problems.push(`${at}: the key ${q.k} is not an option`);
     if (!(q.s || []).length) problems.push(`${at}: no solution`);
+    if (q.x != null) {
+      const wrong = LETTERS.slice(0, (q.o || []).length).split('').filter((l) => l !== q.k);
+      if (!q.o || typeof q.x !== 'object') problems.push(`${at}: x needs options`);
+      else if (Object.keys(q.x).some((l) => !wrong.includes(l)) || wrong.some((l) => !String(q.x[l] || '').trim())) problems.push(`${at}: x must explain every wrong option (${wrong.join(', ')})`);
+      else if (/\\|\$/.test(Object.values(q.x).join(''))) problems.push(`${at}: LaTeX or a backslash in x`);
+    }
   }
   for (const q of f.questions || []) if (!(q.p >= 1 && q.p <= pages)) problems.push(`question ${q.n}: page ${q.p} not in 1..${pages}`);
   return problems;
@@ -74,7 +82,9 @@ for (const file of files) {
       if (q.held) return { ...base, key: null, solution: JSON.stringify({ verify: { state: 'held', reason: String(q.held), by: ['klass8'] } }) };
       const steps = q.s.map((b) => ({ board: String(b).trim(), why: '', say: '' })); // the board text is also what is said
       const answer = mcq ? options[LETTERS.indexOf(q.k)] : String(q.a || q.s[q.s.length - 1]).trim();
-      const solution = { interpretation: '', concepts: [], steps, answer, mistakes: [], realLife: '', check: '', similar: '', checked: true, verify: { state: 'agreed', ...(mcq ? { key: q.k } : {}), by: ['klass8'] } };
+      // why each other option is wrong, in the order of the paper
+      const others = mcq && q.x ? q.o.map((o, j) => ({ letter: LETTERS[j], option: String(o).trim(), why: String(q.x[LETTERS[j]] || '').trim() })).filter((w) => w.letter !== q.k && w.why) : [];
+      const solution = { interpretation: '', concepts: [], steps, answer, ...(others.length ? { others } : {}), mistakes: [], realLife: '', check: '', similar: '', checked: true, verify: { state: 'agreed', ...(mcq ? { key: q.k } : {}), by: ['klass8'] } };
       return { ...base, key: mcq ? q.k : null, solution: JSON.stringify(solution) };
     });
   const before = db.prepare('SELECT * FROM past_questions WHERE paper_id = ? ORDER BY n').all(paper.id);
