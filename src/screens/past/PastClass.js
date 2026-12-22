@@ -4,18 +4,21 @@
 // step by step, gives the answer, says why each other option is wrong and
 // goes straight on to the next question.
 // Pause stops where it is and carries on from there; Back and Next move one
-// question. Nothing is asked of the student and nothing of the AI: the
-// solutions are the ones kept with the paper, so it works offline.
+// question. Nothing is asked of the AI: the solutions are the ones kept with
+// the paper, so it works offline. A student can stop the teacher to ask
+// something (Ask): the AI answers, then the teacher says "Good. Now, back to
+// question 7" and carries on from the sentence it stopped on.
 import { useNoCapture } from '../../lib/noCapture';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Image } from 'react-native';
-import { Ic, P, T, V } from '../../ui/kit';
+import { Ic, Input, P, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { useLang } from '../../i18n';
 import { openPaper, optionLetter, optionText, pageImage } from '../../lib/pastPapers';
-import { explain, setSound, stopTalking, subscribe } from '../../lib/talk';
+import { explain, interrupt, reply, setSound, stopTalking, subscribe } from '../../lib/talk';
+import { post } from '../../api/client';
 import { unlockAudio } from '../../lib/voice';
 import { subjectName } from '../../data/subjects';
 import { Diagram } from '../../diagrams';
@@ -78,6 +81,13 @@ export default function PastClass({ navigation, route }) {
   const ended = useRef(false); // the current question has been explained to the end
   const scroll = useRef(null);
   const placeKey = `k8:class:${id}`;
+  // a question asked in the middle: where the class was when it was asked
+  const [asking, setAsking] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [askError, setAskError] = useState(null);
+  const [qa, setQa] = useState([]); // { qi, q, a }
+  const askedAt = useRef(null); // { was, stage, qi, part }
 
   const total = pack?.questions?.length || 0;
   const q = pack?.questions?.[qi];
@@ -111,14 +121,19 @@ export default function PastClass({ navigation, route }) {
       explain(`class-${p.id}-${quest.id}`, parts, {
         lang,
         from,
-        onEnd: () => {
-          ended.current = true;
-          timer.current = setTimeout(() => (i + 1 < p.questions.length ? teach(p, i + 1) : finish(p)), GAP); // eslint-disable-line no-use-before-define
-        },
+        labels: parts.map(() => L(`question ${quest.label}`, `la question ${quest.label}`)),
+        onEnd: () => onward(p, i), // eslint-disable-line no-use-before-define
       });
     },
     [L, lang, placeKey] // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // the question has been explained to the end: the next one after a short pause
+  const onward = (p, i) => {
+    ended.current = true;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => (i + 1 < p.questions.length ? teach(p, i + 1) : finish(p)), GAP); // eslint-disable-line no-use-before-define
+  };
 
   const finish = useCallback(
     (p) => {
@@ -180,7 +195,8 @@ export default function PastClass({ navigation, route }) {
     if (k === 'step' || k === 'answer' || k === 'held' || k === 'why') setTimeout(() => scroll.current?.scrollToEnd?.({ animated: true }), 120);
   }, [part, lesson]);
 
-  const talking = snap.playing && !!snap.id && String(snap.id).startsWith(`class-${pack?.id}-`);
+  const answering = snap.playing && snap.id === 'reply';
+  const talking = (snap.playing && !!snap.id && String(snap.id).startsWith(`class-${pack?.id}-`)) || answering;
   const play = () => {
     unlockAudio();
     if (!pack) return;
@@ -190,6 +206,65 @@ export default function PastClass({ navigation, route }) {
     teach(pack, qi, Math.max(0, part));
   };
   const pause = () => halt();
+
+  // Ask: the teacher stops (the place is kept), the question is answered aloud,
+  // then the class goes on from where it stopped. Asked while paused, it stays
+  // paused after the answer.
+  const ask = () => {
+    unlockAudio();
+    const was = talking && !answering;
+    askedAt.current = { was, stage, qi, part };
+    clearTimeout(timer.current);
+    if (was) interrupt();
+    else if (answering) stopTalking();
+    setAskError(null);
+    setAsking(true);
+    setTimeout(() => scroll.current?.scrollToEnd?.({ animated: true }), 150);
+  };
+  const afterAnswer = (a) => (a.stage === 'intro' ? () => teach(pack, a.qi) : a.stage === 'lesson' ? () => onward(pack, a.qi) : undefined);
+  const cancelAsk = () => {
+    setAsking(false);
+    setDraft('');
+    const a = askedAt.current;
+    askedAt.current = null;
+    if (a?.was) {
+      if (a.stage === 'intro') open(pack, a.qi);
+      else teach(pack, a.qi, Math.max(0, a.part));
+    }
+  };
+  const sendAsk = async () => {
+    const t = draft.trim();
+    const a = askedAt.current || { was: false, stage, qi, part };
+    const quest = pack.questions[a.qi];
+    if (t.length < 2 || !quest) return;
+    setSending(true);
+    setAskError(null);
+    try {
+      const sol = quest.solution || {};
+      const board = [
+        `Question ${quest.label}: ${quest.text || ''}`,
+        ...(quest.options || []),
+        ...(sol.steps || []).map((x) => x.board),
+        quest.key ? `Answer: ${quest.key}` : sol.answer ? `Answer: ${sol.answer}` : '',
+        ...(sol.others || []).map((w) => `Why not ${w.letter}: ${w.why}`),
+      ].filter(Boolean).join('\n');
+      const said = a.stage === 'lesson' ? lessonOf(quest, L).parts[Math.max(0, a.part)] || '' : '';
+      const question = `${t}\n\n(I asked this while my teacher was solving ${name} on the board, at question ${quest.label}.${said ? ` The teacher had just said: "${said.slice(0, 300)}".` : ''} Answer clearly and briefly, building on what was explained; the class goes on after.)`;
+      const history = qa.filter((x) => x.qi === a.qi).slice(-3).flatMap((x) => [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a }]);
+      const r = await post('/v1/ai/ask', { question, history, subject: pack.subject, lesson: { title: `${name}, question ${quest.label}`, text: board } }, { timeout: 90000 });
+      setQa((list) => [...list, { qi: a.qi, q: t, a: r.text }]);
+      setAsking(false);
+      setDraft('');
+      askedAt.current = null;
+      setTimeout(() => scroll.current?.scrollToEnd?.({ animated: true }), 150);
+      // the answer aloud, then back to the class (said only when it was going)
+      reply(r.text, { lang, question: t, back: a.was, onEnd: a.was ? afterAnswer(a) : undefined });
+    } catch (e) {
+      setAskError(e);
+    } finally {
+      setSending(false);
+    }
+  };
   const move = (to) => {
     unlockAudio();
     halt();
@@ -210,6 +285,7 @@ export default function PastClass({ navigation, route }) {
 
   return (
     <Screen
+      keyboard
       scrollRef={scroll}
       header={
         <StackHeader
@@ -230,6 +306,7 @@ export default function PastClass({ navigation, route }) {
             <Control icon="skip_previous" label={L('Back', 'Retour')} disabled={stage === 'intro' || (stage === 'lesson' && qi <= 0)} onPress={() => move(stage === 'end' ? total - 1 : qi - 1)} />
             <Control icon={talking ? 'pause' : stage === 'end' ? 'replay' : 'play_arrow'} label={talking ? L('Pause', 'Pause') : stage === 'end' ? L('Again', 'Recommencer') : L('Play', 'Lire')} strong onPress={() => (talking ? pause() : play())} />
             <Control icon="skip_next" label={L('Next', 'Suivant')} disabled={stage === 'end'} onPress={() => move(stage === 'intro' ? qi : qi + 1)} />
+            <Control icon="front_hand" label={L('Ask', 'Question')} disabled={stage === 'end' || asking} onPress={ask} />
           </V>
         )
       }
@@ -373,7 +450,37 @@ export default function PastClass({ navigation, route }) {
               )}
             </V>
 
-            {stage === 'lesson' && !talking && (
+            {/* the questions asked about this question, with their answers */}
+            {stage === 'lesson' &&
+              qa
+                .filter((x) => x.qi === qi)
+                .map((x, k) => (
+                  <V key={k} c="gap-1 p-space-md rounded-2xl bg-surface-container-low">
+                    <T c="font-label-md text-label-md text-on-surface-variant" style={{ fontWeight: '700' }}>{L('Your question', 'Votre question')}</T>
+                    <T c="font-body-md text-body-md text-on-surface" style={{ fontWeight: '700', lineHeight: 22 }}>{x.q}</T>
+                    <T c="font-body-md text-body-md text-on-surface" style={{ lineHeight: 23 }}>{x.a}</T>
+                  </V>
+                ))}
+
+            {asking && (
+              <V c="gap-space-sm p-space-md rounded-2xl bg-surface-container-lowest border border-outline-variant">
+                <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '800' }}>{L('Ask the teacher', 'Demander au professeur')}</T>
+                <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 20 }}>{askedAt.current?.was ? L('The class waits. After the answer it carries on from where it stopped.', 'La classe attend. Après la réponse, elle reprend là où elle s’est arrêtée.') : L('Ask anything about this question.', 'Posez une question sur cette question.')}</T>
+                <Input c="min-h-[90px] p-space-sm rounded-xl bg-surface-container-lowest border border-outline-variant font-body-md text-body-md text-on-surface" value={draft} onChangeText={setDraft} multiline textAlignVertical="top" maxLength={600} autoFocus placeholder={L('For example: why is it not B?', 'Par exemple : pourquoi pas B ?')} />
+                <ErrorNote error={askError} />
+                <V c="flex-row gap-space-xs">
+                  <V c="flex-1">
+                    <Cta variant="soft" icon={null} h="h-11" label={L('Cancel', 'Annuler')} onPress={cancelAsk} disabled={sending} />
+                  </V>
+                  <V c="flex-1">
+                    <Cta variant="dark" icon={null} lead="send" h="h-11" label={L('Ask', 'Demander')} loading={sending} disabled={draft.trim().length < 2} onPress={sendAsk} />
+                  </V>
+                </V>
+              </V>
+            )}
+
+            {answering && <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{L('Answering your question...', 'Réponse à votre question...')}</T>}
+            {stage === 'lesson' && !talking && !asking && (
               <T c="font-body-sm text-body-sm text-on-surface-variant text-center">{L('Paused. Press Play to carry on from here.', 'En pause. Touchez Lire pour continuer d’ici.')}</T>
             )}
             {stage === 'lesson' && qi > 0 && (
