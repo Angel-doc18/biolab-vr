@@ -237,7 +237,12 @@ export async function ask(request, env, id) {
     const quizOpen = quizRow ? JSON.parse(quizRow.body).title || 'Revision questions' : null;
     // obvious messages are routed at once (no extra AI call): a greeting or
     // thanks, or an exercise with numbers to work out
-    const quick = !files && !quizOpen
+    // a question asked in the middle of an explanation (typed or on a call) is
+    // answered at once, without first working out what kind of request it is,
+    // unless it asks for a test, notes, a summary or a lesson plan
+    const quick = during && !files && text.length < 500 && !/\b(test|quiz|exercises?|notes|summar|lesson plan|pdf|mark|devoir|exercices?|fiche|résumé|plan de leçon|corrige)\b/i.test(text)
+      ? { intent: 'chat' }
+      : !files && !quizOpen
       ? /^(hi|hello|hey|thanks|thank you|ok|okay|good morning|good evening|bonjour|salut|merci)\b[\s!.?,]*$/i.test(text)
         ? { intent: 'chat' }
         : /^\s*(solve|calculate|work out|find|simplify|factori[sz]e|expand|evaluate|differentiate|integrate|résou|calcul)/i.test(text) && /\d/.test(text) && text.length < 600

@@ -17,6 +17,10 @@ import { backTo, contextFor, forget, memoryReady, noteQuestion, placeOf, remembe
 const listeners = new Set();
 let current = null; // { id, parts, labels, title, index, piece, quick, lang, playing }
 let paused = null; // the explanation that was interrupted, to go back to
+// older explanations cut into before it (a question during the answer to a
+// question, a new task in the middle of one): gone back to in turn, the most
+// recent first, once the one in front is finished
+const older = [];
 let turn = 0;
 let timer = null;
 let sound = true;
@@ -72,6 +76,10 @@ function labelOf(p) {
 
 // The explanation's place, kept on the phone.
 function keep(p) {
+  if (paused && paused.id !== p.id) {
+    older.push(paused);
+    if (older.length > 4) older.shift();
+  }
   paused = { id: p.id, parts: p.parts, labels: p.labels, title: p.title, kind: p.kind, index: p.index, piece: p.piece || 0, quick: !!p.quick, lang: p.lang, voice: p.voice };
   remember(keyOf(p.id), paused);
 }
@@ -91,6 +99,7 @@ function play(ex, from, piece = 0, quickFirst = true) {
     if (i >= ex.parts.length) {
       current = null;
       forget(keyOf(ex.id)); // explained to the end: nothing to go back to
+      if (!paused && older.length) paused = older.pop(); // the one cut into before it is next
       emit();
       ex.onEnd?.();
       return;
@@ -157,6 +166,7 @@ export function stopTalking({ forgetPlace = false } = {}) {
   current = null;
   if (forgetPlace && paused) forget(keyOf(paused.id));
   paused = null;
+  older.length = 0;
   emit();
 }
 
@@ -212,11 +222,19 @@ export function resume({ voice, onEnd, say = true } = {}) {
 }
 
 // Not going back: the place is dropped.
-export function dismissPaused() {
+// all: false drops only the one in front (an older one becomes the place to go back to).
+export function dismissPaused({ all = true } = {}) {
   if (paused) forget(keyOf(paused.id));
-  paused = null;
+  if (all) {
+    older.forEach((p) => forget(keyOf(p.id)));
+    older.length = 0;
+  }
+  paused = all ? null : older.pop() || null;
   emit();
 }
+
+// "Stop", "never mind", "let's move on": the person does not want to go back.
+export const dropsPlace = (t) => /^\s*(stop|forget (it|that)|never ?mind|leave it|skip( it)?|move on|let'?s move on|no more|that'?s (enough|all)|arr[êe]te|laisse|passons|oublie|c'?est bon)\b/i.test(String(t || ''));
 
 // The AI's answer to a question asked in the middle, read aloud; then back to
 // the interrupted explanation, from the sentence it was on (or onEnd if there
@@ -265,5 +283,6 @@ export async function restorePaused(ids) {
 export function setAside() {
   interrupt();
   paused = null;
+  older.length = 0;
   emit();
 }

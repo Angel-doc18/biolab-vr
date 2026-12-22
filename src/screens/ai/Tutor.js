@@ -148,11 +148,15 @@ export default function Tutor({ navigation, route }) {
     }
     const mine = { id: `u${Date.now()}`, role: 'user', content: q, at: Date.now() };
     const history = messages.filter((m) => !m.error).slice(-10).map((m) => ({ role: m.role, content: m.content }));
-    // asked while an answer was being read: its place is kept
-    const cut = speaking && reading.current ? { ...reading.current } : held;
+    // asked while an answer was being read: its place is kept. A question
+    // asked while the answer to an earlier question is read keeps the first
+    // place: once answered, the tutor goes back to the answer it was giving.
+    const now = speaking && reading.current ? { ...reading.current } : null;
+    const cut = held || now;
     if (speaking) Speech.stop();
-    const from = cut && msgs.current.find((x) => x.id === cut.id);
-    const sentence = from ? Speech.piecesOf(spoken(from.content), { language })[cut.piece] || '' : '';
+    const at = now || cut;
+    const from = at && msgs.current.find((x) => x.id === at.id);
+    const sentence = from ? Speech.piecesOf(spoken(from.content), { language })[at.piece] || '' : '';
     setMessages((m) => [...m, mine]);
     setDraft('');
     setBusy(true);

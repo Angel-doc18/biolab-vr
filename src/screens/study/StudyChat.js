@@ -15,7 +15,7 @@ import { useL, useLang } from '../../i18n';
 import { del, get, patch, post } from '../../api/client';
 import { pickStudyDocuments, pickStudyPhotos } from '../../lib/studyFiles';
 import { shareStudyPdf } from '../../lib/studyPdf';
-import { contextOfPaused, dismissPaused, explain, interrupt, isTalking, pausedNow, reply, restorePaused, resume, setAside, soundOn, subscribe } from '../../lib/talk';
+import { contextOfPaused, dismissPaused, dropsPlace, explain, interrupt, isTalking, pausedNow, reply, restorePaused, resume, setAside, soundOn, subscribe } from '../../lib/talk';
 import { unlockAudio } from '../../lib/voice';
 import { AssistantMessage, Thinking, UserMessage, solutionParts, talkOf } from './messages';
 import { CallBar, useCall } from './call';
@@ -76,6 +76,8 @@ export default function StudyChat({ navigation, route }) {
   const [liveIds, setLiveIds] = useState(() => new Set());
   const queue = useRef([]);
   const solving = useRef(false);
+  // a typed question cut into an explanation: it is gone back to after the answer
+  const backAfter = useRef(false);
   const chatRef = useRef(null);
   const messagesRef = useRef([]);
   useEffect(() => {
@@ -239,8 +241,13 @@ export default function StudyChat({ navigation, route }) {
     setAttached([]);
     setText('');
     const local = { text: t, files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, preview: previews.current[f.id] })) };
-    const asked = during && t && !files.length;
+    // "stop", "never mind": nothing to go back to
+    if (during && dropsPlace(t)) dismissPaused();
+    const asked = during && t && !files.length && !dropsPlace(t);
     const body = { action: 'auto', text: t || undefined, fileIds: files.map((f) => f.id), ...(asked ? { context: contextOfPaused(during) } : {}) };
+    // whatever the answer is (even a new task on the board), the explanation
+    // that was cut into is gone back to once it has been given
+    backAfter.current = !!asked && (soundOn() || wasTalking);
     const r = await run(files.length ? S.files : S.text, body, local, { quiet: (x) => !!x.resumable });
     if (asked && r?.resumable) {
       // a question about the explanation: the answer is read (sound on), then
@@ -299,6 +306,14 @@ export default function StudyChat({ navigation, route }) {
     const onCall = !!c?.active();
     const m = queue.current.shift();
     if (!m) {
+      // an explanation cut into (by a question, or a new task in the middle):
+      // back to it, from the sentence it stopped on
+      if ((onCall || backAfter.current) && !solving.current && pausedNow()) {
+        if (onCall) c.speaking();
+        resume({ onEnd: playNext, voice: onCall ? true : undefined });
+        return;
+      }
+      backAfter.current = false;
       if (onCall && !solving.current && !['listening', 'hearing', 'thinking'].includes(c.phaseNow())) c.listen();
       return;
     }
@@ -311,12 +326,13 @@ export default function StudyChat({ navigation, route }) {
   // What the person said on the call.
   const onHeard = async (said) => {
     let paused = pausedNow();
-    // a short reply that was cut into is dropped, as in a conversation; an
-    // explanation (a solution on the board, notes...) is gone back to after
-    // the question
-    if (paused && paused.kind === 'text') {
-      dismissPaused();
-      paused = null;
+    // a short reply cut into near its end is dropped, as in a conversation;
+    // anything longer (an explanation, a solution on the board, notes...) is
+    // gone back to after the question. "Stop" or "never mind" drops it.
+    const left = paused ? (paused.parts || []).slice(paused.index).join(' ').length : 0;
+    if (paused && (dropsPlace(said) || (paused.kind === 'text' && left < 220))) {
+      dismissPaused({ all: dropsPlace(said) });
+      paused = pausedNow(); // an older explanation, if one was cut into before
     }
     const body = { action: 'auto', text: said, spoken: true, ...(paused ? { context: contextOfPaused(paused) } : {}) };
     const r = await run(S.text, body, { text: said }, { quiet: (x) => !!(paused && x.resumable) });

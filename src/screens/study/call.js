@@ -16,7 +16,7 @@ import { post } from '../../api/client';
 import { VOICE_RECORDING, micAllowed, micDone, recordingData } from '../../lib/recordVoice';
 
 const WEB = Platform.OS === 'web';
-const QUIET_MS = 1500; // this much quiet after speech ends the turn
+const QUIET_MS = 1100; // this much quiet after speech ends the turn (a breath is shorter)
 const MIN_SPEECH_MS = 350; // shorter sounds (a cough, a click) are not speech
 const IDLE_MS = 20000; // nothing said: a fresh recording
 const LONGEST_MS = 60000; // a turn is sent after a minute at most
