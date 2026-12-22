@@ -1,5 +1,5 @@
 // One GCE past paper: sit it (multiple choice timed and marked on the phone),
-// download it as a PDF (the paper in black and white as the GCE prints it,
+// solve it on the board like a teacher in class (PastClass), download it as a PDF (the paper in black and white as the GCE prints it,
 // with every solution, or the marking guide; a Klass8 GCE paper is 50 FCFA to
 // download, its solutions then free), and every question to open, answer, or watch solved on the board.
 // The paper is kept on the phone the first time it opens, so all of this
@@ -21,6 +21,8 @@ import { get, post } from '../../api/client';
 import { STORE_BUILD } from '../../lib/payments';
 import { subjectName } from '../../data/subjects';
 import { duration } from './PastPapers';
+import { askUpgrade, isLocked } from '../../lib/access';
+import { unlockAudio } from '../../lib/voice';
 
 function Fact({ icon, text }) {
   return (
@@ -170,7 +172,7 @@ export default function PastPaper({ navigation, route }) {
                 )}
                 {mcq > 0 && structured > 0 && <Cta variant="soft" icon={null} lead="edit_note" h="h-11" label={L('Answer the structured questions', 'Répondre aux questions structurées')} onPress={() => openQ(pack.questions.findIndex((q) => q.kind !== 'mcq'), 'answer')} />}
                 {pack.questions.some((q) => q.solution) && (
-                  <Cta variant="soft" icon={null} lead="co_present" h="h-11" label={L('Solve the whole paper on the board', 'Résoudre toute l’épreuve au tableau')} onPress={() => openQ(Math.max(0, pack.questions.findIndex((q) => q.solution)), 'board')} />
+                  <Cta variant="soft" icon={null} lead="co_present" h="h-11" label={L('Solve the whole paper on the board', 'Résoudre toute l’épreuve au tableau')} onPress={() => (isLocked() ? askUpgrade('solution') : (unlockAudio(), navigation.navigate('PastClass', { id: pack.id, version: pack.version })))} />
                 )}
               </V>
 

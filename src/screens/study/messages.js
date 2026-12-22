@@ -301,6 +301,23 @@ export function SolutionAnswer({ id, body, L, lang, teacher, live, onFollow }) {
             )}
           </V>
         )}
+        {answered && !!body.others?.length && (
+          <V c="mx-space-md mb-space-md gap-space-xs">
+            <T c="font-label-md text-label-md text-on-surface-variant" style={{ fontWeight: '700' }}>
+              {L('Why not the others', 'Pourquoi pas les autres')}
+            </T>
+            {body.others.map((w) => (
+              <V key={w.letter} c="flex-row gap-space-xs">
+                <T c="font-body-md text-body-md" style={{ color: '#b3261e', fontWeight: '800', minWidth: 18 }}>
+                  {w.letter}
+                </T>
+                <T c="flex-1 font-body-md text-body-md" style={{ color: INK, lineHeight: 23 }}>
+                  {w.why}
+                </T>
+              </V>
+            ))}
+          </V>
+        )}
       </V>
 
       <V c="flex-row gap-space-xs">
