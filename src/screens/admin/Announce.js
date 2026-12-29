@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { Ic, Input, T, V } from '../../ui/kit';
 import { Cta, ErrorNote, Screen, StackHeader, useToast } from '../../ui/chrome';
-import { Field, Label } from '../../ui/form';
+import { Field, Label, Toggle } from '../../ui/form';
 import { useL } from '../../i18n';
 import { post } from '../../api/adminClient';
 import { Card, Chips, Sheet } from './kit';
@@ -18,6 +18,7 @@ export default function AdminAnnounce({ navigation, route }) {
   const [audience, setAudience] = useState('everyone');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [email, setEmail] = useState(true);
   const [error, setError] = useState(null);
   const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
@@ -42,10 +43,10 @@ export default function AdminAnnounce({ navigation, route }) {
     setError(null);
     try {
       const r = update
-        ? await post('/v1/admin/updates', { audience, version: version.trim() || undefined, title: title.trim(), body: body.trim() })
-        : await post('/v1/admin/announce', { audience, title: title.trim(), body: body.trim() });
+        ? await post('/v1/admin/updates', { audience, version: version.trim() || undefined, title: title.trim(), body: body.trim(), email })
+        : await post('/v1/admin/announce', { audience, title: title.trim(), body: body.trim(), email });
       setConfirm(false);
-      showToast(`${L('Sent to', 'Envoyé à')} ${r.sent} ${r.sent === 1 ? L('person', 'personne') : L('people', 'personnes')}`);
+      showToast(`${L('Sent to', 'Envoyé à')} ${r.sent} ${r.sent === 1 ? L('person', 'personne') : L('people', 'personnes')}${r.emails ? `, ${r.emails} ${L('by email too', 'aussi par e-mail')}` : ''}`);
       setTitle('');
       setBody('');
       setTimeout(() => navigation.goBack(), 1200);
@@ -62,8 +63,8 @@ export default function AdminAnnounce({ navigation, route }) {
         <V c="gap-space-lg pt-space-md pb-space-xl">
           <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
             {update
-              ? L('Explain in plain words what the new version changes for people. It appears in their Notifications.', 'Expliquez simplement ce que la nouvelle version change. Cela apparaît dans leurs notifications.')
-              : L('It appears in the Notifications page of each person you choose, the next time they open Klass8.', 'Elle apparaît dans la page Notifications de chaque personne choisie, à sa prochaine ouverture de Klass8.')}
+              ? L('Say in plain words what is new. Phones with Klass8 open show it at once; the others show it when they open the app.', 'Dites simplement ce qui est nouveau. Les téléphones où Klass8 est ouvert l’affichent tout de suite, les autres à l’ouverture de l’application.')
+              : L('Phones with Klass8 open show it at once; the others show it when they open the app.', 'Les téléphones où Klass8 est ouvert l’affichent tout de suite, les autres à l’ouverture de l’application.')}
           </T>
           <V c="gap-1.5">
             <Label>{L('Who it is for', 'Pour qui')}</Label>
@@ -92,6 +93,16 @@ export default function AdminAnnounce({ navigation, route }) {
               textAlignVertical="top"
               placeholder={L('Say it in a few plain sentences.', 'Dites-le en quelques phrases simples.')}
             />
+          </V>
+
+          <V c="flex-row items-center justify-between gap-space-sm">
+            <V c="flex-1">
+              <T c="font-label-lg text-label-lg text-on-surface">{L('Send it by email too', 'Envoyer aussi par e-mail')}</T>
+              <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 19 }}>
+                {L('Reaches people at once even when Klass8 is closed.', 'Arrive tout de suite, même quand Klass8 est fermé.')}
+              </T>
+            </V>
+            <Toggle on={email} accessibilityLabel={L('Send it by email too', 'Envoyer aussi par e-mail')} onPress={() => setEmail(!email)} />
           </V>
 
           {(!!title.trim() || !!body.trim()) && (

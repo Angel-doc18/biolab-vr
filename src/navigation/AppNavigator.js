@@ -200,7 +200,7 @@ export default function AppNavigator() {
           if (navRef.isReady() && navRef.getCurrentRoute()?.name !== 'Splash' && auth.status === 'authed') {
             try {
               // a reminder about access opens the payment (or voucher) screen; the others a tab
-              if (['Paywall', 'Voucher'].includes(to)) navRef.navigate(to);
+              if (['Paywall', 'Voucher', 'Notifications'].includes(to)) navRef.navigate(to);
               else navRef.navigate('Main', { screen: to });
             } catch {
               // that tab is not in this account's app

@@ -389,6 +389,12 @@ export const MAIL = {
     button: open(fr, fr ? 'Voir mes classes' : 'See my classes'),
   }),
 
+  announcement: ({ title, body }) => ({ fr }) => ({
+    subject: title,
+    title,
+    lines: body.split(/\n+/).map((x) => x.trim()).filter(Boolean),
+    button: open(fr),
+  }),
   goalBehind: ({ done, goal }) => ({ fr, first }) => ({
     subject: fr ? `${first}, gardez votre plan de révision sur les rails` : `${first}, keep your study plan on track`,
     title: fr ? 'Votre plan de la semaine' : 'Your plan this week',

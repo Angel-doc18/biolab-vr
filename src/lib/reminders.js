@@ -4,16 +4,12 @@
 // the app is opened or left, so a "we miss you" reminder only fires if the
 // app really stays closed, and a reminder never refers to work already done.
 //   study time: every day at the student's chosen time (Settings > Study plan)
-//   comeback: 2, 5 and 10 days after the app was last used (every role)
-//   streak: 20:00 today, when a student on a streak has not studied yet today
-//   work due: 18 hours (or 2 hours) before a teacher's deadline, if not done
-//   GCE: 30, 14, 7, 3 and 1 days before (exam-year students; the date comes
-//        from the server, set by the CTO)
-//   weekly: parents on Friday 18:30 (the report), teachers on Monday 07:30
-//   access: two weeks before the free month or paid time ends, then every day
-//           of the last week and for a week after it ends (the popup in the app
-//           says the same; tapping opens the payment screen, or the voucher
-//           screen in the Google Play app, which sells nothing)
+//   the study timetable a parent set; parents on Friday 18:30, teachers on
+//   Monday 07:30
+//   everything else (days to the exam, days since the last visit, a word of
+//   encouragement, access, streak, work due): lib/reminderPlan
+// News from Klass8 (an announcement, something new in the app) shows on the
+// phone at once while the app is open, or as soon as it is opened.
 // Tapping one opens the right tab. They are always on: there is no switch to
 // turn them off. When the phone blocks notifications, the app asks again (at
 // most once a day) and Settings offers to allow them.
@@ -24,7 +20,8 @@ import { studyTimeLabel } from './studyTime';
 import { get } from '../api/client';
 import { iso } from '../state/progress';
 import { subjectName } from '../data/subjects';
-import { accessEnd, chargesOn, longDate } from './payments';
+import { STUDY } from './motivation';
+import { planReminders } from './reminderPlan';
 
 const ID = 'daily-revision';
 const PREFIX = 'k8-';
@@ -47,6 +44,10 @@ async function channel(lang) {
   await Notifications.setNotificationChannelAsync('reminders', {
     name: lang === 'fr' ? 'Rappels de révision' : 'Revision reminders',
     importance: Notifications.AndroidImportance.DEFAULT,
+  });
+  await Notifications.setNotificationChannelAsync('news', {
+    name: lang === 'fr' ? 'Nouvelles de Klass8' : 'News from Klass8',
+    importance: Notifications.AndroidImportance.HIGH,
   });
 }
 
@@ -112,73 +113,64 @@ export async function scheduleDailyReminder(time, minutes, lang = 'en') {
   }
 }
 
+// One for each day of the week, so the words change from day to day.
 async function dailyAt(time, minutes, lang) {
-  await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {}); // the single one of older versions
   const [hour, minute] = String(time).split(':').map(Number);
-  await Notifications.scheduleNotificationAsync({
-    identifier: ID,
-    content: {
-      title: lang === 'fr' ? 'C’est l’heure de réviser' : 'Time to study',
-      body:
-        lang === 'fr'
-          ? `Votre objectif du jour : ${studyTimeLabel(minutes)}. Même une courte session garde votre série active.`
-          : `Today's goal: ${studyTimeLabel(minutes)}. Even a short session keeps your streak alive.`,
-      data: { to: 'Home' },
-    },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: 'reminders' },
-  });
-}
-
-export async function cancelDailyReminder() {
-  if (!native) return;
-  try {
-    await Notifications.cancelScheduledNotificationAsync(ID);
-  } catch {
-    // nothing scheduled
-  }
-}
-
-async function cancelOurs() {
-  const all = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
-  await Promise.all(all.filter((n) => String(n.identifier).startsWith(PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})));
+  const fr = lang === 'fr';
+  await Promise.all(
+    [1, 2, 3, 4, 5, 6, 7].map((weekday) =>
+      Notifications.scheduleNotificationAsync({
+        identifier: `${ID}-${weekday}`,
+        content: {
+          title: fr ? 'C’est l’heure de réviser' : 'Time to study',
+          body: `${fr ? 'Votre objectif du jour :' : "Today's goal:"} ${studyTimeLabel(minutes)}. ${STUDY[(weekday + 5) % 7][fr ? 1 : 0]}`,
+          data: { to: 'Home' },
+        },
+        // the phone counts 1 = Sunday
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, hour, minute, channelId: 'reminders' },
+      })
+    )
+  );
 }
 
 // On sign-out: nothing for the next person on this phone.
 export async function cancelAllReminders() {
   if (!native) return;
-  await cancelOurs();
-  await cancelDailyReminder();
+  planned = null;
+  studyGiven = '';
+  shownAt = null;
+  known = { gce: known.gce, work: [] };
+  await AsyncStorage.multiRemove([TIMETABLE, SHOWN]).catch(() => {});
+  const all = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  await Promise.all(all.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})));
 }
 
-let dates = null; // the GCE date from the server, asked once a session
-const gceDate = () =>
-  (dates =
+// What the server last said, so the plan is still right with no internet.
+const GCE = 'k8:gce';
+let known = { gce: null, work: [] };
+let dates = null; // asked once a session
+const within = (ms, p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);
+async function learn(user) {
+  if (!known.gce) known.gce = await AsyncStorage.getItem(GCE).then((v) => JSON.parse(v || 'null')).catch(() => null);
+  if (user.role !== 'student') return;
+  dates =
     dates ||
     get('/v1/app/dates', { auth: false })
-      .then((r) => r.gce || null)
+      .then((r) => {
+        known.gce = r.gce || null;
+        return AsyncStorage.setItem(GCE, JSON.stringify(known.gce));
+      })
       .catch(() => {
         dates = null;
-        return null;
-      }));
-
-const IDLE = {
-  student: [
-    ['Your revision is waiting', 'A short session today keeps you ready for the exam. Pick up where you stopped.'],
-    ['Vos révisions vous attendent', 'Une courte séance aujourd’hui vous garde prêt pour l’examen. Reprenez là où vous vous êtes arrêté.'],
-  ],
-  teacher: [
-    ['Your classes on Klass8', 'See who is keeping up, or give a short test from the Assistant.'],
-    ['Vos classes sur Klass8', 'Voyez qui suit, ou donnez un court devoir depuis l’Assistant.'],
-  ],
-  parent: [
-    ['How is your child revising?', 'Open Klass8 to see their revision time and scores this week.'],
-    ['Comment révise votre enfant ?', 'Ouvrez Klass8 pour voir son temps de révision et ses notes de la semaine.'],
-  ],
-  partner: [
-    ['Your Klass8 invites', 'See your invites and earnings, and share your code with more families.'],
-    ['Vos invitations Klass8', 'Voyez vos invitations et vos gains, et partagez votre code avec d’autres familles.'],
-  ],
-};
+      });
+  const work = get('/v1/me/assignments')
+    .then((r) => {
+      known.work = r.items || [];
+    })
+    .catch(() => {});
+  await within(5000, Promise.all([dates, work])).catch(() => {});
+}
 
 // The study timetable a parent set, kept on the phone so its reminders are
 // planned even offline (Home saves it each time it loads).
@@ -195,112 +187,105 @@ const keptTimetable = async () => {
 // Plans every reminder for this person on this phone, when notifications are
 // allowed (it never asks: askIfNeeded and Settings do).
 // plan: { user, days (study days, 'YYYY-MM-DD'), streak, lang }
-export async function armReminders({ user, days = [], streak = 0, lang = 'en' } = {}) {
-  if (!native || !user) return;
+// The first plan of a session is handed to the phone in full (some phones
+// forget alarms when an app is closed); later ones only where they differ, so
+// it is quick when the app is being left.
+let planned = null; // id -> what the phone was given
+let arming = null;
+let next = null;
+export function armReminders(plan) {
+  if (!native || !plan?.user) return Promise.resolve();
+  next = plan;
+  arming =
+    arming ||
+    (async () => {
+      while (next) {
+        const p = next;
+        next = null;
+        await arm(p).catch(() => {}); // reminders are a help, never a reason for the app to fail
+      }
+      arming = null;
+    })();
+  return arming;
+}
+
+async function arm({ user, days = [], streak = 0, lang = 'en' }) {
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) return;
+  await channel(lang);
+  const first = !planned;
+  const give = async () => {
+    const want = new Map();
+    const { DATE, WEEKLY } = Notifications.SchedulableTriggerInputTypes;
+    for (const r of planReminders({ user, days, streak, lang, gce: known.gce, assignments: known.work, today: iso() })) want.set(PREFIX + r.id, { ...r, trigger: { type: DATE, date: r.t, channelId: 'reminders' } });
+    for (const r of await everyWeek(user, lang)) want.set(PREFIX + r.id, { ...r, to: 'Home', trigger: { type: WEEKLY, weekday: r.weekday, hour: r.hour, minute: r.minute, channelId: 'reminders' } });
+    const before = planned || new Map((await Notifications.getAllScheduledNotificationsAsync()).filter((n) => String(n.identifier).startsWith(PREFIX)).map((n) => [n.identifier, '']));
+    const now = new Map([...want].map(([id, r]) => [id, JSON.stringify([r.title, r.body, r.to, r.trigger])]));
+    const change = [...want].filter(([id]) => before.get(id) !== now.get(id));
+    planned = now;
+    for (let i = 0; i < change.length; i += 12) {
+      await Promise.all(
+        change.slice(i, i + 12).map(([identifier, r]) =>
+          Notifications.scheduleNotificationAsync({ identifier, content: { title: r.title, body: r.body, data: { to: r.to } }, trigger: r.trigger }).catch(() => planned?.delete(identifier))
+        )
+      );
+    }
+    await Promise.all([...before.keys()].filter((id) => !want.has(id)).map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+  };
+  // at once with what is known, then again when the server has answered
+  if (!first) await give();
+  await learn(user);
+  await give();
+  // study time, every day (students: at the time they chose, else 18:30)
+  const study = user.role === 'student' ? JSON.stringify([user.reminderTime || '18:30', user.dailyMinutes || 60, lang]) : '';
+  if (study && (first || study !== studyGiven)) {
+    await dailyAt(user.reminderTime || '18:30', user.dailyMinutes || 60, lang);
+    studyGiven = study;
+  }
+}
+let studyGiven = '';
+
+// The ones that come back every week, on a weekday (1 = Sunday).
+async function everyWeek(user, lang) {
+  const L = (en, f) => (lang === 'fr' ? f : en);
+  if (user.role === 'parent') return [{ id: 'parent-week', weekday: 6, hour: 18, minute: 30, title: L('Your weekly report is ready', 'Votre rapport de la semaine est prêt'), body: L('See how your child revised this week.', 'Voyez comment votre enfant a révisé cette semaine.') }];
+  if (user.role === 'teacher') return [{ id: 'teacher-week', weekday: 2, hour: 7, minute: 30, title: L('Plan your week on Klass8', 'Préparez votre semaine sur Klass8'), body: L('See who is keeping up, and prepare your lessons with the Assistant.', 'Voyez qui suit, et préparez vos leçons avec l’Assistant.') }];
+  if (user.role !== 'student') return [];
+  // the study timetable: each study time, every week on its days (1 = Monday)
+  const list = [];
+  for (const s of (await keptTimetable()).slice(0, 21)) {
+    const [hour, minute] = String(s.start || '18:00').split(':').map(Number);
+    const what = [s.mcq ? L(`${s.mcq} multiple choice`, `${s.mcq} QCM`) : null, s.written ? L(`${s.written} written`, `${s.written} rédigées`) : null].filter(Boolean).join(L(' and ', ' et '));
+    for (const d of s.days || []) list.push({ id: `tt-${s.id}-${d}`, weekday: d === 7 ? 1 : d + 1, hour, minute, title: L(`Study time: ${subjectName(s.subject, 'en')}`, `Heure d’étude : ${subjectName(s.subject, 'fr')}`), body: L(`${s.minutes} minutes, ${what}. Open Klass8 and press Start.`, `${s.minutes} minutes, ${what}. Ouvrez Klass8 et appuyez sur Commencer.`) });
+  }
+  return list;
+}
+
+// Shows what Klass8 sent since the last time (an announcement, something new,
+// a payment received) on the phone itself, at once. items: from
+// /v1/notifications. The newest three, never the same one twice.
+const SHOWN = 'k8:notif:shownAt';
+let shownAt = null;
+export async function newsSince() {
+  if (shownAt == null) shownAt = Number(await AsyncStorage.getItem(SHOWN).catch(() => 0)) || Date.now() - 2 * 86_400_000;
+  return shownAt;
+}
+export async function showNews(items, lang = 'en') {
+  if (!native || !items?.length) return;
+  const since = await newsSince();
+  const fresh = items.filter((n) => !n.read && n.createdAt > since && n.kind !== 'exam'); // the phone counts the days itself
+  const newest = Math.max(since, ...items.map((n) => n.createdAt));
+  if (newest === since) return;
+  shownAt = newest;
+  await AsyncStorage.setItem(SHOWN, String(newest)).catch(() => {});
   try {
-    const perm = await Notifications.getPermissionsAsync();
-    if (!perm.granted) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
     await channel(lang);
-    await cancelOurs();
-    const fr = lang === 'fr';
-    const L = (en, f) => (fr ? f : en);
-    const now = Date.now();
-    const [h, m] = String(user.reminderTime || '18:00').split(':').map(Number);
-    const dayAt = (ahead, hour = h, minute = m) => {
-      const d = new Date();
-      d.setDate(d.getDate() + ahead);
-      d.setHours(hour, minute, 0, 0);
-      return d.getTime();
-    };
-    const list = [];
-    const at = (id, t, title, body, to = 'Home') => t > now + 5 * 60_000 && list.push({ id: PREFIX + id, t, title, body, to });
-
-    // study time, every day (students: at the time they chose, else 18:30)
-    if (user.role === 'student') await dailyAt(user.reminderTime || '18:30', user.dailyMinutes || 60, lang).catch(() => {});
-
-    // comeback: 2, 5 and 10 days from now
-    const [it, ib] = (IDLE[user.role] || IDLE.student)[fr ? 1 : 0];
-    for (const d of [2, 5, 10]) at(`idle-${d}`, dayAt(d), it, ib);
-
-    // access ending: planned again each time the app opens, so they stop once paid
-    if (chargesOn(user)) {
-      const DAY = 86_400_000;
-      const { end, free } = accessEnd(user, now);
-      const to = 'Paywall';
-      const how = L('Tap to pay with MTN MoMo or Orange Money.', 'Touchez pour payer avec MTN MoMo ou Orange Money.');
-      const what = free ? L('Your free month', 'Votre mois gratuit') : L('Your Klass8 access', 'Votre accès Klass8');
-      const hourOf = (t, hour) => {
-        const d = new Date(t);
-        d.setHours(hour, 0, 0, 0);
-        return d.getTime();
-      };
-      if (end) {
-        const ends = `${what} ${L('ends on', 'se termine le')} ${longDate(end)}.`;
-        at('pay-14', hourOf(end - 14 * DAY, 17), L('Two weeks of Klass8 left', 'Plus que deux semaines de Klass8'), `${ends} ${how}`, to);
-        for (let k = 7; k >= 2; k--) at(`pay-${k}`, hourOf(end - k * DAY, 17), L(`${k} days of Klass8 left`, `Plus que ${k} jours de Klass8`), `${ends} ${how}`, to);
-        at('pay-1', hourOf(end - DAY, 17), `${what} ${L('ends tomorrow', 'se termine demain')}`, how, to);
-        if (hourOf(end, 8) < end) at('pay-0', hourOf(end, 8), `${what} ${L('ends today', 'se termine aujourd’hui')}`, how, to);
-      }
-      for (let k = 1; k <= 7; k++) at(`pay-after-${k}`, hourOf((end || now) + k * DAY, 17), L('Your Klass8 access has ended', 'Votre accès Klass8 est terminé'), how, to);
+    for (const n of fresh.sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).reverse()) {
+      await Notifications.scheduleNotificationAsync({ identifier: `news-${n.id}`, content: { title: n.title, body: n.body, data: { to: 'Notifications' } }, trigger: Platform.OS === 'android' ? { channelId: 'news' } : null });
     }
-
-    if (user.role === 'student') {
-      // keep the streak: tonight at 20:00 if not studied today
-      if (streak > 0 && !days.includes(iso())) at('streak', dayAt(0, 20, 0), L(`Keep your ${streak}-day streak`, `Gardez votre série de ${streak} jours`), L('A few minutes of revision today keeps it going.', 'Quelques minutes de révision aujourd’hui suffisent.'));
-
-      // work from a teacher, not handed in
-      try {
-        const r = await get('/v1/me/assignments');
-        for (const a of (r.items || []).filter((x) => !x.doneAt && x.dueAt > now).slice(0, 8)) {
-          const t = a.dueAt - 18 * 3600_000 > now + 5 * 60_000 ? a.dueAt - 18 * 3600_000 : a.dueAt - 2 * 3600_000;
-          at(`due-${a.id}`, t, L(`Due soon: ${a.title}`, `À rendre bientôt : ${a.title}`), L(`${a.className}: hand it in before the deadline.`, `${a.className} : rendez-le avant la date limite.`), 'Exams');
-        }
-      } catch {
-        // offline: the server's reminders cover it
-      }
-
-      // the GCE countdown, in the student's exam year
-      const g = await gceDate();
-      if (g?.date && Number(user.examYear) === Number(g.date.slice(0, 4))) {
-        const [y, mo, d] = g.date.split('-').map(Number);
-        for (const before of g.exact ? [30, 14, 7, 3, 1] : [30]) {
-          const t = new Date(y, mo - 1, d - before, 18, 0, 0, 0).getTime();
-          const when = g.exact ? L(`in ${before} day${before > 1 ? 's' : ''}`, `dans ${before} jour${before > 1 ? 's' : ''}`) : L(`in about ${before} days`, `dans environ ${before} jours`);
-          at(`gce-${before}`, t, L(`The GCE starts ${when}`, `Le GCE commence ${when}`), before > 6 ? L('Past papers and your weakest topics first.', 'Épreuves passées et chapitres les plus faibles d’abord.') : L('Go over your summaries and check your timetable.', 'Relisez vos résumés et vérifiez votre emploi du temps.'));
-        }
-      }
-    }
-
-    for (const r of list) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: r.id,
-        content: { title: r.title, body: r.body, data: { to: r.to } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(r.t), channelId: 'reminders' },
-      });
-    }
-
-    // every week
-    const weekly = (id, weekday, hour, minute, title, body) =>
-      Notifications.scheduleNotificationAsync({
-        identifier: PREFIX + id,
-        content: { title, body, data: { to: 'Home' } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, hour, minute, channelId: 'reminders' },
-      });
-    // the study timetable: each study time, every week on its days (1 = Monday;
-    // the phone counts 1 = Sunday)
-    if (user.role === 'student') {
-      for (const s of (await keptTimetable()).slice(0, 21)) {
-        const [sh, sm] = String(s.start || '18:00').split(':').map(Number);
-        const what = [s.mcq ? L(`${s.mcq} multiple choice`, `${s.mcq} QCM`) : null, s.written ? L(`${s.written} written`, `${s.written} rédigées`) : null].filter(Boolean).join(L(' and ', ' et '));
-        for (const d of s.days || []) {
-          await weekly(`tt-${s.id}-${d}`, d === 7 ? 1 : d + 1, sh, sm, L(`Study time: ${subjectName(s.subject, 'en')}`, `Heure d’étude : ${subjectName(s.subject, 'fr')}`), L(`${s.minutes} minutes, ${what}. Open Klass8 and press Start.`, `${s.minutes} minutes, ${what}. Ouvrez Klass8 et appuyez sur Commencer.`)).catch(() => {});
-        }
-      }
-    }
-    if (user.role === 'parent') await weekly('parent-week', 6, 18, 30, L('Your weekly report is ready', 'Votre rapport de la semaine est prêt'), L('See how your child revised this week.', 'Voyez comment votre enfant a révisé cette semaine.'));
-    if (user.role === 'teacher') await weekly('teacher-week', 2, 7, 30, L('Plan your week on Klass8', 'Préparez votre semaine sur Klass8'), L('See who is keeping up, and prepare your lessons with the Assistant.', 'Voyez qui suit, et préparez vos leçons avec l’Assistant.'));
   } catch {
-    // reminders are a help, never a reason for the app to fail
+    // they are in the Notifications page all the same
   }
 }
 

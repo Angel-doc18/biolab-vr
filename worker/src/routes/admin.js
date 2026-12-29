@@ -6,7 +6,7 @@ import { randomCode, sha256, uuid } from '../lib/crypto.js';
 import { bool, int, oneOf, str } from '../lib/validate.js';
 import { PAYING_ROLES, accessEnd, freeDays, isPro, paywallOn } from '../lib/auth.js';
 import { paymentsConfigured } from '../lib/providers.js';
-import { notify } from '../lib/notify.js';
+import { notify, tellAll } from '../lib/notify.js';
 import { MAIL, emailLater } from '../lib/mailer.js';
 import { publicAdmin, requireAdmin, requireAdminCan } from '../lib/adminAuth.js';
 import { currentPlans, saveSettings } from '../lib/settings.js';
@@ -425,7 +425,7 @@ export async function resolveAiReport(request, env, id) {
 
 // ---------- announcements ----------
 
-// POST /v1/admin/announce { audience, title, body }  a notification in the app
+// POST /v1/admin/announce { audience, title, body, email? }  a notification in the app
 // for everyone, or for every student, parent or teacher.
 export async function announce(request, env) {
   await requireAdmin(request, env);
@@ -433,16 +433,8 @@ export async function announce(request, env) {
   const audience = oneOf(b.audience, 'Who it is for', ['everyone', 'student', 'parent', 'teacher', 'partner']);
   const title = str(b.title, 'Title', { min: 3, max: 120 });
   const body = str(b.body, 'Message', { min: 3, max: 500 });
-  const { results } = await env.DB.prepare("SELECT id FROM users WHERE deleted_at IS NULL AND blocked_at IS NULL AND (? = 'everyone' OR role = ?)").bind(audience, audience).all();
-  const t = now();
-  for (let i = 0; i < results.length; i += 200) {
-    await env.DB.batch(
-      results.slice(i, i + 200).map((u) =>
-        env.DB.prepare("INSERT INTO notifications (id, user_id, kind, title, body, data, read, created_at) VALUES (?, ?, 'announcement', ?, ?, NULL, 0, ?)").bind(uuid(), u.id, title, body, t)
-      )
-    );
-  }
-  return ok({ sent: results.length });
+  const r = await tellAll(env, 'announcement', { audience, title, body, email: b.email === true });
+  return ok({ sent: r.sent, emails: r.emails });
 }
 
 // ---------- money over any period ----------

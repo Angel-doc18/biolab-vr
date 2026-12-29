@@ -5,6 +5,7 @@
 import { HttpError, clientIp, now, ok, readJson } from '../lib/http.js';
 import { bool, int, oneOf, str } from '../lib/validate.js';
 import { adminNotice, requireAdminCan } from '../lib/adminAuth.js';
+import { tellAll } from '../lib/notify.js';
 import { saveSettings, setting } from '../lib/settings.js';
 import { liveMinutes, loadBlocks, machine, problemSig, securityEvent } from '../lib/monitor.js';
 import { aiProvider } from '../lib/ai.js';
@@ -267,15 +268,6 @@ export async function announceUpdate(request, env) {
   const title = str(b.title, 'Title', { min: 3, max: 120 });
   const body = str(b.body, 'What changed', { min: 10, max: 500 });
   const audience = oneOf(b.audience ?? 'everyone', 'Who it is for', ['everyone', 'student', 'parent', 'teacher', 'partner']);
-  const { results } = await env.DB.prepare("SELECT id FROM users WHERE deleted_at IS NULL AND blocked_at IS NULL AND (? = 'everyone' OR role = ?)").bind(audience, audience).all();
-  const t = now();
-  const data = JSON.stringify({ version: version || null });
-  for (let i = 0; i < results.length; i += 200) {
-    await env.DB.batch(
-      results.slice(i, i + 200).map((u) =>
-        env.DB.prepare("INSERT INTO notifications (id, user_id, kind, title, body, data, read, created_at) VALUES (lower(hex(randomblob(16))), ?, 'update', ?, ?, ?, 0, ?)").bind(u.id, title, body, data, t)
-      )
-    );
-  }
-  return ok({ sent: results.length });
+  const r = await tellAll(env, 'update', { audience, title, body, data: { version: version || null }, email: b.email === true });
+  return ok({ sent: r.sent, emails: r.emails });
 }
