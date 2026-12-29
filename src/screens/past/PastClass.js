@@ -14,6 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Image } from 'react-native';
 import { Ic, Input, P, T, V } from '../../ui/kit';
+import { WorkedText, isLong } from '../../ui/WorkedText';
 import { Cta, ErrorNote, Screen, StackHeader } from '../../ui/chrome';
 import { useLang } from '../../i18n';
 import { openPaper, optionLetter, optionText, pageImage } from '../../lib/pastPapers';
@@ -411,7 +412,7 @@ export default function PastClass({ navigation, route }) {
                     const now = part === at && talking;
                     return (
                       <V key={k} style={{ flexDirection: 'row', gap: 10, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: now ? '#FBAC02' : '#d9d3c3' }}>
-                        <T style={{ color: INK, fontSize: 16, lineHeight: 24, flex: 1 }}>{s.board}</T>
+                        <V style={{ flex: 1 }}>{isLong(s.board) ? <WorkedText text={s.board} color={INK} /> : <T style={{ color: INK, fontSize: 16, lineHeight: 24 }}>{s.board}</T>}</V>
                       </V>
                     );
                   })}
