@@ -105,7 +105,7 @@ export async function emailUser(env, userOrId, kind, build, { ref = null, remind
     if (claim.meta.changes !== 1) return false; // already sent
     logged = { id: u.id, key };
     const fr = u.lang === 'fr';
-    const m = build({ fr, first: firstName(u.name), user: u });
+    const m = await build({ fr, first: firstName(u.name), user: u });
     if (!m) {
       await env.DB.prepare('DELETE FROM mail_log WHERE user_id = ? AND kind = ? AND ref = ?').bind(u.id, kind, key).run();
       return false;
@@ -130,7 +130,7 @@ export function emailLater(env, userOrId, kind, build, opts) {
 }
 
 // ---------- the emails ----------
-const open = (fr, label) => ({ label: label || (fr ? 'Ouvrir Klass8' : 'Open Klass8'), url: APP });
+const open = (fr, label, url) => ({ label: label || (fr ? 'Ouvrir Klass8' : 'Open Klass8'), url: url || APP });
 
 export const MAIL = {
   welcome: (role) => ({ fr, first }) => {
@@ -290,24 +290,24 @@ export const MAIL = {
     };
   },
 
-  accessEnding: ({ days, until }) => ({ fr }) => ({
+  accessEnding: ({ days, until, pay }) => ({ fr }) => ({
     subject: fr ? `Votre accès Klass8 se termine dans ${days} jour${days > 1 ? 's' : ''}` : `Your Klass8 access ends in ${days} day${days > 1 ? 's' : ''}`,
     title: fr ? 'Votre accès se termine bientôt' : 'Your access ends soon',
     lines: [
       fr ? `Votre accès complet se termine le ${dayText(until, true)}.` : `Your full access ends on ${dayText(until, false)}.`,
       fr ? 'Renouvelez pour garder chaque leçon, chaque épreuve et le tuteur. Vos progrès restent enregistrés quoi qu’il arrive.' : 'Renew to keep every lesson, paper and the tutor open. Your progress stays saved whatever happens.',
     ],
-    button: open(fr, fr ? 'Renouveler' : 'Renew'),
+    button: open(fr, fr ? 'Payer maintenant' : 'Pay now', pay),
   }),
 
-  accessEnded: ({ until }) => ({ fr }) => ({
+  accessEnded: ({ until, pay }) => ({ fr }) => ({
     subject: fr ? 'Votre accès Klass8 est terminé' : 'Your Klass8 access has ended',
     title: fr ? 'Votre accès est terminé' : 'Your access has ended',
     lines: [
       fr ? `Votre accès complet s’est terminé le ${dayText(until, true)}. Vos progrès sont enregistrés.` : `Your full access ended on ${dayText(until, false)}. Your progress is saved.`,
       fr ? 'Renouvelez pour rouvrir chaque leçon, chaque épreuve et le tuteur.' : 'Renew to open every lesson, paper and the tutor again.',
     ],
-    button: open(fr, fr ? 'Renouveler' : 'Renew'),
+    button: open(fr, fr ? 'Payer maintenant' : 'Pay now', pay),
   }),
 
   childInactive: ({ child, days, since }) => ({ fr }) => ({
@@ -343,24 +343,24 @@ export const MAIL = {
   }),
 
   // a linked child's full access ending or ended: the parent can pay for them
-  childAccessEnding: ({ child, days, until }) => ({ fr }) => ({
+  childAccessEnding: ({ child, days, until, pay }) => ({ fr }) => ({
     subject: fr ? `L’accès de ${child} se termine dans ${days} jour${days > 1 ? 's' : ''}` : `${child}'s access ends in ${days} day${days > 1 ? 's' : ''}`,
     title: fr ? `L’accès de ${child} se termine bientôt` : `${child}'s access ends soon`,
     lines: [
       fr ? `L’accès complet de ${child} se termine le ${dayText(until, true)}. Ses progrès restent enregistrés.` : `${child}'s full access ends on ${dayText(until, false)}. Their progress stays saved.`,
-      fr ? 'Vous pouvez payer pour lui depuis l’accueil de votre application, par mobile money.' : 'You can pay for them from Home in your app, by mobile money.',
+      fr ? 'Touchez le bouton pour payer avec MTN MoMo ou Orange Money.' : 'Tap the button to pay with MTN MoMo or Orange Money.',
     ],
-    button: open(fr, fr ? 'Payer pour mon enfant' : 'Pay for my child'),
+    button: open(fr, fr ? 'Payer pour mon enfant' : 'Pay for my child', pay),
   }),
 
-  childAccessEnded: ({ child, until }) => ({ fr }) => ({
+  childAccessEnded: ({ child, until, pay }) => ({ fr }) => ({
     subject: fr ? `L’accès de ${child} est terminé` : `${child}'s access has ended`,
     title: fr ? `L’accès de ${child} est terminé` : `${child}'s access has ended`,
     lines: [
       fr ? `L’accès complet de ${child} s’est terminé le ${dayText(until, true)}. Ses progrès restent enregistrés.` : `${child}'s full access ended on ${dayText(until, false)}. Their progress is saved.`,
-      fr ? 'Payez pour lui depuis l’accueil de votre application pour qu’il continue à apprendre.' : 'Pay for them from Home in your app so they keep learning.',
+      fr ? 'Touchez le bouton pour payer avec MTN MoMo ou Orange Money, et il continue à apprendre.' : 'Tap the button to pay with MTN MoMo or Orange Money, so they keep learning.',
     ],
-    button: open(fr, fr ? 'Payer pour mon enfant' : 'Pay for my child'),
+    button: open(fr, fr ? 'Payer pour mon enfant' : 'Pay for my child', pay),
   }),
 
   parentWeekly: ({ children }) => ({ fr }) => ({

@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay for Klass8</title>
+<meta name="description" content="Pay for Klass8 with MTN MoMo or Orange Money.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#02287b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+<style>
+/* The payment page the app's "Pay now" opens (server: worker/src/routes/payPage.js).
+   One question on the screen at a time, big buttons, no other links to get lost
+   in, and no outside files, so it opens on a slow connection. */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:#f5f7fb;color:#0b1736;font:400 1.0625rem/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+header{background:#02287b;color:#fff;padding:14px 20px}
+header div{max-width:460px;margin:0 auto;display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.25rem}
+header i{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#fff}
+header img{width:28px;height:28px;display:block}
+main{max-width:460px;margin:0 auto;padding:26px 20px 48px}
+h1{margin:0 0 8px;font-size:1.6rem;line-height:1.2}
+p{margin:0 0 14px;color:#4e5b77}
+button,.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;padding:12px 18px;border:0;border-radius:14px;background:#02287b;color:#fff;font-family:inherit;font-size:1.125rem;font-weight:700;line-height:1.25;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #fbac02;outline-offset:3px}
+.go{background:#fbac02;color:#01163f}
+.plan{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;min-height:92px;margin:0 0 14px;padding:16px 18px;background:#fff;color:#0b1736;border:2px solid #02287b;text-align:left}
+.plan b{font-size:1.25rem}
+.plan strong{font-size:1.375rem;color:#02287b;white-space:nowrap}
+.plan small{grid-column:1/-1;font-size:.95rem;font-weight:400;color:#4e5b77}
+.link{min-height:46px;background:none;color:#02287b;font-size:1rem;font-weight:700}
+.box{margin:0 0 18px;padding:14px 16px;border-radius:14px;background:#fff;border:1px solid #e1e6f0}
+.box p{margin:0;color:#0b1736}
+.sum{display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:700;font-size:1.125rem}
+.kid{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 0;font-weight:700;border-top:1px solid #e1e6f0}
+.kid:first-of-type{border-top:0}
+.kid input{width:26px;height:26px;flex:none;accent-color:#02287b}
+.kid small{display:block;font-weight:400;color:#4e5b77}
+label.f{display:block;margin:0 0 16px;font-weight:700}
+label.f input{display:block;width:100%;height:60px;margin-top:8px;padding:0 16px;border:2px solid #c3cbdc;border-radius:14px;background:#fff;color:#0b1736;font-family:inherit;font-size:1.375rem;font-weight:600}
+label.f input:focus{outline:none;border-color:#02287b}
+fieldset{margin:0 0 20px;padding:0;border:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+legend{padding:0 0 8px;font-weight:700}
+.net{min-height:56px;background:#fff;color:#0b1736;border:2px solid #c3cbdc;font-size:1rem}
+.net[aria-pressed=true]{border-color:#02287b;background:#e8eefc}
+.err{margin:0 0 16px;padding:14px 16px;border-radius:14px;background:#fbe1df;color:#8c1d18;font-weight:600}
+.ok{display:grid;place-items:center;width:76px;height:76px;margin:6px 0 18px;border-radius:50%;background:#0f7b5a}
+.ok svg{width:42px;height:42px}
+ol{margin:0 0 20px;padding:0 0 0 24px}
+li{margin:0 0 10px;padding-left:4px}
+.wait{width:44px;height:44px;margin:4px 0 18px;border-radius:50%;border:5px solid #d5ddef;border-top-color:#02287b;animation:t 1s linear infinite}
+@keyframes t{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.wait{animation-duration:4s}}
+</style>
+</head>
+<body>
+<header><div><i><img src="/img/mark.svg" alt="" width="28" height="28"></i>Klass8</div></header>
+<main id="m" aria-live="polite"></main>
+<noscript><main><p>Turn on JavaScript in your browser to pay, or open the Klass8 app.</p></main></noscript>
+<script>
+(function () {
+  var m = document.getElementById('m');
+  var token = (location.hash || '').replace(/^#/, '');
+  var fr = /^fr/i.test(navigator.language || '');
+  var L = function (a, b) { return fr ? b : a; };
+  var data = null; // what the server says about the account
+  var plan = null; // 'month' | 'year'
+  var picked = {}; // children ticked, and 'self'
+  var phone = '';
+  var medium = null; // 'mobile money' (MTN) | 'orange money'
+  var timer = null;
+  var KEEP = 'k8-pay'; // the payment being waited for, if the page is reloaded
+
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var money = function (n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, fr ? '\u00a0' : ',') + '\u00a0FCFA'; };
+  var day = function (t) { return new Date(t).toLocaleDateString(fr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
+  var on = function (sel, fn, ev) { Array.prototype.forEach.call(m.querySelectorAll(sel), function (el) { el.addEventListener(ev || 'click', function (e) { fn(el, e); }); }); };
+  var show = function (html) { clearTimeout(timer); document.documentElement.lang = fr ? 'fr' : 'en'; m.innerHTML = html; window.scrollTo(0, 0); };
+  var errBox = function (t) { return '<p class="err" role="alert">' + esc(t) + '</p>'; };
+  var keep = function (v) { try { v ? sessionStorage.setItem(KEEP, JSON.stringify(v)) : sessionStorage.removeItem(KEEP); } catch (e) {} };
+  var kept = function () { try { return JSON.parse(sessionStorage.getItem(KEEP) || 'null'); } catch (e) { return null; } };
+
+  function api(path, body, bearer) {
+    var h = { 'content-type': 'application/json', 'x-klass8-client': '3' };
+    if (bearer) h.authorization = 'Bearer ' + bearer;
+    return fetch('/v1/' + path, { method: 'POST', headers: h, body: JSON.stringify(body) }).then(
+      function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.ok) return d;
+          throw { code: d.code || 'error', message: d.error || L('Something went wrong. Please try again.', 'Une erreur est survenue. Réessayez.') };
+        });
+      },
+      function () { throw { code: 'offline', message: L('No internet connection. Check your data and try again.', 'Pas de connexion internet. Vérifiez vos données et réessayez.') }; }
+    );
+  }
+
+  // The network of a number, when its first digits say so; the person can
+  // always choose the other one.
+  function networkOf(d) {
+    if (/^6(7|5[0-4])/.test(d)) return 'mobile money';
+    if (/^6(9|5[5-9])/.test(d)) return 'orange money';
+    return null;
+  }
+
+  // ---------- opening ----------
+  function start() {
+    if (!token) return login();
+    show('<div class="wait"></div><p>' + L('Opening the payment page', 'Ouverture de la page de paiement') + '</p>');
+    api('pay/open', { t: token }).then(
+      function (d) {
+        data = d;
+        fr = d.lang === 'fr';
+        phone = d.phone || '';
+        medium = networkOf(phone);
+        picked = {};
+        var first = d.children.filter(function (k) { return k.first; });
+        (first.length ? first : d.children.filter(function (k) { return !k.open; })).forEach(function (k) { picked[k.id] = true; });
+        if (!Object.keys(picked).length) picked.self = true;
+        var w = kept();
+        if (w && w.t === token.slice(0, 8) && Date.now() - w.at < 20 * 60000) return waiting(w);
+        if (!d.pays) return nothing();
+        plans();
+      },
+      function (e) {
+        if (e.code === 'link_ended') return login(L('This payment link has ended. Open the Klass8 app and tap Pay now again, or log in here.', 'Ce lien de paiement est terminé. Ouvrez l’application Klass8 et touchez encore Payer maintenant, ou connectez-vous ici.'));
+        show('<h1>' + L('The page could not open', 'La page n’a pas pu s’ouvrir') + '</h1>' + errBox(e.message) + '<button id="a">' + L('Try again', 'Réessayer') + '</button>');
+        on('#a', start);
+      }
+    );
+  }
+
+  // Someone who came to klass8.com/pay by themselves, without the app's link.
+  function login(note) {
+    show(
+      '<h1>' + L('Pay for Klass8', 'Payer Klass8') + '</h1>' +
+      (note ? errBox(note) : '<p>' + L('Log in with the phone number or email and password you use in the Klass8 app.', 'Connectez-vous avec le numéro ou l’e-mail et le mot de passe de votre application Klass8.') + '</p>') +
+      '<div id="e"></div><form id="f"><label class="f">' + L('Phone number or email', 'Numéro de téléphone ou e-mail') + '<input id="u" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>' +
+      '<label class="f">' + L('Password', 'Mot de passe') + '<input id="p" type="password" autocomplete="current-password" required></label>' +
+      '<button class="go" id="s">' + L('Continue', 'Continuer') + '</button></form>' +
+      '<a class="btn link" href="/app">' + L('I use Google to log in, or I forgot my password', 'Je me connecte avec Google, ou j’ai oublié mon mot de passe') + '</a>'
+    );
+    on('#f', function (el, ev) {
+      ev.preventDefault();
+      var b = document.getElementById('s');
+      b.disabled = true;
+      api('auth/login', { identifier: document.getElementById('u').value.trim(), password: document.getElementById('p').value })
+        .then(function (r) {
+          if (!r.accessToken || r.kind === 'admin') throw { message: L('Log in with a student, parent or teacher account.', 'Connectez-vous avec un compte élève, parent ou enseignant.') };
+          return api('billing/pay-link', {}, r.accessToken).then(function (x) {
+            api('auth/logout', { refreshToken: r.refreshToken }, r.accessToken).catch(function () {});
+            token = x.url.split('#')[1];
+            history.replaceState(null, '', location.pathname + '#' + token);
+            start();
+          });
+        })
+        .catch(function (e) { b.disabled = false; document.getElementById('e').innerHTML = errBox(e.message || String(e)); });
+    }, 'submit');
+  }
+
+  function nothing() {
+    show('<h1>' + L('Nothing to pay', 'Rien à payer') + '</h1><p>' + L('This account has nothing to pay. You can go back to Klass8.', 'Ce compte n’a rien à payer. Vous pouvez retourner dans Klass8.') + '</p>' + back());
+  }
+  var back = function () { return '<a class="btn go" href="klass8://">' + L('Go back to Klass8', 'Retourner dans Klass8') + '</a><a class="btn link" href="/app">' + L('I use Klass8 in the browser', 'J’utilise Klass8 dans le navigateur') + '</a>'; };
+
+  // ---------- 1. the plan ----------
+  var accounts = function () { return data.children.filter(function (k) { return picked[k.id]; }).length + (picked.self || !data.children.length ? 1 : 0); };
+
+  function plans() {
+    var a = data.access;
+    var kids = data.children.length;
+    var status = kids ? '' : a.free ? L('Your free month ends on ', 'Votre mois gratuit se termine le ') + day(a.until) + '. ' : a.open && a.until ? L('Klass8 is open until ', 'Klass8 est ouvert jusqu’au ') + day(a.until) + '. ' : '';
+    var row = function (id, name, x) {
+      return '<label class="kid"><input type="checkbox" data-k="' + esc(id) + '"' + (picked[id] ? ' checked' : '') + '><span>' + esc(name) + '<small>' + (x.open && x.until ? L('Open until ', 'Ouvert jusqu’au ') + day(x.until) : L('Not paid', 'Pas payé')) + '</small></span></label>';
+    };
+    var n = accounts();
+    var card = function (id, name, note) {
+      return '<button class="plan" data-p="' + id + '"><b>' + name + '</b><strong>' + money(data.plans[id] * Math.max(1, n)) + '</strong><small>' + note + (n > 1 ? ' ' + L('For ' + n + ' accounts.', 'Pour ' + n + ' comptes.') : '') + '</small></button>';
+    };
+    show(
+      '<h1>' + (data.name ? esc(data.name) + ', ' + L('choose how long', 'choisissez la durée') : L('Choose how long', 'Choisissez la durée')) + '</h1>' +
+      '<p>' + status + L('Tap one to continue.', 'Touchez une durée pour continuer.') + '</p>' +
+      (kids ? '<div class="box"><p><b>' + L('Who are you paying for?', 'Pour qui payez-vous ?') + '</b></p>' + data.children.map(function (k) { return row(k.id, k.name, k); }).join('') + row('self', L('Myself', 'Moi-même'), a) + '</div>' : '') +
+      '<div id="e"></div>' +
+      card('month', L('1 month', '1 mois'), L('30 days of everything in Klass8.', '30 jours avec tout Klass8.')) +
+      card('year', L('1 year', '1 an'), L('365 days of everything in Klass8.', '365 jours avec tout Klass8.') + (data.plans.year < data.plans.month * 12 ? ' ' + L('You save ', 'Vous économisez ') + money((data.plans.month * 12 - data.plans.year) * Math.max(1, n)) + '.' : ''))
+    );
+    on('[data-k]', function (el) { picked[el.getAttribute('data-k')] = el.checked; plans(); }, 'change');
+    on('[data-p]', function (el) {
+      if (!accounts()) { document.getElementById('e').innerHTML = errBox(L('Tick who you are paying for.', 'Cochez pour qui vous payez.')); return; }
+      plan = el.getAttribute('data-p');
+      number();
+    });
+  }
+
+  // ---------- 2. the number that pays ----------
+  function number(err) {
+    var total = data.plans[plan] * accounts();
+    show(
+      '<h1>' + L('Which number will pay?', 'Quel numéro va payer ?') + '</h1>' +
+      '<div class="box sum"><span>' + (plan === 'year' ? L('1 year', '1 an') : L('1 month', '1 mois')) + '</span><span>' + money(total) + '</span></div>' +
+      '<div id="e">' + (err ? errBox(err) : data.open ? '' : errBox(L('Payments are closed for a short time. Please try again later.', 'Les paiements sont fermés pour un court moment. Réessayez plus tard.'))) + '</div>' +
+      '<form id="f"><label class="f">' + L('MTN or Orange Money number', 'Numéro MTN ou Orange Money') + '<input id="n" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="17" placeholder="6XX XX XX XX" value="' + esc(phone.replace(/(\d{3})(?=\d)/, '$1 ').replace(/(\d{3} \d{2})(\d{2})(\d{0,2})/, '$1 $2 $3').trim()) + '"></label>' +
+      '<fieldset><legend>' + L('Network', 'Réseau') + '</legend><button type="button" class="net" data-m="mobile money">MTN MoMo</button><button type="button" class="net" data-m="orange money">Orange Money</button></fieldset>' +
+      '<button class="go" id="s">' + L('Pay ', 'Payer ') + money(total) + '</button></form>' +
+      '<button class="link" id="b">' + L('Go back', 'Retour') + '</button>'
+    );
+    var mark = function () { Array.prototype.forEach.call(m.querySelectorAll('.net'), function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-m') === medium ? 'true' : 'false'); }); };
+    mark();
+    on('.net', function (el) { medium = el.getAttribute('data-m'); mark(); });
+    on('#n', function (el) {
+      phone = el.value.replace(/\D/g, '').replace(/^(00)?237/, '').slice(0, 9);
+      var g = networkOf(phone);
+      if (g) { medium = g; mark(); }
+    }, 'input');
+    on('#b', function () { plans(); });
+    on('#f', function (el, ev) {
+      ev.preventDefault();
+      var say = function (t) { document.getElementById('e').innerHTML = errBox(t); window.scrollTo(0, 0); };
+      if (!/^6\d{8}$/.test(phone)) return say(L('Type the 9 digits of the number, starting with 6.', 'Tapez les 9 chiffres du numéro, en commençant par 6.'));
+      if (!medium) return say(L('Choose MTN MoMo or Orange Money.', 'Choisissez MTN MoMo ou Orange Money.'));
+      var b = document.getElementById('s');
+      b.disabled = true;
+      b.textContent = L('Please wait', 'Patientez');
+      var ids = data.children.filter(function (k) { return picked[k.id]; }).map(function (k) { return k.id; });
+      var body = { t: token, plan: plan, phone: '237' + phone, medium: medium };
+      if (ids.length) { body.for = ids; body.self = !!picked.self; }
+      api('pay/start', body).then(
+        function (r) {
+          var w = { t: token.slice(0, 8), id: r.payment.id, at: Date.now(), amount: r.payment.amount, medium: medium, phone: phone, link: r.payment.link || null };
+          keep(w);
+          waiting(w);
+        },
+        function (e) { number(e.message); }
+      );
+    }, 'submit');
+  }
+
+  // ---------- 3. approving on the phone ----------
+  function waiting(w) {
+    var mtn = w.medium !== 'orange money';
+    var dial = mtn ? '*126#' : '#150#';
+    show(
+      '<div class="wait"></div>' +
+      (w.link
+        ? '<h1>' + L('One more step', 'Encore une étape') + '</h1><p>' + L('Tap the button, choose MTN or Orange, and approve the payment of ', 'Touchez le bouton, choisissez MTN ou Orange, et validez le paiement de ') + money(w.amount) + '.</p><p><a class="btn go" target="_blank" rel="noopener" href="' + esc(w.link) + '">' + L('Continue to pay', 'Continuer le paiement') + '</a></p>'
+        : '<h1>' + L('Now look at the phone ', 'Regardez maintenant le téléphone ') + esc(w.phone) + '</h1><ol><li>' + L('A message asks you to pay ', 'Un message vous demande de payer ') + money(w.amount) + '.</li><li>' + (mtn ? L('Type your MoMo PIN to accept.', 'Tapez votre code PIN MoMo pour accepter.') : L('Type your Orange Money PIN to accept.', 'Tapez votre code PIN Orange Money pour accepter.')) + '</li></ol><div class="box"><p>' + L('No message? Dial ', 'Pas de message ? Composez le ') + '<b>' + dial + '</b>' + L(' to find it.', ' pour le trouver.') + '</p></div>') +
+      '<p>' + L('Never type your PIN on this page. This page changes by itself when you have paid.', 'Ne tapez jamais votre code PIN sur cette page. Elle change toute seule quand vous avez payé.') + '</p>' +
+      '<button class="link" id="b">' + L('Wrong number? Go back', 'Mauvais numéro ? Retour') + '</button>'
+    );
+    on('#b', function () { keep(null); waiting.check = null; plan ? number() : plans(); });
+    var check = function () {
+      api('pay/check', { t: token, id: w.id }).then(
+        function (r) {
+          if (r.status === 'SUCCESSFUL') return keep(null), done(r.until);
+          if (r.status === 'FAILED' || r.status === 'EXPIRED') return keep(null), failed();
+          if (r.status === 'REVIEW') return keep(null), review();
+          if (Date.now() - w.at > 20 * 60000) return keep(null), failed(true);
+          timer = setTimeout(check, 5000);
+        },
+        function (e) {
+          if (e.code === 'not_found') return keep(null), plans();
+          timer = setTimeout(check, 7000);
+        }
+      );
+    };
+    timer = setTimeout(check, 5000);
+    waiting.check = check;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !kept() || !waiting.check) return;
+    clearTimeout(timer);
+    waiting.check();
+  });
+
+  function done(until) {
+    show('<div class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>' + L('Payment received. Thank you.', 'Paiement reçu. Merci.') + '</h1><p>' + (until ? L('Klass8 is open until ', 'Klass8 est ouvert jusqu’au ') + day(until) + '.' : L('Klass8 is open.', 'Klass8 est ouvert.')) + '</p>' + back());
+  }
+  function failed(slow) {
+    show('<h1>' + L('The payment did not go through', 'Le paiement n’a pas abouti') + '</h1><p>' + (slow ? L('We have not received an answer. If you did accept it, Klass8 opens by itself. If not, try again.', 'Nous n’avons pas reçu de réponse. Si vous l’avez accepté, Klass8 s’ouvrira tout seul. Sinon, réessayez.') : L('No money was taken for it. Check that there is enough money on the number, then try again.', 'Aucun argent n’a été pris. Vérifiez qu’il y a assez d’argent sur le numéro, puis réessayez.')) + '</p><button class="go" id="a">' + L('Try again', 'Réessayer') + '</button>');
+    on('#a', function () { plan ? number() : plans(); });
+  }
+  function review() {
+    show('<h1>' + L('We are checking your payment', 'Nous vérifions votre paiement') + '</h1><p>' + L('The amount we received is not the one expected. Contact us and we will sort it out.', 'Le montant reçu n’est pas celui attendu. Contactez-nous et nous réglerons cela.') + '</p><a class="btn" href="/contact">' + L('Contact Klass8', 'Contacter Klass8') + '</a>');
+  }
+  start();
+})();
+</script>
+</body>
+</html>

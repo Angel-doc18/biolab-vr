@@ -24,7 +24,7 @@ import { studyTimeLabel } from './studyTime';
 import { get } from '../api/client';
 import { iso } from '../state/progress';
 import { subjectName } from '../data/subjects';
-import { STORE_BUILD, accessEnd, chargesOn, longDate } from './payments';
+import { accessEnd, chargesOn, longDate } from './payments';
 
 const ID = 'daily-revision';
 const PREFIX = 'k8-';
@@ -226,8 +226,8 @@ export async function armReminders({ user, days = [], streak = 0, lang = 'en' } 
     if (chargesOn(user)) {
       const DAY = 86_400_000;
       const { end, free } = accessEnd(user, now);
-      const to = STORE_BUILD ? 'Voucher' : 'Paywall';
-      const how = STORE_BUILD ? L('Tap to enter the voucher from your school.', 'Touchez pour entrer le code de votre école.') : L('Tap to pay with MTN MoMo or Orange Money.', 'Touchez pour payer avec MTN MoMo ou Orange Money.');
+      const to = 'Paywall';
+      const how = L('Tap to pay with MTN MoMo or Orange Money.', 'Touchez pour payer avec MTN MoMo ou Orange Money.');
       const what = free ? L('Your free month', 'Votre mois gratuit') : L('Your Klass8 access', 'Votre accès Klass8');
       const hourOf = (t, hour) => {
         const d = new Date(t);
