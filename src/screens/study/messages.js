@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ic, P, T, V } from '../../ui/kit';
+import { WorkedText, isLong } from '../../ui/WorkedText';
 import FunctionGraph from '../../ui/FunctionGraph';
 import { explain, setSound, stopTalking, subscribe } from '../../lib/talk';
 import { stepLabels } from '../../lib/explainMemory';
@@ -59,6 +60,7 @@ function Written({ text, writing, ms = 2500, c = BODY, style }) {
     const t = setInterval(() => setN((x) => (x + per >= len ? (clearInterval(t), len) : x + per)), 40);
     return () => clearInterval(t);
   }, [text, writing, ms]);
+  if (isLong(text)) return <WorkedText text={String(text).slice(0, n)} color={style?.color} />;
   return (
     <T c={c} style={style} selectable>
       {String(text || '').slice(0, n)}
