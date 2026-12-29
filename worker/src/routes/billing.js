@@ -38,8 +38,13 @@ export async function plans(request, env) {
 // the payment ends, and given back if it fails).
 export async function initiatePayment(request, env) {
   const user = await requireUser(request, env);
+  return startPayment(request, env, user, await readJson(request));
+}
+
+// The same for the payment page (routes/payPage.js), which knows the account
+// from its link.
+export async function startPayment(request, env, user, b) {
   await limit(env.WRITE_LIMITER, `pay:${user.id}`, 'Please wait a moment before trying again.');
-  const b = await readJson(request);
   const PLANS = { ...currentPlans(), papers: { amount: PAPER_PRICE, label: 'Past papers' } };
   const planId = oneOf(b.plan, 'Plan', Object.keys(PLANS));
   const plan = PLANS[planId];
@@ -74,6 +79,9 @@ export async function initiatePayment(request, env) {
   const cash = total - credit;
   if (planId === 'papers' && cash > 0 && cash < MIN_MOMO) throw new HttpError(400, 'Mobile money takes at least 100 FCFA: choose 2 papers or more.', 'invalid_input');
   if (cash > 0 && !paymentsConfigured(env)) throw new HttpError(503, 'Mobile money payments are not open yet.', 'payments_unavailable');
+  // checked before the payment is written down
+  const ph = cash > 0 && mode === 'prompt' ? phone(b.phone, 'Mobile money number') : '';
+  const medium = cash > 0 && mode === 'prompt' ? oneOf(b.medium, 'Payment method', ['mobile money', 'orange money']) : null;
   const id = uuid();
   const label = planId === 'papers' ? `${months} past paper${months > 1 ? 's' : ''}` : `${months > 1 ? `${months} months` : plan.label}${accounts.length > 1 ? ` x ${accounts.length}` : ''}`;
   await env.DB.prepare(
@@ -99,8 +107,6 @@ export async function initiatePayment(request, env) {
     return created({ payment: { id, reference: ref, plan: planId, months, amount: total, credit, cash: 0, accounts: accounts.length, status: 'SUCCESSFUL' }, user: publicUser(fresh, env), pro: isPro(fresh, env) });
   }
 
-  const ph = mode === 'prompt' ? phone(b.phone, 'Mobile money number') : '';
-  const medium = mode === 'prompt' ? oneOf(b.medium, 'Payment method', ['mobile money', 'orange money']) : null;
   await env.DB.prepare('UPDATE payments SET phone = ?, operator = ? WHERE id = ?').bind(ph, medium, id).run();
   const ask = { amount: cash, userId: plain(user.id), externalId: plain(id), message: `Klass8 ${label}` };
   let result;
@@ -333,13 +339,18 @@ async function refresh(env, payment) {
 }
 
 export async function getPayment(request, env, id) {
-  const user = await requireUser(request, env);
+  const { payment, status, reference, user } = await paymentState(env, await requireUser(request, env), id);
+  return ok({ payment: { id: payment.id, reference, plan: payment.plan, amount: payment.amount, status }, user: publicUser(user, env), pro: isPro(user, env) });
+}
+
+// One of the person's payments with its latest status, and their account as it
+// is after it.
+export async function paymentState(env, user, id) {
   const payment = await env.DB.prepare('SELECT * FROM payments WHERE id = ? AND user_id = ?').bind(id, user.id).first();
   if (!payment) throw new HttpError(404, 'Payment not found.', 'not_found');
   const status = await refresh(env, payment);
   const { reference } = await env.DB.prepare('SELECT reference FROM payments WHERE id = ?').bind(id).first(); // found by a look-up
-  const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
-  return ok({ payment: { id: payment.id, reference, plan: payment.plan, amount: payment.amount, status }, user: publicUser(fresh, env), pro: isPro(fresh, env) });
+  return { payment, status, reference, user: await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first() };
 }
 
 // Fapshi sends each webhook once and never again, so payments still open are

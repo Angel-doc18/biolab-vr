@@ -8,7 +8,6 @@ import { get } from '../api/client';
 // and a Pay button, so nobody has to look for where to pay. Shown only while
 // the charges are on (the server sends trialUntil only then); admins, parents
 // and teachers never pay.
-const STORE_BUILD = process.env.EXPO_PUBLIC_STORE === 'play';
 const longDate = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const daysBetween = (from, to) => Math.ceil((to - from) / 86_400_000);
 
@@ -69,8 +68,8 @@ export default function ChargesCard({ user, onPress, quiet = false }) {
     return (
       <Row
         icon="verified"
-        text={`${STORE_BUILD ? L('Full access until', 'Accès complet jusqu’au') : L('Paid until', 'Payé jusqu’au')} ${longDate(paidUntil)}`}
-        action={STORE_BUILD ? L('Voucher', 'Code') : L('Add time', 'Prolonger')}
+        text={`${L('Paid until', 'Payé jusqu’au')} ${longDate(paidUntil)}`}
+        action={L('Add time', 'Prolonger')}
       />
     );
   }
@@ -85,8 +84,6 @@ export default function ChargesCard({ user, onPress, quiet = false }) {
       ? L('Your free month ends tomorrow', 'Votre mois gratuit se termine demain')
       : hadFree
       ? L('Your free month has ended', 'Votre mois gratuit est terminé')
-      : STORE_BUILD
-      ? L('Enter a voucher to continue', 'Entrez un code pour continuer')
       : L('Payment due', 'Paiement à faire');
-  return <Row icon={STORE_BUILD ? 'redeem' : 'payments'} text={text} action={STORE_BUILD ? L('Voucher', 'Code') : L('Pay', 'Payer')} strong={left <= 1} />;
+  return <Row icon="payments" text={text} action={L('Pay', 'Payer')} strong={left <= 1} />;
 }

@@ -1,7 +1,7 @@
 // Shared by the platform charges screens (Plans, Pay, Voucher).
 
-// Builds published on Google Play sell nothing inside the app (Play's payments
-// policy); students there unlock the course with a voucher from their school.
+// The build published on Google Play takes no payment inside the app: "Pay now"
+// opens the payment page in the browser (lib/payPage).
 export const STORE_BUILD = process.env.EXPO_PUBLIC_STORE === 'play';
 
 export const PROVIDERS = [
@@ -9,9 +9,10 @@ export const PROVIDERS = [
   { id: 'orange money', name: 'Orange Money', ussd: '#150#' },
 ];
 
-// Cameroon mobile numbers: MTN 67/68/650-654, Orange 69/655-659.
+// Cameroon mobile numbers: MTN 67/650-654, Orange 69/655-659. Null for the
+// others (68, 640): the person chooses the network.
 export function operatorFor(d) {
-  if (/^6(7|8)\d{7}$/.test(d) || /^65[0-4]\d{6}$/.test(d)) return 'mobile money';
+  if (/^67\d{7}$/.test(d) || /^65[0-4]\d{6}$/.test(d)) return 'mobile money';
   if (/^69\d{7}$/.test(d) || /^65[5-9]\d{6}$/.test(d)) return 'orange money';
   return null;
 }

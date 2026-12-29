@@ -15,7 +15,6 @@ import { get } from '../../api/client';
 import { pickProfilePhoto } from '../../lib/photo';
 import { ViewAsButtons, usePartnerViewAs, useViewAs } from '../../ui/ViewAs';
 import CommunityLinks from '../../ui/CommunityLinks';
-import { STORE_BUILD } from '../../lib/payments';
 import { useLocked } from '../../ui/Upgrade';
 
 function MenuRow({ title, sub, onPress, first }) {
@@ -237,7 +236,7 @@ export default function Me({ navigation }) {
         {/* your account: charges, downloads, language, voice, settings, help */}
         <Section title={L('Your account', 'Votre compte')}>
           <V c="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
-          {['student', 'parent', 'teacher'].includes(user?.role) && <MenuRow first title={STORE_BUILD ? L('Access and vouchers', 'Accès et codes') : L('Platform charges', 'Frais de plateforme')} sub={until ? `${STORE_BUILD ? L('Full access until', 'Accès complet jusqu’au') : L('Paid until', 'Payé jusqu’au')} ${until}` : user?.role === 'parent' ? L('For you and your children', 'Pour vous et vos enfants') : null} onPress={() => navigation.navigate('Paywall')} />}
+          {['student', 'parent', 'teacher'].includes(user?.role) && <MenuRow first title={L('Platform charges', 'Frais de plateforme')} sub={until ? `${L('Paid until', 'Payé jusqu’au')} ${until}` : user?.role === 'parent' ? L('For you and your children', 'Pour vous et vos enfants') : null} onPress={() => navigation.navigate('Paywall')} />}
           {student && <MenuRow title={L('Downloads and storage', 'Téléchargements et stockage')} sub={L('3D models and data kept on this phone', '3D et données gardées sur ce téléphone')} onPress={() => navigation.navigate('Offline')} />}
           <MenuRow title={L('Language of the app', 'Langue de l’application')} sub={`${prefs.lang === 'fr' ? 'Français' : 'English'}. ${L('Translates the text only', 'Traduit seulement le texte')}`} onPress={() => navigation.navigate('Language', { fromSettings: true })} />
           {['student', 'parent', 'teacher'].includes(user?.role) && (

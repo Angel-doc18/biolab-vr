@@ -5,7 +5,7 @@ What is ready in the code, and what only the owner can do.
 ## Ready in the code
 
 - **Store build.** `.github/workflows/play-bundle.yml` (Actions tab, "Google Play bundle", Run workflow) builds a signed `.aab` with `EXPO_PUBLIC_STORE=play`:
-  - nothing is sold inside the app, which is Play's payments policy; students unlock with a school voucher
+  - Pay now opens klass8.com/pay in the phone's browser (owner's decision, 2026-12-29; Google's payments policy asks for no such link, so this is a known risk); a school voucher also unlocks
   - each run gets a higher version code (100 + run number)
 - **Android levels.** targetSdk 36, minSdk 24 (React Native 0.88 defaults), so it meets Play's current target API rule. 64-bit builds are included (arm64-v8a, x86_64). Native code is built for 16 KB memory pages.
 - **Permissions.** Only CAMERA (photo of a handwritten answer for marking), POST_NOTIFICATIONS (study reminders) and RECEIVE_BOOT_COMPLETED (keep reminders after a restart). Microphone and storage are blocked. Photos are chosen with the system picker.

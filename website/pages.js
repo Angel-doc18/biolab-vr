@@ -75,6 +75,7 @@ function make({ B, terms, privacy, priceMonth, priceYear, mark }) {
       <a href="/videos">Videos</a>
       <a href="/subjects">Subjects</a>
       <a href="/pricing">Prices</a>
+      <a href="/pay">Pay</a>
       <a href="/schools">Schools</a>
       <a href="/about">About</a>
       <div class="hd__sheet">
@@ -111,6 +112,7 @@ function make({ B, terms, privacy, priceMonth, priceYear, mark }) {
           <a href="/videos">Videos</a>
           <a href="/subjects">Subjects</a>
           <a href="/pricing">Prices</a>
+          <a href="/pay">Pay for Klass8</a>
           <a href="/schools">Schools and parents</a>
           <a href="/partners">Ambassadors: invite and earn</a>
           <a href="/about">About us</a>

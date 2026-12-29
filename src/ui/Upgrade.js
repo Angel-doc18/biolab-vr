@@ -2,16 +2,17 @@
 // payment reaches something that needs full access (lib/access.js). It says
 // what they were about to get, what full access opens, and how to get it.
 //   website: Pay now opens the payment screen (MTN MoMo, Orange Money)
-//   Google Play app: nothing is sold through another payment inside it (Play's
-//   payments policy), so it opens the access screen (voucher)
+//   Google Play app: Pay now opens the payment page in the browser (lib/payPage)
+// A school voucher is a small second line.
 import { useEffect, useState } from 'react';
 import { Modal } from 'react-native';
-import { Cta } from './chrome';
+import { Cta, ErrorNote } from './chrome';
 import { Ic, P, T, V } from './kit';
 import { usePlans } from './ChargesCard';
 import { useL } from '../i18n';
 import { fcfa } from '../data/plan';
 import { STORE_BUILD } from '../lib/payments';
+import { usePayPage } from '../lib/payPage';
 import { askUpgrade, isLocked, onLockChange, onUpgradeAsk } from '../lib/access';
 
 const QUIET = ['Paywall', 'Pay', 'Voucher', 'Login', 'Register', 'Otp', 'Splash', 'Welcome'];
@@ -20,6 +21,7 @@ export default function Upgrade({ navRef }) {
   const L = useL();
   const plans = usePlans();
   const [feature, setFeature] = useState(null);
+  const { pay, busy, error } = usePayPage();
   useEffect(
     () =>
       onUpgradeAsk((f) => {
@@ -42,9 +44,13 @@ export default function Upgrade({ navRef }) {
   };
   const [title, body] = TEXT[feature] || TEXT.generic;
   const close = () => setFeature(null);
-  const go = () => {
+  const open = (screen) => {
     close();
-    if (navRef?.isReady?.()) navRef.navigate(STORE_BUILD ? 'Voucher' : 'Paywall');
+    if (navRef?.isReady?.()) navRef.navigate(screen);
+  };
+  const go = async () => {
+    if (!STORE_BUILD) return open('Paywall');
+    if (await pay()) close();
   };
   const perDay = Math.max(1, Math.round((plans.year.amount || 3500) / 365));
 
@@ -78,15 +84,19 @@ export default function Upgrade({ navRef }) {
               </V>
             ))}
           </V>
-          {!STORE_BUILD && (
-            <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
-              {`${fcfa(plans.month.amount)} ${L('a month', 'par mois')}, ${L('or', 'ou')} ${fcfa(plans.year.amount)} ${L('a year', 'par an')} (${L('about', 'environ')} ${perDay} FCFA ${L('a day', 'par jour')})`}
-            </T>
-          )}
-          <Cta label={STORE_BUILD ? L('Get full access', 'Obtenir l’accès complet') : L('Pay now', 'Payer maintenant')} icon="arrow_forward" onPress={go} />
-          <P c="self-center py-1" onPress={close} hitSlop={8}>
-            <T c="font-label-lg text-label-lg text-on-surface-variant">{L('Not now', 'Plus tard')}</T>
-          </P>
+          <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
+            {`${fcfa(plans.month.amount)} ${L('a month', 'par mois')}, ${L('or', 'ou')} ${fcfa(plans.year.amount)} ${L('a year', 'par an')} (${L('about', 'environ')} ${perDay} FCFA ${L('a day', 'par jour')})`}
+          </T>
+          <ErrorNote error={error} />
+          <Cta label={L('Pay now', 'Payer maintenant')} icon="arrow_forward" loading={busy} onPress={go} />
+          <V c="flex-row items-center justify-between">
+            <P c="py-1" onPress={() => open('Voucher')} hitSlop={8}>
+              <T c="font-label-md text-label-md text-on-surface-variant">{L('I have a school voucher', 'J’ai un code de mon école')}</T>
+            </P>
+            <P c="py-1" onPress={close} hitSlop={8}>
+              <T c="font-label-md text-label-md text-on-surface-variant">{L('Not now', 'Plus tard')}</T>
+            </P>
+          </V>
         </V>
       </V>
     </Modal>

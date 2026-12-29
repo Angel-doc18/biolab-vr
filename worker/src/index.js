@@ -4,6 +4,7 @@ import * as auth from './routes/auth.js';
 import * as me from './routes/me.js';
 import * as school from './routes/school.js';
 import * as billing from './routes/billing.js';
+import { payCheck, payLink, payOpen, payStart } from './routes/payPage.js';
 import * as ai from './routes/ai.js';
 import * as admin from './routes/admin.js';
 import { paymentsConfigured } from './lib/providers.js';
@@ -138,6 +139,11 @@ const routes = [
   ['GET', '/v1/billing/plans', billing.plans],
   ['POST', '/v1/billing/pay', billing.initiatePayment],
   ['GET', '/v1/billing/payments', billing.listPayments],
+  // the payment page in the browser (klass8.com/pay), opened by the app's Pay now
+  ['POST', '/v1/billing/pay-link', payLink],
+  ['POST', '/v1/pay/open', payOpen],
+  ['POST', '/v1/pay/start', payStart],
+  ['POST', '/v1/pay/check', payCheck],
   ['GET', `/v1/billing/payments/${ID}`, billing.getPayment],
   ['POST', '/v1/billing/fapshi-webhook', billing.fapshiWebhook],
   // Opened in a browser: says it is ready (Fapshi itself sends POST requests).

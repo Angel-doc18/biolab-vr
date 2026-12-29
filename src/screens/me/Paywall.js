@@ -9,6 +9,8 @@ import { useApp } from '../../state/store';
 import { useL } from '../../i18n';
 import { PLANS as LOCAL_PLANS, fcfa } from '../../data/plan';
 import { STORE_BUILD, accessState, longDate } from '../../lib/payments';
+import { usePayPage } from '../../lib/payPage';
+import { usePlans } from '../../ui/ChargesCard';
 
 export { operatorFor } from '../../lib/payments';
 
@@ -122,9 +124,6 @@ function WhoFor({ L, kids, selfOn, setSelfOn, picked, toggle }) {
 // children, themselves). route.params:
 //   start  right after setting up the account: the free month comes first
 //   gate   the account is locked (AppNavigator); there is no way back
-// The Google Play version sells nothing in the app and never talks about
-// paying (Play's payments policy): this screen takes the place of the plans.
-// It shows the account's access and opens it with a school voucher.
 // GCE past papers are free for everyone, paid or not.
 function FreePapers({ navigation, L }) {
   return (
@@ -136,15 +135,19 @@ function FreePapers({ navigation, L }) {
         <T c="font-label-lg text-label-lg text-on-surface" style={{ fontWeight: '700' }}>
           {L('GCE past papers: free', 'Annales du GCE : gratuites')}
         </T>
-        <T c="font-body-sm text-body-sm text-on-surface-variant">{L('Open them any time, with every answer worked out.', 'Ouvrez-les quand vous voulez, avec chaque réponse résolue.')}</T>
+        <T c="font-body-sm text-body-sm text-on-surface-variant">{L('Read them any time, even before you pay.', 'Lisez-les quand vous voulez, même avant de payer.')}</T>
       </V>
       <Ic n="chevron_right" s={22} c="outline" />
     </P>
   );
 }
 
-function StoreAccess({ navigation, gate, start }) {
+// The Google Play version: the account's access, the prices, and Pay now, which
+// opens the payment page in the browser (lib/payPage). The plan is chosen there.
+function StoreAccess({ navigation, gate, start, kids = [] }) {
   const { user, pro, logout } = useApp();
+  const { pay, busy, error } = usePayPage();
+  const plans = usePlans();
   const L = useL();
   const focused = useIsFocused();
   const [now] = useState(() => Date.now());
@@ -156,24 +159,29 @@ function StoreAccess({ navigation, gate, start }) {
   const full = user?.isAdmin || !['student', 'parent', 'teacher'].includes(user?.role);
   const title = full
     ? L('Full access', 'Accès complet')
+    : kids.length
+    ? kids.length === 1
+      ? L('Pay for your child', 'Payer pour votre enfant')
+      : L('Pay for your children', 'Payer pour vos enfants')
     : paidUntil
     ? `${L('Full access until', 'Accès complet jusqu’au')} ${longDate(paidUntil)}`
     : freeUntil
     ? `${L('Free month until', 'Mois gratuit jusqu’au')} ${longDate(freeUntil)}`
     : hadFree
     ? L('Your free month has ended', 'Votre mois gratuit est terminé')
-    : L('Enter a voucher to continue', 'Entrez un code pour continuer');
+    : L('Payment due', 'Paiement à faire');
   const intro = full
     ? L('Every subject, lesson, practical, 3D model and paper is open on this account.', 'Toutes les matières, leçons, TP, modèles 3D et épreuves sont ouverts sur ce compte.')
-    : L('A voucher from your school opens every subject, lesson, practical, 3D model and paper, with the tutor and marking. Everything you have done so far is kept.', 'Un code de votre école ouvre toutes les matières, leçons, TP, modèles 3D et épreuves, avec le tuteur et la correction. Tout ce que vous avez fait est conservé.');
+    : L('Pay to open every subject, lesson, practical, 3D model and paper, with the tutor and marking. Everything you have done so far is kept.', 'Payez pour ouvrir toutes les matières, leçons, TP, modèles 3D et épreuves, avec le tuteur et la correction. Tout ce que vous avez fait est conservé.');
   const canGoOn = full || !gate || !!paidUntil || !!freeUntil;
   return (
     <Screen
       bg="bg-surface"
-      header={<StackHeader close noBack={gate || start} title={L('Access', 'Accès')} avatar={false} />}
+      header={<StackHeader close noBack={gate || start} title={L('Platform charges', 'Frais de plateforme')} avatar={false} />}
       footer={
         <V c="px-margin pt-space-sm gap-space-xs" style={{ paddingBottom: 12 }}>
-          {!full && <Cta variant="dark" icon={null} label={L('Enter a voucher', 'Entrer un code')} onPress={() => navigation.navigate('Voucher')} />}
+          <ErrorNote error={error} />
+          {!full && <Cta variant="dark" icon={null} label={L('Pay now', 'Payer maintenant')} loading={busy} onPress={() => pay(kids.length === 1 ? kids[0] : undefined)} />}
           {canGoOn && (
             <P c="items-center py-space-sm" onPress={enter} hitSlop={8}>
               <T c="font-label-lg text-label-lg text-primary-container" style={{ fontWeight: '700' }}>{L('Continue', 'Continuer')}</T>
@@ -189,6 +197,29 @@ function StoreAccess({ navigation, gate, start }) {
             {intro}
           </T>
         </V>
+        {!full && (
+          <>
+            <V c="rounded-xl bg-surface-container-lowest border border-outline-variant">
+              {[
+                [L('1 month', '1 mois'), plans.month.amount],
+                [L('1 year', '1 an'), plans.year.amount],
+              ].map(([name, amount], i) => (
+                <V key={name} c={`flex-row items-center justify-between p-space-md ${i ? 'border-t border-outline-variant' : ''}`}>
+                  <T c="font-headline-sm text-headline-sm text-on-surface" style={{ fontWeight: '700' }}>{name}</T>
+                  <T c="font-headline-sm text-headline-sm text-primary-container" style={{ fontWeight: '800' }}>{fcfa(amount)}</T>
+                </V>
+              ))}
+            </V>
+            <T c="font-body-md text-body-md text-on-surface-variant" style={{ lineHeight: 22 }}>
+              {L('Tap Pay now, choose 1 month or 1 year, and pay with MTN MoMo or Orange Money. Then come back here: Klass8 opens by itself.', 'Touchez Payer maintenant, choisissez 1 mois ou 1 an, et payez avec MTN MoMo ou Orange Money. Revenez ensuite ici : Klass8 s’ouvre tout seul.')}
+            </T>
+            <P c="flex-row items-center gap-space-sm py-space-xs" onPress={() => navigation.navigate('Voucher')} accessibilityRole="button">
+              <Ic n="redeem" s={20} c="outline" />
+              <T c="flex-1 font-label-md text-label-md text-on-surface-variant">{L('I have a voucher from my school', 'J’ai un code de mon école')}</T>
+              <Ic n="chevron_right" s={20} c="outline" />
+            </P>
+          </>
+        )}
         <FreePapers navigation={navigation} L={L} />
         {gate && (
           <V c="flex-row gap-space-md">
@@ -206,7 +237,7 @@ function StoreAccess({ navigation, gate, start }) {
 }
 
 export default function Paywall(props) {
-  return STORE_BUILD ? <StoreAccess navigation={props.navigation} gate={!!props.route.params?.gate} start={!!props.route.params?.start} /> : <PlansScreen {...props} />;
+  return STORE_BUILD ? <StoreAccess navigation={props.navigation} gate={!!props.route.params?.gate} start={!!props.route.params?.start} kids={props.route.params?.for} /> : <PlansScreen {...props} />;
 }
 
 function PlansScreen({ navigation, route }) {
