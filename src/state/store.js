@@ -10,7 +10,7 @@ import { OPEN_IDS, chosenSubjects } from '../data/subjects';
 import { setVoice } from '../lib/voice';
 import { setLocked } from '../lib/access';
 import { chargesOn } from '../lib/payments';
-import { armReminders, askIfNeeded, cancelAllReminders } from '../lib/reminders';
+import { armReminders, askIfNeeded, cancelAllReminders, newsSince, showNews } from '../lib/reminders';
 import { applyKeptContent, syncContent } from '../lib/contentPacks';
 
 const PREFS = 'bs:prefs';
@@ -33,6 +33,8 @@ const writeJson = (key, value) => AsyncStorage.setItem(key, JSON.stringify(value
 export function AppProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [prefs, setPrefs] = useState({ lang: 'en', seenWelcome: false, langChosen: false });
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
   const [auth, setAuth] = useState({ status: 'loading', user: null, pro: false });
   const [progress, setProgress] = useState(EMPTY);
   const [quota, setQuota] = useState(null);
@@ -315,7 +317,7 @@ export function AppProvider({ children }) {
       clearTimeout(t);
       sub.remove();
     };
-  }, [authed, onboarded, user?.id, user?.reminderTime, user?.examYear]);
+  }, [authed, onboarded, user?.id, user?.reminderTime, user?.examYear, user?.className, prefs.lang]);
 
   useEffect(() => {
     if (!user || loadedFor.current !== user.id) return;
@@ -426,11 +428,37 @@ export function AppProvider({ children }) {
     try {
       const r = await get('/v1/notifications');
       setUnread(r.items.filter((n) => !n.read).length);
+      showNews(r.items, prefsRef.current?.lang).catch(() => {});
       return r.items;
     } catch {
       return null;
     }
   }, []);
+
+  // News from Klass8 reaches the phone at once: asked for each time the app
+  // comes to the front, and every two minutes while it is open (only what is
+  // new, so it costs almost no data).
+  useEffect(() => {
+    if (auth.status !== 'authed') return undefined;
+    let last = Date.now();
+    const look = async () => {
+      if (AppState.currentState !== 'active' || Date.now() - last < 60_000) return;
+      last = Date.now();
+      try {
+        const r = await get(`/v1/notifications?since=${await newsSince()}`);
+        if (r.unread != null) setUnread(r.unread);
+        await showNews(r.items, prefsRef.current?.lang);
+      } catch {
+        // offline: next time
+      }
+    };
+    const every = setInterval(look, 120_000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && look());
+    return () => {
+      clearInterval(every);
+      sub.remove();
+    };
+  }, [auth.status, auth.user?.id]);
 
   useEffect(() => {
     if (auth.status === 'authed') {

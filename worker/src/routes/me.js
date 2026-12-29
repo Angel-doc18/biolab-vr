@@ -167,12 +167,16 @@ export async function putProgress(request, env) {
 // ---------- notifications ----------
 export async function listNotifications(request, env) {
   const user = await requireUser(request, env);
+  // ?since=time: only what came after it (the app asks every two minutes)
+  const since = Number(new URL(request.url).searchParams.get('since')) || 0;
   const { results } = await env.DB.prepare(
-    'SELECT id, kind, title, body, data, read, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 100'
+    'SELECT id, kind, title, body, data, read, created_at FROM notifications WHERE user_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 100'
   )
-    .bind(user.id)
+    .bind(user.id, since)
     .all();
+  const unread = since ? (await env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read = 0').bind(user.id).first()).n : undefined;
   return ok({
+    ...(since ? { unread: Math.min(unread, 100) } : {}),
     items: results.map((n) => ({ ...n, read: Boolean(n.read), data: n.data ? JSON.parse(n.data) : null, createdAt: n.created_at })),
   });
 }

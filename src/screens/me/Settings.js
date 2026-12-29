@@ -129,8 +129,8 @@ export default function Settings({ navigation }) {
                 <T c="font-body-sm text-body-sm text-on-surface-variant" style={{ lineHeight: 19 }}>
                   {allowed
                     ? user?.role === 'student'
-                      ? L('On. Study time, work due, the GCE countdown and a nudge when you have not revised for a few days. They work offline.', 'Activés. Heure de révision, travail à rendre, compte à rebours du GCE et un rappel après quelques jours sans révision. Ils marchent hors ligne.')
-                      : L('On. A weekly reminder and a nudge when you have not opened Klass8 for a few days. They work offline.', 'Activés. Un rappel chaque semaine et un autre après quelques jours sans ouvrir Klass8. Ils marchent hors ligne.')
+                      ? L('On. Study time, days left to your exam, work due, a word of encouragement and how long you have been away. They work offline.', 'Activés. Heure de révision, jours avant l’examen, travail à rendre, un mot d’encouragement et le nombre de jours d’absence. Ils marchent hors ligne.')
+                      : L('On. Weekly reminders, a few tips, and how long you have been away. They work offline.', 'Activés. Des rappels chaque semaine, quelques conseils et le nombre de jours d’absence. Ils marchent hors ligne.')
                     : L('Your phone blocks Klass8 notifications, so you miss your reminders. Allow them:', 'Votre téléphone bloque les notifications de Klass8 : vous manquez vos rappels. Autorisez-les :')}
                 </T>
                 {!allowed && (
